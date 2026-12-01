@@ -168,6 +168,10 @@ Debug records follow the code, so debuggers and unwinders see the renamed regist
 | DWARF (`.debug_info`, `.debug_loc`, `.debug_loclists`) | Location expressions, including location lists |
 | Call-frame information (`.eh_frame`, `.debug_frame`) | The rules that restore saved registers |
 
+Each renamed function re-reads the object, so the cost grows with the square of the function
+count. A release build renamed 300 functions in 24 ms and 1,000 in 242 ms; a step that
+renames thousands of functions in one object takes seconds.
+
 Records shared with other functions are never edited in place: a frame program another
 function also uses gets a renamed copy. A record the rename cannot express is refused, such
 as a frame addressed from `ebx` or a DWARF entry value that names a renamed register.

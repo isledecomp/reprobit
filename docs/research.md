@@ -55,7 +55,8 @@ every platform and drops what only steered that one compiler:
   toolchains, so many carry a proprietary licence. ReproBit installs only ones that cost
   nothing to download from a public source (decomp.me's registry, archaic-msvc, ido-static-recomp)
   and pins each by digest or commit. It never adds a compiler that needs a purchase or an
-  account, and it never bundles one. The catalog's `license` field says which are proprietary.
+  account, and it never bundles one. Every one of the 230 decomp.me compilers in the catalog
+  answered an anonymous manifest request on ghcr.io on 2026-12-01. The catalog's `license` field says which are proprietary.
 - **archaic-msvc** hosts MSVC 4.x and 5.0 trees as git repositories, which the catalog pins
   by commit.
 - **decompals** publishes [wibo](https://github.com/decompals/wibo) and the PSX GCC builds
