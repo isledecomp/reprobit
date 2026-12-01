@@ -19,7 +19,7 @@ use crate::project::{Loaded, Target};
 pub(crate) struct Report {
     /// Project name.
     pub(crate) project: String,
-    /// `true` when every target is byte-identical.
+    /// `true` when the project has a target and every target is byte-identical.
     pub(crate) identical: bool,
     /// The compiler that produced the build.
     pub(crate) compiler: Compiler,
@@ -70,7 +70,8 @@ pub(crate) fn verify(loaded: &Loaded) -> Result<Report> {
     let targets = compare(loaded, &built.stage.build())?;
     let report = Report {
         project: loaded.project.name.clone(),
-        identical: targets.iter().all(|target| target.identical),
+        // A project with no target proves nothing, so it never certifies a match.
+        identical: !targets.is_empty() && targets.iter().all(|target| target.identical),
         compiler: Compiler {
             id: built.compiler.receipt.id.clone(),
             version: built.compiler.receipt.version.clone(),

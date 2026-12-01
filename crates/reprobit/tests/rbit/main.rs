@@ -278,6 +278,17 @@ fn verify_passes_on_a_match_and_reports_where_a_mismatch_is() {
 }
 
 #[test]
+fn verify_fails_when_the_project_declares_no_target() {
+    let world = World::new();
+    let without_target = PROJECT.split("[[target]]").next().expect("project text");
+    world.edit("reprobit.toml", without_target);
+    succeeds(&world.rbit(&["setup"]));
+    let run = world.rbit(&["verify"]);
+    assert_ne!(run.code, 0, "verify with no target: {}", run.json);
+    assert_ne!(run.json["identical"], true);
+}
+
+#[test]
 fn build_reuses_unchanged_steps_and_diff_compares_the_last_build() {
     let world = World::new();
     succeeds(&world.rbit(&["setup"]));
