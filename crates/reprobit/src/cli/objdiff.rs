@@ -23,6 +23,8 @@ pub(super) struct Unit {
     pub(super) step: String,
     pub(super) reference: String,
     pub(super) built: String,
+    /// The object's path inside a build directory.
+    pub(super) object: String,
     pub(super) source: Option<String>,
 }
 
@@ -37,11 +39,12 @@ pub(super) fn units(loaded: &Loaded) -> Result<Vec<Unit>> {
         .iter()
         .filter_map(|step| Some((step, step.reference_object.clone()?)))
         .map(|(step, reference)| {
-            let built = build.join(step.object()?);
+            let object = step.object()?.replace('\\', "/");
             Ok(Unit {
                 step: step.id.clone(),
                 reference,
-                built: built.to_string_lossy().replace('\\', "/"),
+                built: build.join(&object).to_string_lossy().replace('\\', "/"),
+                object,
                 source: step
                     .inputs
                     .iter()

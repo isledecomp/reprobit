@@ -10,6 +10,7 @@ use anyhow::{Context, Result, bail};
 
 use super::Outcome;
 use super::objdiff::units;
+use super::project::newest_build;
 use crate::project::{Loaded, MATCHED};
 use crate::score::{self, Grade, Summary};
 
@@ -97,8 +98,9 @@ fn project(loaded: &Loaded, request: &Request) -> Result<Summary> {
     let mut scored = Vec::new();
     for unit in units {
         let reference = read(&loaded.root.join(&unit.reference))?;
-        let built = loaded.root.join(&unit.built);
-        let mut graded = if built.is_file() {
+        // The newer of the `rbit build` and `rbit verify` objects, as `rbit diff` compares.
+        let built = newest_build(loaded, &unit.object).map(|build| build.join(&unit.object));
+        let mut graded = if let Some(built) = built {
             let names: Vec<String> = if symbols.is_empty() {
                 Vec::new()
             } else {

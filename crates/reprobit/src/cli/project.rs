@@ -96,22 +96,13 @@ pub(super) fn verify(loaded: &Loaded) -> Result<Outcome> {
 pub(super) fn diff(loaded: &Loaded) -> Result<Outcome> {
     // The newer of the developer build and the last `rbit verify` build,
     // which is where `rbit status` sends an agent after a failed verification.
-    let relative = runner_build(loaded);
     let artifact = loaded
         .project
         .targets
         .first()
         .map_or_default(|target| target.artifact.clone());
-    let build = ["stage", "verify"]
-        .into_iter()
-        .map(|stage| loaded.state().join(stage).join(&relative))
-        .filter_map(|build| {
-            let built = fs::metadata(build.join(&artifact)).ok()?.modified().ok()?;
-            Some((built, build))
-        })
-        .max()
-        .map(|(_, build)| build)
-        .context("nothing is built yet; run `rbit build`")?;
+    let build =
+        newest_build(loaded, &artifact).context("nothing is built yet; run `rbit build`")?;
     let targets = check::compare(loaded, &build)?;
     let ok = targets.iter().all(|target| target.identical);
     let text = if ok {
@@ -218,6 +209,21 @@ pub(super) fn clean(loaded: &Loaded, all: bool) -> Result<Outcome> {
         json!({ "removed": state }),
         format!("Cleaned {}", state.display()),
     ))
+}
+
+/// Of the `rbit build` stage and the last `rbit verify` build, the build directory whose
+/// `file` was written last, or `None` when neither holds it.
+pub(super) fn newest_build(loaded: &Loaded, file: &str) -> Option<PathBuf> {
+    let relative = runner_build(loaded);
+    ["stage", "verify"]
+        .into_iter()
+        .map(|stage| loaded.state().join(stage).join(&relative))
+        .filter_map(|build| {
+            let built = fs::metadata(build.join(file)).ok()?.modified().ok()?;
+            Some((built, build))
+        })
+        .max()
+        .map(|(_, build)| build)
 }
 
 pub(super) fn runner_build(loaded: &Loaded) -> String {

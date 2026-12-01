@@ -51,3 +51,11 @@ A lone positional argument that is a directory scores the project there, as `sta
 Given a built project whose units name reference objects
 When `rbit score <project dir>` runs
 Then it grades the same functions as `rbit score --dir <project dir>`
+
+## SCORE-6 The Newest Build Is Graded
+
+A project-wide score grades each unit's object from the newer of the `rbit build` and `rbit verify` builds, as `rbit diff` compares the newer of the two.
+
+Given a unit built once by `rbit build` with a function that differs
+When its source is changed to match and `rbit verify` rebuilds it
+Then `rbit score` grades the function `exact` and exits 0

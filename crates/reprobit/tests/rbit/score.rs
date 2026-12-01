@@ -240,6 +240,28 @@ fn score_5_a_directory_names_the_project() {
     );
 }
 
+/// SCORE-6: after `rbit verify` rebuilds a unit, the score grades that newer object.
+#[test]
+fn score_6_the_newest_build_is_graded() {
+    let reference = object(&[("_f", ONE, None)]);
+    let world = unit_world(&reference, &object(&[("_f", TWO, None)]));
+    world.edit(
+        "reprobit.toml",
+        &format!(
+            "{UNIT_PROJECT}\n[[target]]\nid = \"main\"\nartifact = \"obj/main.obj\"\nreference = \"reference/main.obj\"\n"
+        ),
+    );
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+    fs::write(world.project().join("main.c"), &reference).expect("source");
+    succeeds(&world.rbit(&["verify"]));
+
+    let run = world.rbit(&["score"]);
+
+    assert_eq!(run.code, 0, "{}", run.json);
+    assert_eq!(grades(&run), [("_f".to_owned(), "exact".to_owned())]);
+}
+
 /// A built project whose `_kept` matches and `_changed` differs, scored once so that
 /// `_kept` is recorded; then `_kept` is changed and rebuilt.
 fn regressed_world() -> World {
