@@ -28,6 +28,40 @@ pub(crate) fn archive(members: &[(&str, Vec<u8>)]) -> Vec<u8> {
     out
 }
 
+/// A Microsoft `.lib` of `(name, bytes)` members: two empty linker members, then a `//`
+/// table of NUL-ended names that every member names as `/<offset>`.
+fn lib(members: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut names = Vec::new();
+    let mut entries = vec![
+        ("/".to_owned(), vec![0; 4]),
+        ("/".to_owned(), vec![0; 8]),
+        ("//".to_owned(), Vec::new()),
+    ];
+    for (name, data) in members {
+        entries.push((format!("/{}", names.len()), data.clone()));
+        names.extend_from_slice(name.as_bytes());
+        names.push(0);
+    }
+    entries[2].1 = names;
+    let mut out = b"!<arch>\n".to_vec();
+    for (name, data) in entries {
+        let header = format!(
+            "{name:<16}{:<12}{:<6}{:<6}{:<8}{:<10}`\n",
+            0,
+            0,
+            0,
+            644,
+            data.len()
+        );
+        out.extend_from_slice(header.as_bytes());
+        out.extend_from_slice(&data);
+        if data.len() % 2 == 1 {
+            out.push(b'\n');
+        }
+    }
+    out
+}
+
 /// Runs `rbit locate` on an image whose code is
 /// `cc×4, _load (operand filled), _two, _zero, cc, _zero, cc`.
 fn locate(extra: &[&str]) -> Run {
@@ -200,4 +234,28 @@ fn locate_counts_a_listed_members_absent_functions() {
         .filter_map(|item| item["name"].as_str())
         .collect();
     assert_eq!((names, &member["absent"]), (vec!["_q"], &1.into()));
+}
+
+/// LOCATE-6: a Microsoft `.lib` member keeps the full name its NUL-ended `//` entry gives.
+#[test]
+fn locate_reads_microsoft_long_member_names() {
+    let world = World::new();
+    fs::write(
+        world.project().join("image.obj"),
+        object(&[("_image", &[0xcc], None)]),
+    )
+    .expect("image");
+    let library = lib(&[
+        ("first_long_member.obj", object(&[("_one", ONE, None)])),
+        ("second_long_member.obj", object(&[("_two", TWO, None)])),
+    ]);
+    fs::write(world.project().join("sdk.lib"), library).expect("library");
+    let run = world.rbit(&["locate", "image.obj", "sdk.lib", "--all"]);
+    let listed: Vec<&str> = succeeds(&run)["members"]
+        .as_array()
+        .expect("members")
+        .iter()
+        .filter_map(|item| item["member"].as_str())
+        .collect();
+    assert_eq!(listed, ["first_long_member.obj", "second_long_member.obj"]);
 }

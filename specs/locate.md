@@ -52,3 +52,11 @@ Then `members` holds `a.obj` and not `b.obj`, and `unplaced` is 1
 Given member `q.obj` with one function found and one absent
 When `rbit locate` runs without `--all`
 Then `q.obj` lists only the found function and has `absent` 1
+
+## LOCATE-6 Microsoft Archive Names
+
+A Microsoft `.lib` names long members through a `//` table whose entries end in a NUL, after two `/` linker members; each such member is read under its full name.
+
+Given a `.lib` with two linker members, a `//` table of two NUL-ended names, and members `/0` and `/N` naming its second entry
+When `rbit locate --all` runs
+Then both members are listed under their full names
