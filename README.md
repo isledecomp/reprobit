@@ -28,8 +28,9 @@ such as a mismatch), or 2 (an error).
   each with the same [skills](plugins/reprobit/skills) and subagents sized to that harness's
   models, and a model-free plugin for any other agent. Agents call the CLI, which costs no
   tool-schema tokens; an MCP server (`rbit mcp`) is an opt-in plugin of its own.
-- **Small disks.** `rbit space` lists every byte ReproBit holds and `rbit gc` frees what can be
-  fetched or rebuilt, so a project fits a 128 or 256 GB laptop. See [Disk](docs/disk.md).
+- **Small disks.** Writing commands sweep idle downloads, tools and step cache once a day,
+  `rbit space` lists every byte ReproBit holds, and `rbit gc` frees what can be fetched or
+  rebuilt, so a project fits a 128 or 256 GB laptop. See [Disk](docs/disk.md).
 
 ## Install
 

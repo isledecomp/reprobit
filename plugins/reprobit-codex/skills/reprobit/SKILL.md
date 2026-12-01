@@ -84,8 +84,9 @@ header, `rbit --json repair` drops each saved prelude the build no longer needs.
 
 ## Disk
 
-`rbit --json space` shows what ReproBit holds; `rbit gc` frees what can be fetched or
-rebuilt. See the `reprobit-disk` skill.
+Writing commands sweep idle leftovers once a day, so there is nothing to clean after a job.
+`rbit --json space` shows what ReproBit holds; `rbit gc` also frees scratch and anything
+else that can be fetched or rebuilt. See the `reprobit-disk` skill.
 
 ## Rules
 

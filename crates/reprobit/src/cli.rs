@@ -193,18 +193,19 @@ pub(crate) enum Command {
         /// Project directory; its state is included when it holds a reprobit.toml.
         #[arg(default_value = ".")]
         dir: PathBuf,
-        /// Step-cache entries unused for more days than this count as reclaimable.
-        #[arg(long, default_value_t = 14)]
+        /// Step-cache entries, and tools the project doesn't name, unused for more days than this
+        /// count as reclaimable.
+        #[arg(long, default_value_t = crate::space::KEEP_DAYS)]
         keep_days: u64,
     },
-    /// Free disk space: downloads, tool versions the catalog dropped, project scratch, and idle
-    /// step-cache entries.
+    /// Free disk space: downloads, tool versions the catalog dropped, idle tools the project
+    /// doesn't name, project scratch, and idle step-cache entries.
     Gc {
         /// Project directory; its state is included when it holds a reprobit.toml.
         #[arg(default_value = ".")]
         dir: PathBuf,
-        /// Keep step-cache entries used within this many days.
-        #[arg(long, default_value_t = 14)]
+        /// Keep step-cache entries, and tools the project doesn't name, used within this many days.
+        #[arg(long, default_value_t = crate::space::KEEP_DAYS)]
         keep_days: u64,
         /// Also remove superseded runner images from docker or podman.
         #[arg(long)]
@@ -244,8 +245,38 @@ fn done(json: Value, text: String) -> Outcome {
     }
 }
 
-/// Runs one command.
+impl Command {
+    /// The project directory of a command that writes and so ends with a sweep of leftovers;
+    /// `None` for a command that only reads or already removes things.
+    fn sweeps(&self) -> Option<PathBuf> {
+        match self {
+            Self::Setup { dir }
+            | Self::Build { dir, .. }
+            | Self::Verify { dir }
+            | Self::Grind { dir, .. }
+            | Self::Score { dir, .. }
+            | Self::Behave { dir, .. }
+            | Self::Objdiff { dir }
+            | Self::Import { dir, .. } => Some(dir.clone()),
+            Self::Tool(ToolCommand::Install { .. } | ToolCommand::Run { .. }) => {
+                Some(PathBuf::from("."))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Runs one command, then sweeps leftovers when it wrote.
 pub(crate) fn run(command: Command) -> Result<Outcome> {
+    let sweeps = command.sweeps();
+    let outcome = dispatch(command)?;
+    if let Some(dir) = sweeps {
+        crate::space::sweep(&dir);
+    }
+    Ok(outcome)
+}
+
+fn dispatch(command: Command) -> Result<Outcome> {
     match command {
         Command::Init {
             dir,

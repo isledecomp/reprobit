@@ -2,31 +2,20 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::time::Duration;
 
 use anyhow::Result;
 use serde_json::json;
 
 use super::{Outcome, done};
 use crate::catalog::Catalog;
-use crate::project::{FILE, Loaded};
 use crate::space::{self, Item, Scope, human};
 
-/// The project in `dir`, when it has one; a directory without one is not an error,
-/// because both commands also report the machine-wide home.
-fn project(dir: &Path) -> Result<Option<Loaded>> {
-    if dir.join(FILE).is_file() {
-        Loaded::open(dir).map(Some)
-    } else {
-        Ok(None)
-    }
-}
-
 fn survey(dir: &Path, keep_days: u64) -> Result<Vec<Item>> {
-    let loaded = project(dir)?;
+    let loaded = space::project(dir)?;
     let scope = Scope {
         project: loaded.as_ref(),
-        keep: Duration::from_secs(keep_days.saturating_mul(86_400)),
+        keep: space::days(keep_days),
+        images: true,
     };
     space::survey(&Catalog::load()?, &scope)
 }

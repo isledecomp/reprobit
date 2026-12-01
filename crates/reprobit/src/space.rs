@@ -2,22 +2,35 @@
 //! 256 GB of storage has little room after the operating system, so every
 //! byte reprobit holds is listed with whether it can be fetched or rebuilt.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
+use std::{env, fs};
 
 use anyhow::{Context, Result};
 use serde::Serialize;
 
 use crate::catalog::Catalog;
-use crate::home;
-use crate::project::{Loaded, SCRATCH};
+use crate::project::{FILE, Loaded, SCRATCH};
 use crate::runner::WINE_IMAGE;
 use crate::tools::{self, Receipt};
+use crate::{home, ui};
 
 /// The marker a step-cache hit refreshes, so age means time since last use.
 pub(crate) const USED: &str = ".used";
+
+/// Days an unused step-cache entry or unnamed tool stays, for `rbit gc` and the sweep.
+pub(crate) const KEEP_DAYS: u64 = 14;
+
+/// The file whose modification time records the last sweep.
+const SWEPT: &str = ".swept";
+
+const DAY: Duration = Duration::from_hours(24);
+
+/// `days` as a duration.
+pub(crate) fn days(days: u64) -> Duration {
+    Duration::from_secs(days.saturating_mul(DAY.as_secs()))
+}
 
 /// What one item is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -51,8 +64,76 @@ pub(crate) struct Item {
 /// What a survey looks at.
 pub(crate) struct Scope<'a> {
     pub(crate) project: Option<&'a Loaded>,
-    /// Step-cache entries unused for longer than this are reclaimable.
+    /// Step-cache entries, and tools the project doesn't name, unused for longer than this are
+    /// reclaimable.
     pub(crate) keep: Duration,
+    /// Whether to list runner images, which asks docker or podman.
+    pub(crate) images: bool,
+}
+
+/// The project in `dir`, when it has one; a directory without one is not an error,
+/// because the home is surveyed either way.
+pub(crate) fn project(dir: &Path) -> Result<Option<Loaded>> {
+    if dir.join(FILE).is_file() {
+        Loaded::open(dir).map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+/// Removes the leftovers a writing command ends with: downloads, and tools and step-cache
+/// entries that are reclaimable, at most once a day. Scratch and runner images stay, since the
+/// next build reads the one and the other is shared with the user's other containers.
+/// `REPROBIT_AUTO_GC=off` turns it off. A failure is a note, never the command's failure.
+pub(crate) fn sweep(dir: &Path) {
+    if !sweeping() {
+        return;
+    }
+    if let Err(error) = try_sweep(dir) {
+        ui::note(&format!("Sweep skipped: {error:#}"));
+    }
+}
+
+/// Whether sweeps run: `REPROBIT_AUTO_GC=off` hands the tool home to something else, such as a
+/// CI cache or a read-only shared install, which also stops recording tool use.
+pub(crate) fn sweeping() -> bool {
+    env::var_os("REPROBIT_AUTO_GC").is_none_or(|value| value != "off")
+}
+
+fn try_sweep(dir: &Path) -> Result<()> {
+    let root = home::root();
+    if !root.is_dir() {
+        return Ok(());
+    }
+    let stamp = root.join(SWEPT);
+    let recent = fs::metadata(&stamp)
+        .and_then(|meta| meta.modified())
+        .is_ok_and(|at| SystemTime::now().duration_since(at).unwrap_or_default() < DAY);
+    if recent {
+        return Ok(());
+    }
+    // Stamped first, so a concurrent command sees this sweep and skips its own.
+    fs::write(&stamp, "")?;
+    let loaded = project(dir)?;
+    let scope = Scope {
+        project: loaded.as_ref(),
+        keep: days(KEEP_DAYS),
+        images: false,
+    };
+    let leftovers: Vec<Item> = survey(&Catalog::load()?, &scope)?
+        .into_iter()
+        .filter(|item| matches!(item.kind, Kind::Downloads | Kind::Tool | Kind::Cache))
+        .collect();
+    let removed = reclaim(&leftovers, false)?;
+    if !removed.is_empty() {
+        let names: Vec<&str> = removed.iter().map(|item| item.name.as_str()).collect();
+        ui::note(&format!(
+            "Swept {} of leftovers: {}",
+            human(removed.iter().map(|item| item.bytes).sum()),
+            names.join(", ")
+        ));
+    }
+    Ok(())
 }
 
 /// Lists everything reprobit holds for this user, and for `scope.project`.
@@ -68,12 +149,27 @@ pub(crate) fn survey(catalog: &Catalog, scope: &Scope<'_>) -> Result<Vec<Item>> 
             reclaim: Some("an install fetches and checks it again by digest".into()),
         });
     }
+    let named: Vec<&String> = scope.project.map_or_default(|project| {
+        let toolchain = &project.project.toolchain;
+        std::iter::once(&toolchain.compiler)
+            .chain(&toolchain.tools)
+            .collect()
+    });
+    let now = SystemTime::now();
     for (root, receipt) in installs(&home::tools())? {
+        // The receipt's modification time is the install's last use; see `tools::command`.
+        let idle = fs::metadata(root.join(tools::RECEIPT))?
+            .modified()
+            .map(|used| now.duration_since(used).unwrap_or_default())?;
         let reclaim = match catalog.get(&receipt.id) {
             Err(_) => Some("no catalog lists this tool".into()),
             Ok(tool) if tools::location(&receipt.id, &tool) != root => {
                 Some(format!("the catalog now pins {}", tool.version))
             }
+            Ok(_) if idle > scope.keep && !named.contains(&&receipt.id) => Some(format!(
+                "unused for {} days and the project here doesn't name it; `rbit setup` installs it again",
+                idle.as_secs() / DAY.as_secs()
+            )),
             Ok(_) => None,
         };
         items.push(Item {
@@ -84,7 +180,9 @@ pub(crate) fn survey(catalog: &Catalog, scope: &Scope<'_>) -> Result<Vec<Item>> 
             reclaim,
         });
     }
-    items.extend(images());
+    if scope.images {
+        items.extend(images());
+    }
     if let Some(project) = scope.project {
         items.extend(project_items(project, scope.keep)?);
     }
@@ -161,7 +259,7 @@ fn project_items(project: &Loaded, keep: Duration) -> Result<Vec<Item>> {
                 reclaim: (idle > keep).then(|| {
                     format!(
                         "unused for {} days; the step runs again",
-                        idle.as_secs() / 86_400
+                        idle.as_secs() / DAY.as_secs()
                     )
                 }),
                 path: Some(path),

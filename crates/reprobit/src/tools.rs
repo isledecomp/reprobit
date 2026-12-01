@@ -259,6 +259,14 @@ pub(crate) fn remove(catalog: &Catalog, id: &str) -> Result<bool> {
 
 /// The path of command `name` (or the tool's only command) inside `installed`.
 pub(crate) fn command(installed: &Installed, name: Option<&str>) -> Result<PathBuf> {
+    if crate::space::sweeping()
+        && let Err(error) = touch(&installed.root)
+    {
+        ui::note(&format!(
+            "cannot record a use of {}, so a sweep may remove it after 14 days: {error}",
+            installed.receipt.id
+        ));
+    }
     let bin = &installed.tool.bin;
     let relative = match name {
         Some(name) => bin.get(name).cloned().unwrap_or_else(|| name.to_owned()),
@@ -301,6 +309,15 @@ pub(crate) fn command(installed: &Installed, name: Option<&str>) -> Result<PathB
         .or_else(nested)
         .map(|found| installed.root.join(&files[found]))
         .with_context(|| format!("{} has no command {relative}", installed.receipt.id))
+}
+
+/// Marks the install at `root` as used now: the receipt's modification time is the last use,
+/// which the sweep reads. The receipt sits outside the content digest, so the lock still holds.
+fn touch(root: &Path) -> std::io::Result<()> {
+    fs::OpenOptions::new()
+        .write(true)
+        .open(root.join(RECEIPT))?
+        .set_modified(std::time::SystemTime::now())
 }
 
 /// The file names directly inside `root`'s `bin/` directory.

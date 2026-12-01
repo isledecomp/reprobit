@@ -19,6 +19,7 @@ mod locate;
 mod mcp;
 mod rewrite;
 mod score;
+mod sweep;
 mod tools;
 
 /// A scratch world: tool home, test catalog, and one project directory.
@@ -112,8 +113,14 @@ impl World {
 
     /// Runs `rbit --json <args>` in the project directory.
     fn rbit(&self, args: &[&str]) -> Run {
+        self.rbit_env(&[], args)
+    }
+
+    /// Runs `rbit --json <args>` in the project directory with extra environment variables.
+    fn rbit_env(&self, vars: &[(&str, &str)], args: &[&str]) -> Run {
         let output = self
             .command()
+            .envs(vars.iter().copied())
             .arg("--json")
             .args(args)
             .output()
