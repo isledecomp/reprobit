@@ -10,10 +10,8 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
-use std::time::{Duration, Instant};
+use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, bail, ensure};
 
@@ -21,18 +19,11 @@ use crate::project::Paths;
 use crate::tools::{self, on_path};
 use crate::ui;
 
-/// The image `docker` runs Win32 compilers in, built on first use. Wine saves
-/// the registry only when wineserver exits, so the build waits for it; a
-/// prefix without one is set up again by every container, racing the compiler.
-pub(crate) const WINE_IMAGE: &str = "reprobit-wine:2";
-const WINE_DOCKERFILE: &str = "FROM i386/debian:bookworm-slim\n\
-RUN apt-get update && apt-get install -y --no-install-recommends wine wine32 && rm -rf /var/lib/apt/lists/*\n\
-ENV WINEDEBUG=-all WINEPREFIX=/wine\n\
-RUN wineboot --init >/dev/null 2>&1 && wineserver -w && test -f /wine/system.reg && rm -f /wine/dosdevices/z:\n";
-/// The image `docker` runs Linux compilers in, x86-64 and i386 alike. Pinned
-/// by index digest so every machine runs the same loader and libc.
-const LINUX_IMAGE: &str =
-    "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e";
+mod container;
+
+pub(crate) use container::WINE_IMAGE;
+use container::{daemon_ready, ensure_image};
+
 /// Where the stage is mounted inside a container.
 const MOUNT: &str = "/r";
 
@@ -393,84 +384,6 @@ impl Stage {
         Ok(log)
     }
 
-    /// Runs a container that reads the stage as a tar on stdin, writes the
-    /// build tree back as a tar on stdout, and logs on stderr. VM file
-    /// sharing on macOS can show a container a stale view of a
-    /// host directory that changed between runs, so the writable stage never
-    /// crosses a bind mount.
-    fn contained(&self, mut command: Command) -> Result<Output> {
-        let mut stage = tar::Builder::new(Vec::new());
-        stage.append_dir_all(".", &self.root)?;
-        let stage = stage.into_inner()?;
-        let mut child = command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        let mut stdin = child.stdin.take().context("container stdin")?;
-        let writer = std::thread::spawn(move || stdin.write_all(&stage));
-        let mut output = child.wait_with_output()?;
-        let written = writer
-            .join()
-            .map_err(|_| anyhow::anyhow!("the stage writer panicked"))?;
-        // A container that failed may stop reading early; its status says why.
-        if output.status.success() {
-            written?;
-        }
-        if !output.stdout.is_empty() {
-            tar::Archive::new(output.stdout.as_slice()).unpack(&self.root)?;
-        }
-        output.stdout.clear();
-        Ok(output)
-    }
-
-    fn docker(
-        &self,
-        cli: &Path,
-        windows: bool,
-        platform: &str,
-        program: &str,
-        args: &[String],
-        env: &BTreeMap<String, String>,
-    ) -> Command {
-        let mut command = Command::new(cli);
-        let mount = |host: &Path, inside: String, mode: &str| {
-            format!("{}:{MOUNT}/{inside}:{mode}", host.display())
-        };
-        command.args(["run", "--rm", "--platform", platform]);
-        command.arg("-i");
-        command.arg("-v").arg(mount(
-            &self.toolchain,
-            below_root(&self.paths.toolchain),
-            "ro",
-        ));
-        for (key, value) in env {
-            let key = if windows && key == "PATH" {
-                "WINEPATH"
-            } else {
-                key
-            };
-            command.arg("-e").arg(format!("{key}={value}"));
-        }
-        // `$0` is the build tree below the mount; the program's output goes
-        // to stderr because stdout carries the build tree back.
-        let launch = if windows {
-            let letter = drive(&self.paths).unwrap_or('r');
-            command.arg(WINE_IMAGE);
-            format!("ln -sfn {MOUNT} /wine/dosdevices/{letter}: && wine")
-        } else {
-            command.arg(LINUX_IMAGE);
-            String::new()
-        };
-        command.args(["sh", "-c"]).arg(format!(
-            "tar -x -f - -C {MOUNT} && cd \"{MOUNT}/$0\" && {launch} \"$@\" >&2; status=$?; \
-             cd {MOUNT} && tar -c -f - \"$0\"; exit $status"
-        ));
-        command.arg(below_root(&self.paths.build));
-        command.arg(program).args(args);
-        command
-    }
-
     fn prefix(&self) -> PathBuf {
         self.logs.with_file_name("wine")
     }
@@ -598,67 +511,6 @@ fn link(target: &Path, at: &Path) -> Result<()> {
             .status()?;
         ensure!(status.success(), "cannot link {}", at.display());
     }
-    Ok(())
-}
-
-/// How long `docker info` may take before the daemon counts as unreachable.
-const DAEMON_TIMEOUT: Duration = Duration::from_secs(15);
-
-/// Asks the container CLI for its server version, which needs a running daemon.
-fn daemon_ready(cli: &Path) -> Result<()> {
-    let mut child = Command::new(cli)
-        .args(["info", "--format", "{{.ServerVersion}}"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .with_context(|| format!("cannot start {}", cli.display()))?;
-    let deadline = Instant::now() + DAEMON_TIMEOUT;
-    let reached = loop {
-        if let Some(status) = child.try_wait()? {
-            break status.success();
-        }
-        if Instant::now() >= deadline {
-            child.kill()?;
-            child.wait()?;
-            break false;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    ensure!(
-        reached,
-        "{} is installed but its daemon is not reachable: start Docker or OrbStack, or install Wine or wibo",
-        cli.display()
-    );
-    Ok(())
-}
-
-fn ensure_image(cli: &Path) -> Result<()> {
-    daemon_ready(cli)?;
-    let present = Command::new(cli)
-        .args(["image", "inspect", WINE_IMAGE])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()?;
-    if present.success() {
-        return Ok(());
-    }
-    ui::note(&format!(
-        "Building the {WINE_IMAGE} container image (first run only)"
-    ));
-    let mut child = Command::new(cli)
-        .args(["build", "--platform", "linux/386", "-t", WINE_IMAGE, "-"])
-        .stdin(Stdio::piped())
-        .stdout(ui::child_output())
-        .spawn()?;
-    if let Some(stdin) = child.stdin.as_mut() {
-        std::io::Write::write_all(stdin, WINE_DOCKERFILE.as_bytes())?;
-    }
-    drop(child.stdin.take());
-    ensure!(
-        child.wait()?.success(),
-        "cannot build the {WINE_IMAGE} image"
-    );
     Ok(())
 }
 
