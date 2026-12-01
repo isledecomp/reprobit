@@ -57,6 +57,8 @@ every platform and drops what only steered that one compiler:
   and pins each by digest or commit. It never adds a compiler that needs a purchase or an
   account, and it never bundles one. Every one of the 230 decomp.me compilers in the catalog
   answered an anonymous manifest request on ghcr.io on 2026-12-01. The catalog's `license` field says which are proprietary.
+  The `msvc-4x` add-on is not one of them: it is this repository's own crate under LGPL-3.0-only
+  (`catalog/tools.toml`, `Cargo.toml`); the "per compiler" licence text belongs to the `decompme` collection.
 - **archaic-msvc** hosts MSVC 4.x and 5.0 trees as git repositories, which the catalog pins
   by commit.
 - **decompals** publishes [wibo](https://github.com/decompals/wibo) and the PSX GCC builds

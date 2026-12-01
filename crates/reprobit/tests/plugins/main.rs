@@ -327,3 +327,30 @@ fn mcp_5_only_the_mcp_plugin_registers_a_server() {
     );
     assert_none(&problems);
 }
+
+/// A release moves every plugin manifest and the crate to one version together.
+#[test]
+fn every_plugin_manifest_carries_the_crate_version() {
+    let expected = env!("CARGO_PKG_VERSION");
+    let mut problems = Vec::new();
+    let mut seen = 0;
+    for plugin in plugins() {
+        for path in files(&plugin) {
+            let name = path.file_name().and_then(|name| name.to_str());
+            if !matches!(name, Some("plugin.json" | "package.json")) {
+                continue;
+            }
+            let full = plugin.join(&path);
+            seen += 1;
+            let found = json(&full)["version"].as_str().map(str::to_owned);
+            if found.as_deref() != Some(expected) {
+                problems.push(format!(
+                    "{}: version {found:?}, want {expected}",
+                    full.display()
+                ));
+            }
+        }
+    }
+    assert!(seen >= 10, "found only {seen} manifests");
+    assert_none(&problems);
+}
