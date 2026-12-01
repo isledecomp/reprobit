@@ -223,6 +223,7 @@ for all unless another vendor's guidance contradicts it.
 | No prefilled assistant turn, and no forced `tool_choice` on Fable 5.2; both return a 400 | Anthropic, [Fable 5.2](https://platform.claude.com/docs/en/models/fable-5-2/overview) | No plugin file prefills or forces a tool; `rg -i 'prefill\|tool_choice' plugins` finds none |
 | Revisit "be concise" carried over from older prompts; put stable guidance first so it caches | [OpenAI](https://developers.openai.com/api/docs/guides/prompt-guidance) | No plugin file says "be concise"; briefs ask for a reply under a word count instead |
 | Send no `temperature`, `top_p` or `top_k` to Gemini 4; it ignores them with a deprecation header now and will reject them with a 400 later | [Google](https://ai.google.dev/gemini-api/docs/troubleshooting) | No plugin or config sets a sampling parameter |
+| Run Gemini 3.5 Flash-Lite at `MEDIUM` or `HIGH` thinking as a subagent, since `MINIMAL` can end tool use early; it ignores custom `temperature`, `top_p` and `top_k`, errors on custom penalties, and rejects a request whose last turn is the model's | [Google](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite) | No plugin agent runs on Flash-Lite and none sets a sampling parameter; [Models](models.md) names the thinking advice |
 | Keep few-shot examples few and in one format; one prompt per job | Google | Each agent file holds one role; the report format appears once per brief |
 | Retry a transient error; on any other error change the arguments, not repeat the call | Google | The `reprobit` skill retries only when the error's `retryable` is true |
 | Spawn subagents for parallel or isolated work; do a simple task directly | Anthropic | `reprobit-coordinate` has the lead run a one-job queue itself |
@@ -235,8 +236,8 @@ for all unless another vendor's guidance contradicts it.
 | Run DeepSeek V4 self-hosted at `temperature` 1.0 and `top_p` 1.0; on the API, thinking is on by default at effort `high`, ignores `temperature`, and each later request must carry back the full `reasoning_content` | [DeepSeek V4 card](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro), [DeepSeek API](https://api-docs.deepseek.com/guides/thinking_mode/) | As for Kimi; the harness owns the message history, so it carries `reasoning_content` back |
 | Use GLM-5.3 at `reasoning_effort` `max` for coding (its default); reasoning is always on, and `clear_thinking` `false` keeps earlier reasoning in the context | [Z.AI GLM-5.3](https://docs.z.ai/guides/llm/glm-5.3), [Z.AI thinking](https://docs.z.ai/guides/capabilities/thinking-mode) | As for Kimi; Z.AI states no sampling values |
 
-The Google prompting page covers Gemini 4 and 3.6+; no page gave rules specific to
-Gemini 3.5 Flash-Lite beyond its thinking advice in [Models](models.md). Devstral 2's
+The Google prompting page covers Gemini 4 and 3.6+; Gemini 3.5 Flash-Lite's rules come from
+its own model page, in the row above. Devstral 2's
 [model card](https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512) states no
 sampling values or prompting rules; its examples use `temperature` 0.15 and the Mistral Vibe
 scaffold. Mistral [deprecated](https://docs.mistral.ai/models/devstral-2-25-12) Devstral 2 on
