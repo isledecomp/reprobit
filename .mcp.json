@@ -1,5 +1,8 @@
 {
   "mcpServers": {
-    "reprobit": { "command": "rbit", "args": ["mcp"] }
+    "reprobit": {
+      "command": "rbit",
+      "args": ["mcp", "--tools", "status,setup,build,diff,verify,score,grind,locate,tool_list"]
+    }
   }
 }
