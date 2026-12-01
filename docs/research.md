@@ -149,3 +149,29 @@ servers. Licenses come from each project's page unless marked as from a secondar
   ([Time Extension](https://www.timeextension.com/news/2026/10/the-community-aspect-of-decompilation-has-been-broken-decomp-dev-closes-in-the-wake-of-ai-based-bad-actors)),
   and several projects refuse them. `reprobit-coordinate` labels agent commits with an
   `Assisted-by:` trailer and reads a project's contribution rules before any pull request.
+
+## Analysis Passes and Decompiler Theory
+
+A survey on 2026-12-01. Licenses come from each project's LICENSE file.
+
+- [reb311ion/replica](https://github.com/reb311ion/replica) (GPL-3.0) runs 11 Ghidra
+  passes over a loaded binary: missing disassembly, undefined functions and data types, API
+  comments, function tags, wrapper detection, stack strings, renames from string references, and
+  crypto constants. Each pass calls Ghidra's listing and reference API, so none runs without a
+  disassembler. The crypto-constant byte scan, import tagging, and string scan need only section
+  bytes. They help an analyst read a binary. They don't help a build match one, so ReproBit
+  doesn't take them, and Ghidra stays the catalog tool for that reading. Its GPL code can't enter
+  this LGPL project, so a later port would reimplement the algorithm.
+- The [decompilation wiki](https://decompilation.wiki) says that "there are multiple ways of
+  turning the graph into linear C code", and that program reconstruction aims to "recompile to a
+  byte-match of the original binary". Both back ReproBit's rule that only `rbit verify`
+  certifies a result. `rbit score`'s instruction distance ranks drafts and certifies none. Its
+  type-recovery page seeds types from "type sinks", such as a call to `puts` that fixes its
+  argument as `char *`, and repeats until the types settle. `reprobit-decompile` takes the same step: a value
+  passed to a call with a known signature takes that parameter's type.
+- [BinDiff](https://github.com/google/bindiff) (Apache-2.0) ports symbols between two
+  disassemblies. [Rellic](https://github.com/lifting-bits/rellic) (Apache-2.0, Linux only),
+  [RetDec](https://github.com/avast-tl/retdec) (MIT), and [angr](https://github.com/angr/angr)
+  (BSD) lift machine code to C or to an IL. None of them compiles to a byte match, so they stay
+  reading aids like Ghidra and get no catalog entry. IDA Pro and Binary Ninja are paid, so
+  ReproBit doesn't use them.
