@@ -26,6 +26,22 @@ fn error_1_a_missing_object_is_an_io_error_not_worth_retrying() {
     );
 }
 
+/// ERROR-1: a directory with no project is an io error that names the directory.
+#[test]
+fn error_1_a_missing_project_is_an_io_error_not_worth_retrying() {
+    let world = World::new();
+    let run = world.rbit(&["verify", "absent-project"]);
+    assert_eq!(run.code, 2, "{}", run.stderr);
+    assert_eq!(failed(&run), (&json!("io"), &json!(false)));
+    assert!(
+        run.json["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("absent-project")),
+        "{}",
+        run.json
+    );
+}
+
 /// ERROR-1: the MCP error for the same call carries the same `kind` and `retryable`.
 #[test]
 fn error_1_an_mcp_error_carries_the_same_kind() {

@@ -280,11 +280,18 @@ impl Loaded {
     /// Reads and checks `<dir>/reprobit.toml`.
     pub(crate) fn open(dir: &Path) -> Result<Self> {
         let path = dir.join(FILE);
-        let text = fs::read_to_string(&path).with_context(|| {
-            format!(
-                "no {FILE} in {}; `rbit init` starts a project",
-                dir.display()
-            )
+        // A missing file stays an io error, so its JSON `kind` is `io`, but the hint ends the
+        // message rather than the OS text.
+        let text = fs::read_to_string(&path).map_err(|error| {
+            let message = if error.kind() == std::io::ErrorKind::NotFound {
+                format!(
+                    "no {FILE} in {}; `rbit init` starts a project",
+                    dir.display()
+                )
+            } else {
+                format!("cannot read {}: {error}", path.display())
+            };
+            std::io::Error::new(error.kind(), message)
         })?;
         let project: Project =
             toml::from_str(&text).with_context(|| format!("{} is invalid", path.display()))?;
