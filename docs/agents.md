@@ -209,6 +209,12 @@ Each vendor's own prompting guidance, read on 2026-12-01, and how the skills and
 files keep to it. The prompts are shared across harnesses, so a rule one vendor gives holds
 for all unless another vendor's guidance contradicts it.
 
+Every row is a reading of the vendor's page; none is a live probe. Live runs on 2026-12-01
+covered only Claude Code, Codex, Antigravity and Pi with Haiku 5.5 and Gemini 4 Hydrogen, each
+running `rbit --json status`. The Kimi, MiniMax, DeepSeek, GLM, Qwen and Devstral rows are
+unprobed, since Pi lists none of those models here; `reprobit-setup` trials them as served
+before it gives one a role.
+
 | Rule | Vendor | Where ReproBit keeps it |
 | --- | --- | --- |
 | Plain instructions with a reason; replace emphatic "CRITICAL: You MUST" with a plain "Use this when"; say what to do over what to avoid | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) | Every skill and agent file; `rg -w 'MUST\|NEVER\|CRITICAL'` finds none |
