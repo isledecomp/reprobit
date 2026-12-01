@@ -29,11 +29,19 @@ background, not a role map.
 | `claude-fable-5-2` | 1M / 128K | 8 / 40 | [Anthropic](https://platform.claude.com/docs/en/models/claude-fable-5-2/overview) |
 | `claude-mythos-5-2` | 1M / 128K | 8 / 40 | [Anthropic](https://platform.claude.com/docs/en/models/claude-mythos-5-2/overview); verified organizations only |
 | `gemini-3.5-flash-lite` | 1M / 64K | not found | [Google Cloud](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite) |
+| `gemini-4-hydrogen` | 1M | 1.50 / 7.50 | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-hydrogen) |
+| `gemini-4-neon` | 1M | 3.00 / 15.00 | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-neon) |
+| `gemini-4-carbon` | 1M | 4.00 / 20.00 from 2026-12-01 (2 / 10 before) | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-carbon) |
+| `gemini-4-argon` | 1M | as Carbon | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-argon) |
 
-Gemini 4 Hydrogen, Neon, Carbon and Argon are Antigravity model names with an effort suffix,
-such as `gemini-4-neon-xhigh`, not API ids. Neon holds up to 512K tokens; Hydrogen is the
+The Gemini API serves Gemini 4 under the plain ids above. Antigravity adds an effort suffix,
+such as `gemini-4-neon-xhigh`. Neon holds up to 512K tokens there; Hydrogen is the
 default on free and Plus plans, Carbon needs a paid plan, and Argon is Enterprise only
-([Antigravity](https://antigravity.google/docs/models)). Google's page on Gemini 3.5
+([Antigravity](https://antigravity.google/docs/models)). Hydrogen and Neon take `low` to
+`xhigh` and default to `high`; Carbon and Argon take `low` to `high` and default to `medium`.
+One test of 56 requests found Hydrogen at `xhigh` spent about 3 times the thinking tokens of
+`high` with no better answers ([Ofox](https://ofox.ai/blog/gemini-4-thinking-levels/)), so
+roles stay at `high` or below. Google's page on Gemini 3.5
 Flash-Lite advises medium or high thinking for subagents, as minimal thinking can end tool
 use early.
 
@@ -46,6 +54,10 @@ use early.
 | `glm-5.3-flashx` | 1M / 128K | 0.37 / 1.25 | [Z.AI pricing](https://docs.z.ai/guides/overview/pricing) |
 | `deepseek-flash` (DeepSeek-V4.1-Flash-1017) | 1M / 384K | 0.15 / 0.60 off-peak, double at peak | [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/) |
 | DeepSeek-V4-Pro-0813 | not found | 0.66 / 1.98 off-peak, double at peak | [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/) |
+| `GLM-5.3` | not found | 1.40 / 4.40 | [Z.AI pricing](https://docs.z.ai/guides/overview/pricing) |
+| `mimo-v2.6-flash` | 1M / 128K | 0.14 / 0.28 | [Xiaomi MiMo](https://mimo.mi.com/docs/price/pay-as-you-go) |
+| `mimo-v2.6-pro` | not found | 0.435 / 0.87 | [Xiaomi MiMo](https://mimo.mi.com/docs/price/pay-as-you-go) |
+| `MiniMax-M3.1-Flash` | not found | 0.15 / 0.60 | [MiniMax](https://platform.minimax.io/docs/pricing/overview) |
 
 DeepSeek's peak hours are 01:00 to 04:00 and 06:00 to 10:00 UTC on weekdays. The API name
 `deepseek-v4-pro` was not confirmed on the pricing page; take the name the harness lists.
