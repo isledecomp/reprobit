@@ -187,8 +187,8 @@ const TOOLS: &[Spec] = &[
                 "reference_object",
                 Arg::Flag,
                 "string",
-                true,
-                "Reference object path.",
+                false,
+                "Reference object path; default the step's reference-object.",
             ),
             (
                 "family",

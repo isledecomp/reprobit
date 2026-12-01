@@ -13,7 +13,8 @@ use serde::Serialize;
 use crate::addon::Addon;
 use crate::build;
 use crate::catalog::Catalog;
-use crate::project::{Loaded, Prelude, Rewrite};
+use crate::failure;
+use crate::project::{Loaded, Prelude, Rewrite, Step};
 use crate::rewrite::{self, Registers};
 use crate::ui;
 use crate::{binary, verify};
@@ -69,17 +70,19 @@ pub(crate) fn candidates(families: &[String]) -> Vec<Prelude> {
 }
 
 /// Searches up to `limit` candidates for `step` until `symbol` matches the
-/// same symbol in `reference_object`. With `accept`, the match is saved.
+/// same symbol in `reference_object`, by default the step's `reference-object`. With
+/// `accept`, the match is saved.
 pub(crate) fn grind(
     loaded: &Loaded,
     step_id: &str,
     symbol: &str,
-    reference_object: &Path,
+    reference_object: Option<&Path>,
     families: &[String],
     limit: usize,
     accept: bool,
 ) -> Result<Outcome> {
     let step = loaded.step(step_id)?.clone();
+    let reference_object = reference_of(&step, reference_object)?;
     ensure!(
         step.inputs.iter().all(|input| input.starts_with("source/")),
         "step {step_id} reads earlier outputs; grind a compile step"
@@ -175,6 +178,19 @@ pub(crate) fn grind(
         outcome.accepted = true;
     }
     Ok(outcome)
+}
+
+/// The reference object to grind against: the one given, else the step's `reference-object`.
+fn reference_of<'a>(step: &'a Step, given: Option<&'a Path>) -> Result<&'a Path> {
+    match (given, step.reference_object.as_deref()) {
+        (Some(path), _) => Ok(path),
+        (None, Some(named)) => Ok(Path::new(named)),
+        (None, None) => Err(failure::Usage(format!(
+            "step {} names no reference-object; pass --reference-object",
+            step.id
+        ))
+        .into()),
+    }
 }
 
 /// The register renames, none when it already matches, that turn `function`

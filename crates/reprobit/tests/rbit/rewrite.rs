@@ -143,6 +143,63 @@ fn grind_finds_a_register_rename_and_the_saved_rename_matches() {
     assert_eq!(succeeds(&world.rbit(&grind))["already_matches"], true);
 }
 
+/// GRIND-1: with no `--reference-object`, grind uses the one the step names.
+#[test]
+fn grind_1_the_steps_reference_object_is_the_default() {
+    let world = object_world(
+        "main.obj",
+        &coff_function(SAVES_ESI_FIRST),
+        &coff_function(SAVES_EDI_FIRST),
+    );
+    let project = fs::read_to_string(world.project().join("reprobit.toml")).expect("project");
+    world.edit(
+        "reprobit.toml",
+        &project.replace(
+            "outputs = [\"main.obj\"]",
+            "outputs = [\"main.obj\"]\nreference-object = \"reference/main.obj\"",
+        ),
+    );
+    succeeds(&world.rbit(&["setup"]));
+
+    let found = world.rbit(&[
+        "grind",
+        "--step",
+        "compile.main",
+        "--symbol",
+        "_f",
+        "--family",
+        "registers",
+    ]);
+
+    assert_eq!(
+        succeeds(&found)["found"]["registers"],
+        json!({ "esi": "edi", "edi": "esi" })
+    );
+}
+
+/// GRIND-1: a step with no `reference-object` needs the flag.
+#[test]
+fn grind_1_without_a_reference_object_is_a_usage_error() {
+    let world = object_world(
+        "main.obj",
+        &coff_function(SAVES_ESI_FIRST),
+        &coff_function(SAVES_EDI_FIRST),
+    );
+    succeeds(&world.rbit(&["setup"]));
+
+    let run = world.rbit(&["grind", "--step", "compile.main", "--symbol", "_f"]);
+
+    assert_eq!(run.code, 2, "{}", run.stderr);
+    assert_eq!(run.json["kind"], "usage", "{}", run.json);
+    assert!(
+        run.json["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("compile.main")),
+        "{}",
+        run.json
+    );
+}
+
 #[test]
 fn a_rename_that_would_miss_an_implicit_register_use_is_refused() {
     // `movsd` copies from [esi] to [edi] without naming either register.

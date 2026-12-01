@@ -17,7 +17,7 @@ use crate::{binary, build, grind as search, tools, verify as check};
 pub(super) struct Search {
     pub(super) step: String,
     pub(super) symbol: String,
-    pub(super) reference_object: PathBuf,
+    pub(super) reference_object: Option<PathBuf>,
     pub(super) families: Vec<String>,
     pub(super) limit: usize,
     pub(super) accept: bool,
@@ -140,7 +140,7 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
         &loaded,
         step,
         symbol,
-        reference_object,
+        reference_object.as_deref(),
         families,
         *limit,
         *accept,
@@ -154,11 +154,16 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
             )
         }
         (Some(found), _) => format!(
-            "Found {} after {} candidates. Save it with:\n  rbit grind {} --step {step} --symbol {symbol} --reference-object {} --accept",
+            "Found {} after {} candidates. Save it with:\n  rbit grind {} --step {step} --symbol {symbol}{} --accept",
             search::describe_match(found),
             outcome.tried,
             dir.display(),
-            reference_object.display()
+            reference_object
+                .as_ref()
+                .map_or_else(String::new, |path| format!(
+                    " --reference-object {}",
+                    path.display()
+                ))
         ),
         (None, false) => format!(
             "Nothing matched {symbol} in {} candidates; raise --limit or try other families",

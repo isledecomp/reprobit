@@ -100,9 +100,10 @@ pub(crate) enum Command {
         /// The function's symbol, such as _transform.
         #[arg(long)]
         symbol: String,
-        /// The reference object holding the original function.
+        /// The reference object holding the original function; default the step's
+        /// reference-object.
         #[arg(long)]
-        reference_object: PathBuf,
+        reference_object: Option<PathBuf>,
         /// Families to try: shape, pad, forward, extern, registers, or an add-on id. Default: all.
         #[arg(long = "family")]
         families: Vec<String>,
