@@ -19,6 +19,7 @@ mod locate;
 mod mcp;
 mod rewrite;
 mod score;
+mod tools;
 
 /// A scratch world: tool home, test catalog, and one project directory.
 pub(crate) struct World {

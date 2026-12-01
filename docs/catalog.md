@@ -43,6 +43,10 @@ every installed file, which `reprobit.lock` pins per project.
 `force-include` gives the arguments that force-include a prelude, with `{}` for its path.
 `needs` lists commands that must already be on `PATH`, such as `java` for Ghidra.
 
+A step's `program` or `rbit tool run <id>:<command>` names a `bin` key or a file in the
+install. A name without `.exe` also finds `<name>.exe`, nested or not, on every host, so a
+project that names `ee-gcc` builds the same on Windows, macOS and Linux.
+
 ## Collections
 
 A collection turns one image template into many tools. `decompme` covers every compiler

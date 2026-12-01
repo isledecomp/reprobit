@@ -263,6 +263,12 @@ pub(crate) fn command(installed: &Installed, name: Option<&str>) -> Result<PathB
     let relative = match name {
         Some(name) => bin.get(name).cloned().unwrap_or_else(|| name.to_owned()),
         None if bin.len() == 1 => bin.values().next().cloned().unwrap_or_default(),
+        None if bin.is_empty() => bail!(
+            "{} has no named commands; name a file as {}:<file>. Its bin/ holds: {}",
+            installed.receipt.id,
+            installed.receipt.id,
+            commands(&installed.root)?.join(", ")
+        ),
         None => bail!(
             "{} has several commands; name one of: {}",
             installed.receipt.id,
@@ -273,27 +279,44 @@ pub(crate) fn command(installed: &Installed, name: Option<&str>) -> Result<PathB
     if path.is_file() {
         return Ok(path);
     }
-    // One `bin` entry serves every host, so `ruffle` also finds `ruffle.exe`.
-    if cfg!(windows) && path.with_extension("exe").is_file() {
+    // A project file is shared between hosts and a Win32 tool runs under Wine,
+    // wibo or a container off Windows, so `ee-gcc` finds `ee-gcc.exe` on every host.
+    if path.with_extension("exe").is_file() {
         return Ok(path.with_extension("exe"));
     }
     // Archives built on Windows often differ in case from the catalog, and a
     // macOS app must stay inside its signed bundle, so `ruffle` also finds
-    // `Ruffle.app/Contents/MacOS/ruffle`.
+    // `Ruffle.app/Contents/MacOS/ruffle`, and `ee-gcc` finds `bin/ee-gcc.exe`.
     let wanted = relative.to_lowercase();
+    let names = [wanted.clone(), format!("{wanted}.exe")];
     let files = digest::files(&installed.root, &[RECEIPT])?;
-    let exact = files
-        .iter()
-        .find(|candidate| candidate.to_lowercase() == wanted);
+    let lowered: Vec<String> = files.iter().map(|file| file.to_lowercase()).collect();
+    let exact = || lowered.iter().position(|file| names.contains(file));
     let nested = || {
-        files
+        lowered
             .iter()
-            .find(|candidate| candidate.to_lowercase().ends_with(&format!("/{wanted}")))
+            .position(|file| names.iter().any(|name| file.ends_with(&format!("/{name}"))))
     };
-    exact
+    exact()
         .or_else(nested)
-        .map(|found| installed.root.join(found))
+        .map(|found| installed.root.join(&files[found]))
         .with_context(|| format!("{} has no command {relative}", installed.receipt.id))
+}
+
+/// The file names directly inside `root`'s `bin/` directory.
+fn commands(root: &Path) -> Result<Vec<String>> {
+    let Ok(entries) = fs::read_dir(root.join("bin")) else {
+        return Ok(Vec::new());
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if entry.file_type()?.is_file() {
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    names.sort();
+    Ok(names)
 }
 
 /// Where an install's executables run, read from their file formats: a
