@@ -1,0 +1,296 @@
+//! The MCP tool table: each tool, the command words it runs, and how its arguments become a
+//! command line.
+
+/// How a tool argument reaches the command line.
+#[derive(Clone, Copy)]
+pub(super) enum Arg {
+    /// The positional project directory.
+    Dir,
+    /// A positional value or values.
+    Positional,
+    /// `--name value`, repeated for arrays.
+    Flag,
+    /// `--name` when true.
+    Switch,
+}
+
+/// `(tool, command words, description, [(argument, kind, json type, required, description)])`.
+pub(super) type Spec = (
+    &'static str,
+    &'static [&'static str],
+    &'static str,
+    &'static [(&'static str, Arg, &'static str, bool, &'static str)],
+);
+
+const DIR: (&str, Arg, &str, bool, &str) = (
+    "dir",
+    Arg::Dir,
+    "string",
+    false,
+    "Absolute project path; default: the server's working directory.",
+);
+
+pub(super) const TOOLS: &[Spec] = &[
+    (
+        "status",
+        &["status"],
+        "What is ready in a project and the next thing to do.",
+        &[DIR],
+    ),
+    (
+        "setup",
+        &["setup"],
+        "Install the project's compiler and tools, and pin them in reprobit.lock.",
+        &[DIR],
+    ),
+    ("build", &["build"], "Incremental developer build.", &[DIR]),
+    (
+        "verify",
+        &["verify"],
+        "Cold build and literal comparison of every target; writes the trust report.",
+        &[DIR],
+    ),
+    (
+        "diff",
+        &["diff"],
+        "Where the last build differs from the references.",
+        &[DIR],
+    ),
+    (
+        "repair",
+        &["repair"],
+        "After a source edit, drop each saved prelude the build no longer needs.",
+        &[DIR],
+    ),
+    (
+        "score",
+        &["score"],
+        "Grade functions exact, reloc, different, or missing: two objects, or every step with a reference-object.",
+        &[
+            (
+                "reference",
+                Arg::Positional,
+                "string",
+                false,
+                "Object holding the original functions; give built too.",
+            ),
+            (
+                "built",
+                Arg::Positional,
+                "string",
+                false,
+                "Object the build wrote.",
+            ),
+            (
+                "dir",
+                Arg::Flag,
+                "string",
+                false,
+                "Absolute project path, when no objects are given.",
+            ),
+            (
+                "symbol",
+                Arg::Flag,
+                "array",
+                false,
+                "Functions to grade; default every function.",
+            ),
+            (
+                "regressions",
+                Arg::Switch,
+                "boolean",
+                false,
+                "Pass unless a function recorded in reprobit.matched stopped matching.",
+            ),
+            (
+                "forget",
+                Arg::Switch,
+                "boolean",
+                false,
+                "Drop graded functions that no longer match from reprobit.matched.",
+            ),
+        ],
+    ),
+    (
+        "locate",
+        &["locate"],
+        "Find each function of library archives or objects in a linked binary, relocations aside: found, ambiguous, or absent.",
+        &[
+            (
+                "binary",
+                Arg::Positional,
+                "string",
+                true,
+                "Absolute path of the linked binary.",
+            ),
+            (
+                "libraries",
+                Arg::Positional,
+                "array",
+                true,
+                "Absolute paths of ar archives or objects.",
+            ),
+            (
+                "all",
+                Arg::Switch,
+                "boolean",
+                false,
+                "Also list members with no function placed.",
+            ),
+        ],
+    ),
+    (
+        "behave",
+        &["behave"],
+        "Run behaviour checks: each [[check]] command against a target's reference and artifact; exit and output must agree.",
+        &[
+            DIR,
+            (
+                "check",
+                Arg::Flag,
+                "array",
+                false,
+                "Check ids to run; default all.",
+            ),
+        ],
+    ),
+    (
+        "objdiff",
+        &["objdiff"],
+        "Write objdiff.json from each step's reference-object, for objdiff and objdiff-cli report.",
+        &[DIR],
+    ),
+    (
+        "grind",
+        &["grind"],
+        "Search declaration-only preludes until one function matches a reference object.",
+        &[
+            DIR,
+            ("step", Arg::Flag, "string", true, "Compile step id."),
+            ("symbol", Arg::Flag, "string", true, "Function symbol."),
+            (
+                "reference_object",
+                Arg::Flag,
+                "string",
+                false,
+                "Reference object path; default the step's reference-object.",
+            ),
+            (
+                "family",
+                Arg::Flag,
+                "array",
+                false,
+                "Families: shape, pad, forward, extern, registers, or an add-on id.",
+            ),
+            (
+                "limit",
+                Arg::Flag,
+                "integer",
+                false,
+                "Most candidates to compile.",
+            ),
+            (
+                "accept",
+                Arg::Switch,
+                "boolean",
+                false,
+                "Save the match into reprobit.toml.",
+            ),
+        ],
+    ),
+    (
+        "tool_list",
+        &["tool", "list"],
+        "Search the tool and compiler catalog.",
+        &[
+            (
+                "filter",
+                Arg::Positional,
+                "string",
+                false,
+                "Text in id, summary, or tags.",
+            ),
+            (
+                "installed",
+                Arg::Switch,
+                "boolean",
+                false,
+                "Only installed tools.",
+            ),
+        ],
+    ),
+    (
+        "tool_info",
+        &["tool", "info"],
+        "One catalog entry and its install state.",
+        &[("id", Arg::Positional, "string", true, "Tool id.")],
+    ),
+    (
+        "tool_install",
+        &["tool", "install"],
+        "Download, check, and unpack tools.",
+        &[("ids", Arg::Positional, "array", true, "Tool ids.")],
+    ),
+    (
+        "tool_remove",
+        &["tool", "remove"],
+        "Delete installed tools.",
+        &[("ids", Arg::Positional, "array", true, "Tool ids.")],
+    ),
+    (
+        "space",
+        &["space"],
+        "Disk held by tools, downloads, runner images, and the project's state; marks what gc frees.",
+        &[
+            DIR,
+            (
+                "keep_days",
+                Arg::Flag,
+                "integer",
+                false,
+                "Idle days before a step-cache entry is reclaimable.",
+            ),
+        ],
+    ),
+    (
+        "gc",
+        &["gc"],
+        "Free disk: downloads, dropped tool versions, project scratch, idle step-cache entries.",
+        &[
+            DIR,
+            (
+                "keep_days",
+                Arg::Flag,
+                "integer",
+                false,
+                "Keep step-cache entries used within this many days.",
+            ),
+            (
+                "images",
+                Arg::Switch,
+                "boolean",
+                false,
+                "Also remove superseded runner images.",
+            ),
+            (
+                "dry_run",
+                Arg::Switch,
+                "boolean",
+                false,
+                "List what would go; remove nothing.",
+            ),
+        ],
+    ),
+    (
+        "schema",
+        &["schema"],
+        "JSON Schema for reprobit.toml (project) or the catalog.",
+        &[(
+            "name",
+            Arg::Positional,
+            "string",
+            true,
+            "project or catalog.",
+        )],
+    ),
+];
