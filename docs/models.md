@@ -47,10 +47,13 @@ The Gemini API serves Gemini 4 under the plain ids above. Antigravity adds an ef
 such as `gemini-4-neon-xhigh`. Neon holds up to 512K tokens there; Hydrogen is the
 default on free and Plus plans, Carbon needs a paid plan, and Argon is Enterprise only
 ([Antigravity](https://antigravity.google/docs/models)). Hydrogen and Neon take `low` to
-`xhigh`; Carbon and Argon take `low` to `high` and default to `medium` everywhere. Hydrogen
-and Neon default to `medium` in Antigravity but to `high` in the Gemini API
-([thinking levels](https://ai.google.dev/gemini-api/docs/thinking)), so a brief that needs a
-level names it.
+`xhigh`; Carbon and Argon take `low` to `high`. Hydrogen and Neon default to `medium` in
+Antigravity (its Neon section and the
+[Hydrogen post](https://antigravity.google/blog/gemini-4-hydrogen-in-google-antigravity)) but
+to `high` in the Gemini API ([thinking levels](https://ai.google.dev/gemini-api/docs/thinking)).
+Carbon and Argon default to `medium` in the Gemini API. In Antigravity their `medium` default
+is inferred: neither model's post names one, and the models page only says "most" adjustable
+Gemini models default to `Medium`. A brief that needs a level names it.
 One test of 56 requests found Hydrogen at `xhigh` spent about 3 times the thinking tokens of
 `high` with no better answers ([Ofox](https://ofox.ai/blog/gemini-4-thinking-levels/)), so
 roles stay at `high` or below.
