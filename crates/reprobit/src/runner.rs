@@ -13,6 +13,7 @@ use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 
@@ -105,6 +106,15 @@ impl Mode {
                 .to_owned(),
             _ => format!("this tool runs on {runs}: start Docker or OrbStack, or use a {runs} machine"),
         })
+    }
+
+    /// Fails when the runner was found but cannot run anything yet, such as a
+    /// container CLI whose daemon is stopped.
+    pub(crate) fn ready(&self) -> Result<()> {
+        match self {
+            Self::Docker { cli, .. } => daemon_ready(cli),
+            _ => Ok(()),
+        }
     }
 
     /// A short name for reports.
@@ -591,7 +601,40 @@ fn link(target: &Path, at: &Path) -> Result<()> {
     Ok(())
 }
 
+/// How long `docker info` may take before the daemon counts as unreachable.
+const DAEMON_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Asks the container CLI for its server version, which needs a running daemon.
+fn daemon_ready(cli: &Path) -> Result<()> {
+    let mut child = Command::new(cli)
+        .args(["info", "--format", "{{.ServerVersion}}"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .with_context(|| format!("cannot start {}", cli.display()))?;
+    let deadline = Instant::now() + DAEMON_TIMEOUT;
+    let reached = loop {
+        if let Some(status) = child.try_wait()? {
+            break status.success();
+        }
+        if Instant::now() >= deadline {
+            child.kill()?;
+            child.wait()?;
+            break false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    ensure!(
+        reached,
+        "{} is installed but its daemon is not reachable: start Docker or OrbStack, or install Wine or wibo",
+        cli.display()
+    );
+    Ok(())
+}
+
 fn ensure_image(cli: &Path) -> Result<()> {
+    daemon_ready(cli)?;
     let present = Command::new(cli)
         .args(["image", "inspect", WINE_IMAGE])
         .stdout(Stdio::null())
@@ -618,3 +661,6 @@ fn ensure_image(cli: &Path) -> Result<()> {
     );
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

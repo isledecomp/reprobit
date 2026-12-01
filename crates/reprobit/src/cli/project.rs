@@ -369,7 +369,10 @@ pub(super) fn status(dir: &Path) -> Result<Outcome> {
                     .unwrap_or(&found.tool.runs),
                 &loaded.project.toolchain.runner,
             ) {
-                Ok(mode) => ("runner".into(), true, mode.name().into()),
+                Ok(mode) => match mode.ready() {
+                    Ok(()) => ("runner".into(), true, mode.name().into()),
+                    Err(error) => ("runner".into(), false, format!("{error:#}")),
+                },
                 Err(error) => ("runner".into(), false, format!("{error:#}")),
             },
         );
