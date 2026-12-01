@@ -23,11 +23,11 @@ background, not a role map.
 | `gpt-6.1-terra` | 1.05M / 128K | 1.00 / 5.00 | [OpenAI](https://developers.openai.com/api/docs/models/gpt-6.1-terra) |
 | `gpt-6.2-sol` | 1.05M / 128K | 2.00 / 10.00 | [OpenAI](https://developers.openai.com/api/docs/models/gpt-6.2-sol) |
 | `gpt-6.2-astra` | 1.05M / 128K | 8.00 / 40.00 | [OpenAI](https://developers.openai.com/api/docs/models/gpt-6.2-astra) |
-| `claude-haiku-5-5` | 1M / 128K | 0.10 / 0.50 up to a 100K prompt | [Anthropic](https://platform.claude.com/docs/en/models/claude-haiku-5-5/overview) |
-| `claude-sonnet-5-5` | 1M / 128K | 2 / 10 | [Anthropic](https://platform.claude.com/docs/en/models/claude-sonnet-5-5/overview) |
-| `claude-opus-5-5` | 1M / 128K | 4 / 20 | [Anthropic](https://platform.claude.com/docs/en/models/claude-opus-5-5/overview) |
-| `claude-fable-5-2` | 1M / 128K | 8 / 40 | [Anthropic](https://platform.claude.com/docs/en/models/claude-fable-5-2/overview) |
-| `claude-mythos-5-2` | 1M / 128K | 8 / 40 | [Anthropic](https://platform.claude.com/docs/en/models/claude-mythos-5-2/overview); verified organizations only |
+| `claude-haiku-5-5` | 1M / 128K | 0.10 / 0.50 up to a 100K prompt | [Anthropic](https://platform.claude.com/docs/en/models/haiku-5-5/overview) |
+| `claude-sonnet-5-5` | 1M / 128K | 2 / 10 | [Anthropic](https://platform.claude.com/docs/en/models/sonnet-5-5/overview) |
+| `claude-opus-5-5` | 1M / 128K | 4 / 20 | [Anthropic](https://platform.claude.com/docs/en/models/opus-5-5/overview) |
+| `claude-fable-5-2` | 1M / 128K | 8 / 40 | [Anthropic](https://platform.claude.com/docs/en/models/fable-5-2/overview) |
+| `claude-mythos-5-2` | 1M / 128K | 8 / 40 | [Anthropic](https://platform.claude.com/docs/en/models/mythos-5-2/overview); verified organizations only |
 | `gemini-3.5-flash-lite` | 1M / 64K | 0.30 / 2.50 | [Gemini API](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite), [AI Studio](https://aistudio.google.com/docs/latest-model) |
 | `gemini-4-hydrogen` | 1M | 1.50 / 7.50 | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-hydrogen) |
 | `gemini-4-neon` | 1M | 3.00 / 15.00 | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-neon) |
