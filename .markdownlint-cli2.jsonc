@@ -3,6 +3,8 @@
 	"globs": ["**/*.md"],
 	"gitignore": true,
 	"ignores": [
+		// The globs match dot folders, and git keeps no Markdown of the project's own.
+		".git/**",
 		"**/node_modules/**",
 		"**/target/**",
 		"**/.build/**",
