@@ -22,10 +22,12 @@ use std::collections::BTreeSet;
 
 use anyhow::{Result, bail, ensure};
 use iced_x86::{
-    CpuidFeature, Decoder, DecoderOptions, FlowControl, Instruction as Decoded,
-    InstructionInfoFactory, Mnemonic, OpAccess, OpKind, Register, UsedMemory, UsedRegister,
+    CpuidFeature, FlowControl, Instruction as Decoded, InstructionInfoFactory, Mnemonic, OpAccess,
+    OpKind, Register, UsedMemory, UsedRegister,
 };
 use reprobit_common::le;
+
+use crate::correspond;
 
 /// A machine location an instruction reads or writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -94,7 +96,7 @@ fn signed(value: u64) -> i64 {
 /// footprint does not model, such as I/O ports or `esp` set from a
 /// register, become barriers.
 pub(crate) fn decode(code: &[u8], barriers: &BTreeSet<usize>) -> Result<Vec<Instruction>> {
-    let mut decoder = Decoder::with_ip(32, code, 0, DecoderOptions::NONE);
+    let mut decoder = correspond::decoder(code, 0);
     let mut info = InstructionInfoFactory::new();
     let mut raw = Vec::new();
     let mut targets = BTreeSet::new();
@@ -103,10 +105,7 @@ pub(crate) fn decode(code: &[u8], barriers: &BTreeSet<usize>) -> Result<Vec<Inst
         decoder.decode_out(&mut instruction);
         let offsets = decoder.get_constant_offsets(&instruction);
         let start = usize::try_from(instruction.ip())?;
-        ensure!(
-            !instruction.is_invalid(),
-            "cannot decode the instruction at {start:#x}"
-        );
+        correspond::ensure_valid(&instruction)?;
         ensure!(
             instruction.flow_control() != FlowControl::IndirectBranch,
             "the function jumps through a table at {start:#x}, so data may follow its code"

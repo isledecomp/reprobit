@@ -52,26 +52,32 @@ const FLAG_BITS: u32 = 16;
 /// Pairs `(new, old)`: the new program's `new` holds the old one's `old`.
 pub(crate) type Sigma = BTreeSet<(Location, Location)>;
 
+/// The 32-bit decoder over `code`, with its first byte at `ip`.
+pub(crate) fn decoder(code: &[u8], ip: u64) -> Decoder<'_> {
+    Decoder::with_ip(32, code, ip, DecoderOptions::NONE)
+}
+
+/// Fails if `instruction` is the decoder's marker for bytes that do not decode.
+pub(crate) fn ensure_valid(instruction: &Instruction) -> Result<()> {
+    ensure!(
+        !instruction.is_invalid(),
+        "cannot decode the instruction at {:#x}",
+        instruction.ip()
+    );
+    Ok(())
+}
+
 /// Decodes `code`, refusing bytes that do not decode.
 pub(crate) fn decode(code: &[u8]) -> Result<Vec<Instruction>> {
-    Decoder::with_ip(32, code, 0, DecoderOptions::NONE)
+    decoder(code, 0)
         .iter()
-        .map(|instruction| {
-            ensure!(
-                !instruction.is_invalid(),
-                "cannot decode the instruction at {:#x}",
-                instruction.ip()
-            );
-            Ok(instruction)
-        })
+        .map(|instruction| ensure_valid(&instruction).map(|()| instruction))
         .collect()
 }
 
 /// Decodes the one instruction `bytes` hold, placed at `ip`.
 pub(crate) fn decode_at(bytes: &[u8], ip: u64) -> Result<Instruction> {
-    let decoded: Vec<Instruction> = Decoder::with_ip(32, bytes, ip, DecoderOptions::NONE)
-        .iter()
-        .collect();
+    let decoded: Vec<Instruction> = decoder(bytes, ip).iter().collect();
     match decoded.as_slice() {
         [one] if !one.is_invalid() => Ok(*one),
         _ => bail!("the bytes at {ip:#x} do not decode as one instruction"),
