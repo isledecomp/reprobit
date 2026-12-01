@@ -35,8 +35,8 @@ background, not a role map.
 | `gemini-4-argon` | 1M | as Carbon | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-argon) |
 
 GPT-6 Luna and 6.1 Terra take `none`, `low`, `medium` (the default), `high`, `xhigh` and
-`max`. GPT-6.2 Sol and Astra reject `none` (their model pages) and go up to `max` (stated by
-the maintainer; no OpenAI page lists their full range). Claude Haiku, Sonnet and Opus 5.5 and
+`max`. GPT-6.2 Sol and Astra take `low` to `max` and reject `none`
+([OpenAI](https://developers.openai.com/api/docs/models)). Claude Haiku, Sonnet and Opus 5.5 and
 Fable 5.2 take `low` to `max`; the defaults are `medium` for Haiku and Opus and `high` for
 Sonnet and Fable ([Anthropic](https://platform.claude.com/docs/en/build-with-claude/effort)).
 Gemini 4 Carbon's price doubled on 2026-12-01 to $20 output, at the user's cap and not past
