@@ -1,7 +1,8 @@
 //! Reordering a function's instructions, and proposing the order that turns a
 //! built function into the reference one.
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
+use reprobit_common::le;
 
 use crate::coff::{Coff, Function};
 use crate::schedule::Instruction;
@@ -42,7 +43,7 @@ pub(crate) fn reorder(bytes: &mut [u8], symbol: &str, order: &[usize]) -> Result
     );
     bytes[function.file..function.file + code.len()].copy_from_slice(&code);
     for (entry, offset) in moved {
-        bytes[entry..entry + 4].copy_from_slice(&u32::try_from(offset)?.to_le_bytes());
+        le::put_u32(bytes, entry, u32::try_from(offset)?).context("the object is truncated")?;
     }
     Ok(())
 }

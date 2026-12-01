@@ -285,8 +285,8 @@ impl Scan<'_> {
             fields.push((field, offset));
         }
         for (field, offset) in fields {
-            let offset = u32::try_from(offset)?.to_le_bytes();
-            self.data[field..field + 4].copy_from_slice(&offset);
+            le::put_u32(&mut self.data, field, u32::try_from(offset)?)
+                .context("a CodeView record runs past its section")?;
         }
         if appended.is_empty() {
             return Ok(None);
@@ -294,8 +294,11 @@ impl Scan<'_> {
         // Grow by whole words so every later subsection keeps its alignment.
         appended.resize(appended.len().next_multiple_of(4), 0);
         let by = appended.len();
-        let length = u32::try_from(end - start + by)?.to_le_bytes();
-        self.data[start - 4..start].copy_from_slice(&length);
+        let length_at = start
+            .checked_sub(4)
+            .context("a CodeView subsection has no length field")?;
+        le::put_u32(&mut self.data, length_at, u32::try_from(end - start + by)?)
+            .context("a CodeView record runs past its section")?;
         // The table's own padding moves along with what follows it.
         self.data.splice(end..end, appended);
         Ok(Some((end, by)))
