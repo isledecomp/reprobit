@@ -101,7 +101,7 @@ impl Scan<'_> {
     }
 
     fn u32(&self, at: usize) -> Result<usize> {
-        Ok(usize::from(self.u16(at)?) | usize::from(self.u16(at + 2)?) << 16)
+        le::u32_usize(&self.data, at).context("a CodeView record runs past its section")
     }
 
     fn section(&mut self) -> Result<()> {
