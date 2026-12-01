@@ -6,5 +6,5 @@ mod function;
 mod normalize;
 
 pub(crate) use diff::{Difference, differences};
-pub(crate) use function::{Function, function, functions, locate};
+pub(crate) use function::{Function, defined, function, functions, locate};
 pub(crate) use normalize::{normalize, stamp};

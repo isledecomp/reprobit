@@ -161,6 +161,13 @@ impl<'a> Coff<'a> {
         let mut symbols = Vec::with_capacity(count);
         while symbols.len() < count {
             let at = symbols_at + symbols.len() * SYMBOL;
+            let byte = |field: usize| -> Result<u8> {
+                bytes
+                    .get(at + field)
+                    .copied()
+                    .context("the object is truncated")
+            };
+            let aux = byte(layout::SYMBOL_AUX)?;
             symbols.push(Some(Symbol {
                 at,
                 name: name(at)?,
@@ -169,11 +176,11 @@ impl<'a> Coff<'a> {
                     u16_at(bytes, at + layout::SYMBOL_SECTION)?.to_le_bytes(),
                 ),
                 kind: u16_at(bytes, at + layout::SYMBOL_KIND)?,
-                class: bytes[at + layout::SYMBOL_CLASS],
-                aux: bytes[at + layout::SYMBOL_AUX],
+                class: byte(layout::SYMBOL_CLASS)?,
+                aux,
             }));
             // Auxiliary records take symbol indices but name nothing.
-            symbols.extend((0..bytes[at + layout::SYMBOL_AUX]).map(|_| None));
+            symbols.extend((0..aux).map(|_| None));
         }
         Ok(Self {
             bytes,
@@ -205,8 +212,8 @@ impl<'a> Coff<'a> {
             .collect()
     }
 
-    /// Locates `name`. Its extent runs to the next symbol in its section, or
-    /// the section's end, as `rbit` reads it.
+    /// Locates `name`. Its extent is the one [`layout::function_end`] gives,
+    /// as `rbit` reads it.
     pub(crate) fn function(&self, name: &str) -> Result<Function> {
         let found = self
             .symbols
@@ -219,21 +226,25 @@ impl<'a> Coff<'a> {
             .ok()
             .and_then(|number| number.checked_sub(1))
             .context("the symbol is not defined in a section")?;
-        let section = &self.sections[index];
+        let section = self
+            .sections
+            .get(index)
+            .context("the symbol names a missing section")?;
         let start = found.value;
-        let end = self
+        let others = self
             .symbols
             .iter()
             .flatten()
-            // Classes 100 and 101 are `.bb`, `.bf`, and their kin, which mark places inside a function.
             .filter(|symbol| {
-                symbol.section == number
-                    && !matches!(symbol.class, 100 | 101)
-                    && symbol.value > start
+                symbol.section == number && !layout::marks_inside_function(&symbol.name)
             })
-            .map(|symbol| symbol.value)
-            .min()
-            .unwrap_or(section.size);
+            .map(|symbol| symbol.value);
+        let end = layout::function_end(
+            start,
+            layout::function_size(self.bytes, found.at),
+            others,
+            section.size,
+        );
         let bytes = self
             .bytes
             .get(section.data + start..section.data + end)

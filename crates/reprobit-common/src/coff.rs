@@ -70,3 +70,54 @@ pub fn section_header(bytes: &[u8], index: usize) -> Option<usize> {
         .checked_add(le::u16_usize(bytes, OPTIONAL_SIZE)?)?
         .checked_add(SECTION_HEADER.checked_mul(index)?)
 }
+
+/// Whether `name` is a line-number symbol: `.bf`, `.lf`, and `.ef`
+/// (storage class 101) and `.bb` and `.eb` (class 100) mark places inside
+/// a function, so none of them ends one.
+#[must_use]
+pub fn marks_inside_function(name: &str) -> bool {
+    matches!(name, ".bf" | ".lf" | ".ef" | ".bb" | ".eb")
+}
+
+/// Symbol type: the derived-type bits, and their value for a function.
+const DERIVED_TYPE: u16 = 0x30;
+const DERIVED_FUNCTION: u16 = 0x20;
+/// Storage class of an external symbol.
+const CLASS_EXTERNAL: u8 = 2;
+/// Auxiliary function record: the function's size in bytes.
+pub const AUX_FUNCTION_SIZE: usize = 4;
+
+/// The size the auxiliary function record gives the symbol entry at `at`,
+/// read as the `object` crate reads it: an external function with at least
+/// one auxiliary record. `None` where the symbol records no size.
+#[must_use]
+pub fn function_size(bytes: &[u8], at: usize) -> Option<usize> {
+    let kind = le::u16_at(bytes, at.checked_add(SYMBOL_KIND)?)?;
+    let class = *bytes.get(at.checked_add(SYMBOL_CLASS)?)?;
+    let aux = *bytes.get(at.checked_add(SYMBOL_AUX)?)?;
+    (aux > 0 && kind & DERIVED_TYPE == DERIVED_FUNCTION && class == CLASS_EXTERNAL).then_some(())?;
+    le::u32_usize(bytes, at.checked_add(SYMBOL + AUX_FUNCTION_SIZE)?).filter(|&size| size > 0)
+}
+
+/// Where a function that starts at section offset `start` ends: after
+/// `size` bytes where its symbol records a size, else at the nearest of
+/// `others` past `start`, else at `section_size`. `others` are the section
+/// offsets of the other symbols in its section, less those
+/// [`marks_inside_function`] names. `rbit` and the MSVC 4.x rewrites both
+/// cut a function here, so they compare and rewrite the same bytes.
+#[must_use]
+pub fn function_end(
+    start: usize,
+    size: Option<usize>,
+    others: impl IntoIterator<Item = usize>,
+    section_size: usize,
+) -> usize {
+    match size {
+        Some(size) => start.saturating_add(size),
+        None => others
+            .into_iter()
+            .filter(|&offset| offset > start)
+            .min()
+            .unwrap_or(section_size),
+    }
+}

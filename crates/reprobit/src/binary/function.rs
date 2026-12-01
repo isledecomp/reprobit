@@ -2,6 +2,7 @@
 
 use anyhow::{Context, Result};
 use object::{Object, ObjectSection, ObjectSymbol};
+use reprobit_common::coff;
 
 /// A function's bytes and relocations, comparable across two object files.
 #[derive(Debug, PartialEq, Eq)]
@@ -37,32 +38,45 @@ pub(crate) fn function(object_bytes: &[u8], symbol: &str) -> Result<Function> {
     locate(object_bytes, symbol).map(|(_, function)| function)
 }
 
-/// Like [`function`], with the file offset of the function's first byte.
-pub(crate) fn locate(object_bytes: &[u8], symbol: &str) -> Result<(usize, Function)> {
-    let file = object::File::parse(object_bytes)?;
+/// The symbol `name` of `file`, its section, and its offset in that section.
+pub(crate) fn defined<'data, 'file>(
+    file: &'file object::File<'data>,
+    name: &str,
+) -> Result<(
+    object::Symbol<'data, 'file>,
+    object::Section<'data, 'file>,
+    u64,
+)> {
     let found = file
         .symbols()
-        .find(|item| item.name() == Ok(symbol))
-        .with_context(|| format!("the object has no symbol {symbol}"))?;
+        .find(|item| item.name() == Ok(name))
+        .with_context(|| format!("the object has no symbol {name}"))?;
     let index = found
         .section_index()
         .context("the symbol is not defined in a section")?;
     let section = file.section_by_index(index)?;
     let start = found.address() - section.address();
-    let end = if found.size() > 0 {
-        start + found.size()
-    } else {
-        file.symbols()
-            .filter(|item| {
-                // COFF line-number symbols mark places inside a function.
-                !matches!(item.name(), Ok(".bf" | ".lf" | ".ef" | ".bb" | ".eb"))
-                    && item.section_index() == Some(index)
-                    && item.address() - section.address() > start
-            })
-            .map(|item| item.address() - section.address())
-            .min()
-            .unwrap_or(section.size())
-    };
+    Ok((found, section, start))
+}
+
+/// Like [`function`], with the file offset of the function's first byte.
+pub(crate) fn locate(object_bytes: &[u8], symbol: &str) -> Result<(usize, Function)> {
+    let file = object::File::parse(object_bytes)?;
+    let (found, section, start) = defined(&file, symbol)?;
+    let index = section.index();
+    let others = file
+        .symbols()
+        .filter(|item| {
+            item.section_index() == Some(index)
+                && !item.name().is_ok_and(coff::marks_inside_function)
+        })
+        .filter_map(|item| usize::try_from(item.address() - section.address()).ok());
+    let end = u64::try_from(coff::function_end(
+        usize::try_from(start)?,
+        usize::try_from(found.size()).ok().filter(|&size| size > 0),
+        others,
+        usize::try_from(section.size())?,
+    ))?;
     let data = section.data()?;
     let bytes = data
         .get(usize::try_from(start)?..usize::try_from(end)?)

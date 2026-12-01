@@ -80,17 +80,11 @@ struct Anchor {
 impl Anchor {
     fn find(bytes: &[u8], name: &str) -> Result<Self> {
         let file = object::File::parse(bytes)?;
-        let symbol = file
-            .symbols()
-            .find(|symbol| symbol.name() == Ok(name))
-            .with_context(|| format!("the object has no symbol {name}"))?;
-        let section = symbol
-            .section_index()
-            .context("the symbol is not defined in a section")?;
+        let (symbol, section, offset) = binary::defined(&file, name)?;
         Ok(Self {
             symbol: symbol.index(),
-            section,
-            offset: symbol.address() - file.section_by_index(section)?.address(),
+            section: section.index(),
+            offset,
         })
     }
 
