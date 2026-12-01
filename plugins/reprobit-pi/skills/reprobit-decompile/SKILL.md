@@ -38,6 +38,9 @@ compatibility: Needs rbit. m2c covers MIPS, PS2 EE, PowerPC, ARM and SH-2; Ghidr
 3. Fix the signature from the mangled name and the assembly:
    - The mangled name gives the parameter types and the class.
    - The return type comes from the return register written before the return.
+   - A value passed to a call with a known signature, such as an import, takes that
+     parameter's type. Carry it back to where the value was set, and repeat until no type
+     changes.
 4. Write the function in the file its debug or assert strings name, in address order among
    the functions already there.
 5. Access fields through typed struct members instead of casts at fixed offsets such as
