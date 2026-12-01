@@ -41,7 +41,15 @@ default on free and Plus plans, Carbon needs a paid plan, and Argon is Enterpris
 `xhigh` and default to `high`; Carbon and Argon take `low` to `high` and default to `medium`.
 One test of 56 requests found Hydrogen at `xhigh` spent about 3 times the thinking tokens of
 `high` with no better answers ([Ofox](https://ofox.ai/blog/gemini-4-thinking-levels/)), so
-roles stay at `high` or below. Google's page on Gemini 3.5
+roles stay at `high` or below.
+
+Antigravity does not serve Gemini 3.5 Flash-Lite: no plan in its model table lists it, and
+`agy models` (agy 1.5.21, an account with Neon and Carbon) listed none on 2026-12-01. An agent file's `flash_lite`
+or `pro` tier maps to a model on Google's side, with no setting to change it
+([antigravity-cli#1846](https://github.com/google-antigravity/antigravity-cli/issues/1846)),
+so `/swarm` briefs name a literal id such as `gemini-4-hydrogen-low`. Flash-Lite is reachable
+through the Gemini API as `gemini-3.5-flash-lite`, in pi, OpenCode and other harnesses that
+take a Google API key, where `reprobit-setup` can trial it. Google's page on Gemini 3.5
 Flash-Lite advises medium or high thinking for subagents, as minimal thinking can end tool
 use early.
 
