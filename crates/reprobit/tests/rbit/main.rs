@@ -289,6 +289,21 @@ fn verify_fails_when_the_project_declares_no_target() {
 }
 
 #[test]
+fn verify_fails_when_the_reference_is_missing() {
+    let world = World::new();
+    succeeds(&world.rbit(&["setup"]));
+    fs::remove_file(world.project().join("reference/app.bin")).expect("remove reference");
+    let run = world.rbit(&["verify"]);
+    assert_ne!(run.code, 0, "verify without a reference: {}", run.json);
+    assert!(
+        run.json.to_string().contains("place the original"),
+        "{}",
+        run.json
+    );
+    assert_ne!(run.json["identical"], true);
+}
+
+#[test]
 fn build_reuses_unchanged_steps_and_diff_compares_the_last_build() {
     let world = World::new();
     succeeds(&world.rbit(&["setup"]));
