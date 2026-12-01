@@ -11,6 +11,7 @@ fn failed(run: &Run) -> (&Value, &Value) {
     (&run.json["kind"], &run.json["retryable"])
 }
 
+/// ERROR-1: a missing object fails with `kind` `io` and `retryable` false.
 #[test]
 fn error_1_a_missing_object_is_an_io_error_not_worth_retrying() {
     let world = World::new();
@@ -25,6 +26,7 @@ fn error_1_a_missing_object_is_an_io_error_not_worth_retrying() {
     );
 }
 
+/// ERROR-1: the MCP error for the same call carries the same `kind` and `retryable`.
 #[test]
 fn error_1_an_mcp_error_carries_the_same_kind() {
     let world = World::new();
@@ -47,6 +49,7 @@ fn error_1_an_mcp_error_carries_the_same_kind() {
     );
 }
 
+/// ERROR-2: a download from a host that does not answer fails as a retryable network error.
 #[test]
 fn error_2_an_unreachable_host_is_a_retryable_network_error() {
     let world = World::new();

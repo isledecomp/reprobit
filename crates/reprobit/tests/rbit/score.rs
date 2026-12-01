@@ -359,6 +359,7 @@ fn distances(run: &Run) -> Vec<(String, Value, Value)> {
         .collect()
 }
 
+/// SCORE-4: each graded function carries its instruction distance and the distance of an empty one.
 #[test]
 fn score_4_distance_weighs_each_instruction_edit() {
     let world = World::new();
