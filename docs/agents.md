@@ -227,6 +227,8 @@ for all unless another vendor's guidance contradicts it.
 | Retry a transient error; on any other error change the arguments, not repeat the call | Google | The `reprobit` skill retries only when the error's `retryable` is true |
 | Spawn subagents for parallel or isolated work; do a simple task directly | Anthropic | `reprobit-coordinate` has the lead run a one-job queue itself |
 | Report a wrong test instead of working around it | Anthropic | `reprobit-match` reports a wrong reference, compile step or scorer instead of changing it |
+| Never ask a model to write its reasoning in the reply; Claude 5.5 models decline it as `reasoning_extraction` | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5#safeguard-refusals) | Briefs ask for a result line and what still differs; `rg -i 'reasoning\|step by step' plugins` finds only effort flags |
+| Name the stops you want, since Sonnet and Opus 5.5 at low or medium effort may stop early to check in | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5#steer-initiative-and-scope) | Each worker brief says to work until a match or a budget, pausing only before an irreversible step |
 
 The Google prompting page covers Gemini 4 and 3.6+; no page gave rules specific to
 Gemini 3.5 Flash-Lite beyond its thinking advice in [Models](models.md).

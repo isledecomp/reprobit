@@ -15,6 +15,8 @@ only edits that lower the count, and stop at its budgets.
   Derive the source from the disassembly, not from bytes in `reference/`.
 - Leave commits to the lead, who verifies each hand-back first.
 - Keep the file compiling after every attempt.
+- Work until each function matches or a budget in your brief ends the job, then report. Pause
+  only before an irreversible or destructive step.
 
 Report one line per function: `MATCH` or `DRAFT N`, the symbol, the change that mattered or
 what still differs, and the result of `rbit --json verify`.
