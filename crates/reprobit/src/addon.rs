@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 
 use anyhow::{Context, Result, ensure};
+use reprobit_common::addon::{PROPOSE, REWRITE};
 
 use crate::catalog::Catalog;
 use crate::project::Loaded;
@@ -72,7 +73,7 @@ impl Addon {
     pub(crate) fn rewrite(&self, object: &Path, args: &[String]) -> Result<()> {
         self.run(
             &[
-                &["rewrite".as_ref(), object.as_os_str()][..],
+                &[REWRITE.as_ref(), object.as_os_str()][..],
                 &args.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
             ]
             .concat(),
@@ -88,7 +89,7 @@ impl Addon {
         symbol: &str,
     ) -> Result<Vec<Vec<String>>> {
         let output = self.run(&[
-            "propose".as_ref(),
+            PROPOSE.as_ref(),
             built.as_os_str(),
             reference.as_os_str(),
             symbol.as_ref(),

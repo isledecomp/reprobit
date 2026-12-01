@@ -26,6 +26,7 @@ flate2 = "1.1.11"
 gimli = { version = "0.34.0", default-features = false, features = ["read", "std"] }
 hex = "0.4.3"
 iced-x86.workspace = true
+reprobit-common.workspace = true
 lzma-rs = "0.3.0"
 object.workspace = true
 schemars = "1.2.3"

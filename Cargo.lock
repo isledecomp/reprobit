@@ -503,6 +503,7 @@ dependencies = [
  "iced-x86",
  "lzma-rs",
  "object",
+ "reprobit-common",
  "schemars",
  "serde",
  "serde_json",
@@ -515,12 +516,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "reprobit-common"
+version = "0.4.0"
+
+[[package]]
 name = "reprobit-msvc-4x"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "iced-x86",
  "object",
+ "reprobit-common",
  "serde_json",
  "tempfile",
 ]

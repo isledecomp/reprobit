@@ -5,8 +5,9 @@
 
 use std::collections::BTreeMap;
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use object::{Object, ObjectSection};
+use reprobit_common::le;
 
 use super::{Anchor, Registers, coff_grow};
 
@@ -96,10 +97,7 @@ struct Scan<'a> {
 
 impl Scan<'_> {
     fn u16(&self, at: usize) -> Result<u16> {
-        match self.data.get(at..at + 2) {
-            Some(&[low, high]) => Ok(u16::from_le_bytes([low, high])),
-            _ => bail!("a CodeView record runs past its section"),
-        }
+        le::u16_at(&self.data, at).context("a CodeView record runs past its section")
     }
 
     fn u32(&self, at: usize) -> Result<usize> {
