@@ -26,6 +26,33 @@ fn error_1_a_missing_object_is_an_io_error_not_worth_retrying() {
     );
 }
 
+/// ERROR-3: an unknown command or flag is a typed usage error under `--json`.
+#[test]
+fn error_3_a_command_line_that_does_not_parse_is_a_usage_error() {
+    let world = World::new();
+    for (args, rejected) in [
+        (&["nosuch"][..], "nosuch"),
+        (&["score", "--nosuch"][..], "--nosuch"),
+    ] {
+        let run = world.rbit(args);
+        assert_eq!(failed(&run), (&json!("usage"), &json!(false)), "{args:?}");
+        assert!(
+            run.json["error"]
+                .as_str()
+                .is_some_and(|error| error.contains(rejected)),
+            "{}",
+            run.json
+        );
+    }
+}
+
+/// ERROR-3: help is not an error, under `--json` too.
+#[test]
+fn error_3_help_is_not_an_error() {
+    let run = World::new().rbit(&["--help"]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+}
+
 /// ERROR-1: a directory with no project is an io error that names the directory.
 #[test]
 fn error_1_a_missing_project_is_an_io_error_not_worth_retrying() {

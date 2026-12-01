@@ -30,9 +30,37 @@ mod verify;
 use std::process::ExitCode;
 
 use clap::Parser;
+use clap::error::ErrorKind;
+
+/// Reports a command line clap rejected. Under `--json` the agent gets the same typed error
+/// a failed command prints; help and version keep clap's own output and exit.
+fn unparsed(error: &clap::Error) -> ExitCode {
+    let shown = matches!(
+        error.kind(),
+        ErrorKind::DisplayHelp
+            | ErrorKind::DisplayVersion
+            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+    );
+    // Parsing failed, so the flag is read from the raw arguments.
+    if !shown && std::env::args_os().any(|arg| arg == "--json") {
+        let usage = anyhow::Error::new(failure::Usage(
+            error.render().to_string().trim_end().to_owned(),
+        ));
+        println!("{}", failure::json(&usage));
+    }
+    // clap prints to stderr and picks the exit code: 0 for help, 2 for a usage error.
+    // A stderr that cannot be written leaves nothing to report to, so the exit code stands alone.
+    if error.print().is_err() {
+        return ExitCode::from(2);
+    }
+    ExitCode::from(u8::try_from(error.exit_code()).unwrap_or(2))
+}
 
 fn main() -> ExitCode {
-    let parsed = cli::Cli::parse();
+    let parsed = match cli::Cli::try_parse() {
+        Ok(parsed) => parsed,
+        Err(error) => return unparsed(&error),
+    };
     ui::set_quiet(parsed.quiet);
     let json = parsed.json;
     #[cfg(feature = "mcp")]
