@@ -160,8 +160,10 @@ A survey on 2026-12-01. Licenses come from each project's LICENSE file.
   crypto constants. Each pass calls Ghidra's listing and reference API, so none runs without a
   disassembler. The crypto-constant byte scan, import tagging, and string scan need only section
   bytes. They help an analyst read a binary. They don't help a build match one, so ReproBit
-  doesn't take them, and Ghidra stays the catalog tool for that reading. Its GPL code can't enter
-  this LGPL project, so a later port would reimplement the algorithm.
+  doesn't take them, and Ghidra stays the catalog tool for that reading. Ghidra is free
+  (Apache-2.0, `rbit tool install ghidra`), so the rule to replace a paid tool with a
+  lightweight one doesn't call for a port. Its GPL code can't enter this LGPL project, so a later
+  port would reimplement the algorithm.
 - The [decompilation wiki](https://decompilation.wiki) says that "there are multiple ways of
   turning the graph into linear C code", and that program reconstruction aims to "recompile to a
   byte-match of the original binary". Both back ReproBit's rule that only `rbit verify`
