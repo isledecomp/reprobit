@@ -207,6 +207,43 @@ fn mcp_4_an_unknown_tool_name_stops_the_server() {
     );
 }
 
+/// MCP-6: a line that is not JSON and a failing call leave the server answering.
+#[test]
+fn mcp_6_a_bad_request_does_not_end_the_session() {
+    let world = World::new();
+    let empty = world
+        .project()
+        .join("nothing-here")
+        .to_string_lossy()
+        .into_owned();
+    let mut server = world
+        .command()
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("server starts");
+    let mut input = server.stdin.take().expect("stdin");
+    writeln!(input, "not json").expect("garbage");
+    let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "verify", "arguments": { "dir": empty } } });
+    writeln!(input, "{call}").expect("call");
+    drop(input);
+    let replies: Vec<Value> = BufReader::new(server.stdout.take().expect("stdout"))
+        .lines()
+        .map(|line| serde_json::from_str(&line.expect("reply")).expect("reply is JSON"))
+        .collect();
+    assert!(server.wait().expect("server exits").success());
+    assert_eq!(replies.len(), 2, "{replies:?}");
+    assert_eq!(replies[0]["error"]["code"], -32700, "{replies:?}");
+    assert_eq!(replies[0]["id"], Value::Null, "{replies:?}");
+    let result = &replies[1]["result"];
+    assert_eq!(result["isError"], true, "{replies:?}");
+    let failure: Value = serde_json::from_str(&text(result)).expect("failure is JSON");
+    assert_eq!(failure["kind"], "io", "{failure}");
+    assert_eq!(failure["retryable"], false, "{failure}");
+}
+
 /// The tool list every agent loads into its context, pinned so a change to a
 /// description or argument shows in review with its size.
 #[test]

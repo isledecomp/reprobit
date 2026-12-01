@@ -47,3 +47,11 @@ The skills plugins register no MCP server, because a CLI call costs an agent no 
 Given every plugin under `plugins/`
 When their manifests and `mcp_config.json` files are read
 Then only the `reprobit-mcp` plugin names an MCP server
+
+## MCP-6 A Bad Request Does Not End the Session
+
+A line that is not JSON gets a JSON-RPC parse error, and a call that fails gets `isError` with the failure's JSON, so one bad request never stops the server from answering the next.
+
+Given a session that sends a line that is not JSON and then a `verify` call on a directory with no `reprobit.toml`
+When the server answers
+Then the first reply is error `-32700` with a null id, and the second is an `isError` result whose text has `kind` `io` and `retryable` false
