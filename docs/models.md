@@ -10,7 +10,7 @@ background, not a role map.
 
 | Harness | Models | Why |
 | --- | --- | --- |
-| Claude Code | Pinned per agent: Haiku, Sonnet and Opus 5.5; Fable 5.2 per spawn | Its agents serve only Claude models |
+| Claude Code | Pinned per agent: Haiku, Sonnet and Opus 5.5; Fable 5.2 only with `opt-in = true` | Its agents serve only Claude models |
 | Codex | Pinned roles and lead profiles on GPT-6 | Its roles run on the account's GPT models; `codex debug models` lists them |
 | Antigravity | Tiers `flash` and `pro` in agent files; the lead picks any model `agy models` lists | `agy models` lists Claude Opus and Sonnet 5.5 beside Gemini 4 |
 | pi, OpenCode and others | Chosen by `reprobit-setup` | They reach many vendors' models |

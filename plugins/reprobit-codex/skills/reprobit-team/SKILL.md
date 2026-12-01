@@ -1,6 +1,6 @@
 ---
 name: reprobit-team
-description: Run a ReproBit matching job as a team in Codex. Authorizes spawn_agent with a model and effort per role: luna scouts, sol workers, astra for stalled functions, terra visual checks.
+description: Run a ReproBit matching job as a team in Codex. Authorizes spawn_agent with a model and effort per role: luna scouts, sol workers, terra visual checks, astra only when the user opts in.
 license: LGPL-3.0-only
 ---
 
@@ -32,7 +32,7 @@ the queue, caps, and hand-back checks, and this skill for who runs each job.
 | `reprobit_scout` | `gpt-6-luna` | high | Read-only triage: status, diff, verify, what differs |
 | `reprobit_matcher` | the lead's | high | Match 1 to 4 functions in one existing source file |
 | `reprobit_writer` | the lead's | high | First source for functions no file claims yet |
-| `reprobit_heavy` | the lead's | xhigh | Functions over 0x400 bytes, or a job that stalled |
+| `reprobit_heavy` | the lead's | high | Functions over 0x400 bytes, or a job that stalled |
 | `reprobit_visual` | `gpt-6.1-terra` | high | Screenshots and rendered output only |
 
 Run the lead on `gpt-6.2-sol` at high effort where the plan serves it, so matchers, writers
@@ -42,13 +42,13 @@ spawn's: a pinned model the plan lacks fails every spawn of that role. On a plan
 run the lead on `gpt-6-luna` and the same roles run on Luna.
 
 The plugin's `profiles/` folder holds one Codex profile per lead model. Copy them to
-`~/.codex` and start with `codex --profile reprobit-sol`, `reprobit-luna`, or
-`reprobit-astra`.
+`~/.codex` and start with `codex --profile reprobit-sol` or `reprobit-luna`.
 
-## Astra
+## Astra Is Opt-In
 
-`gpt-6.2-astra` is the most capable model and costs four times Sol per token. It is the
-last tier for one function, not the default:
+`gpt-6.2-astra` costs $40 per million output tokens, over ReproBit's $20 default cap. Use it
+only when the user opted in, through a role map whose `heavy` names it with `opt-in = true`,
+or by starting the session with `--profile reprobit-astra`:
 
 - Spawn `reprobit_heavy` with `model="gpt-6.2-astra"` only after a heavy job on the lead's
   model ended at the same `DIFF N` it started from.
@@ -56,10 +56,9 @@ last tier for one function, not the default:
 - When the spawn reports that the model is not supported, the plan lacks Astra: keep the
   function as a draft and tell the user.
 
-Start a whole session with `--profile reprobit-astra` only for a queue made of functions Sol
-already left stalled.
+Without the opt-in, a function that stalls on the lead's model stays a draft.
 
-`gpt-6.1-terra` is priced high and is not part of the default loop. Spawn `reprobit_visual`
+`gpt-6.1-terra` is tuned for visual understanding and is not part of the default loop. Spawn `reprobit_visual`
 only when bytes cannot be compared: an emulator frame, a Ruffle render, a recomp runtime.
 Matching needs byte comparison, so leave it to the other roles.
 

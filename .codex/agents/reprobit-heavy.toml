@@ -1,6 +1,6 @@
 name = "reprobit_heavy"
-description = "Matches or writes one large or stalled ReproBit function (over 0x400 bytes, or a job that stayed at the same DIFF) at xhigh effort. One function, one source file, split into parts."
-model_reasoning_effort = "xhigh"
+description = "Matches or writes one large or stalled ReproBit function (over 0x400 bytes, or a job that stayed at the same DIFF) at high effort. One function, one source file, split into parts."
+model_reasoning_effort = "high"
 developer_instructions = """
 You take the functions the matcher and writer could not finish: over 0x400 bytes, or stalled at
 the same `DIFF N` after a job. Follow `reprobit-match`, and `reprobit-decompile` when no

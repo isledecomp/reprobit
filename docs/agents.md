@@ -66,7 +66,7 @@ claude plugin install reprobit-agents@reprobit
 | `reprobit-agents:reprobit-scout` | Haiku 5.5 | high | Read-only triage; compacts before 100,000 tokens |
 | `reprobit-agents:reprobit-matcher` | Sonnet 5.5 | medium | 1 to 4 functions in one file |
 | `reprobit-agents:reprobit-writer` | Sonnet 5.5 | medium | First source for unclaimed functions |
-| `reprobit-agents:reprobit-heavy` | Opus 5.5 | high | Over 0x400 bytes, or a matcher left it unchanged |
+| `reprobit-agents:reprobit-heavy` | Opus 5.5 | medium | Over 0x400 bytes, or a matcher left it unchanged |
 
 On Claude Pro the lead runs 1 worker at a time; Max plans raise it to 3. The scout's
 `autoCompactWindow: 100000` needs Claude Code v2.1.296 or later.
@@ -76,7 +76,8 @@ rather than aliases. Claude Code maps an ID to each provider's own name, while t
 and `sonnet` aliases resolve to the 4.5 models on Bedrock, Vertex, Foundry and Mantle.
 Matcher and writer run at medium, the 5.5 models' default. The catalog's effort index for
 Sonnet 5.5 is 1 at high, 1.87 at xhigh and 5.5 at max, so the long matching loops stay at
-medium.
+medium. Heavy runs Opus at medium too: Sonnet at high costs more per point of capability than
+Opus at low or medium, so effort above medium buys less than the next model does.
 
 ### Codex
 
@@ -97,21 +98,20 @@ with `fork_turns="none"` and a self-contained brief.
 | `reprobit_scout` | `gpt-6-luna` | high | Read-only triage |
 | `reprobit_matcher` | the lead's | high | 1 to 4 functions in one file |
 | `reprobit_writer` | the lead's | high | First source for unclaimed functions |
-| `reprobit_heavy` | the lead's | xhigh | Over 0x400 bytes, or stalled |
+| `reprobit_heavy` | the lead's | high | Over 0x400 bytes, or stalled |
 | `reprobit_visual` | `gpt-6.1-terra` | high | Screenshots and rendered output, where bytes cannot be compared |
 
 Run the lead on `gpt-6.2-sol` at high effort so the matching roles run on Sol. The plugin's
 [`profiles/`](../plugins/reprobit-codex/profiles) holds one Codex profile per lead model:
 copy them to `~/.codex` and start with `codex --profile reprobit-sol`, `reprobit-luna` for a
-plan without Sol, or `reprobit-astra` for a session of functions Sol left stalled. Those roles name no model
+plan without Sol, or the opt-in `reprobit-astra` for a session of functions Sol left stalled. Those roles name no model
 because a ChatGPT plan serves only some models (`codex debug models` lists them) and a role
 file's `model` wins over the spawn's: a ChatGPT account without Sol failed every spawn of a
 role pinned to it, and the same role without a pin ran on the lead's `gpt-6-luna` at the
 role's effort. Terra is priced high for coding work, so it stays out of the default loop.
 
-`gpt-6.2-astra`, the most capable model at four times Sol's price, is the last tier for one
-function: the lead spawns `reprobit_heavy` with `model="gpt-6.2-astra"` after a heavy job on
-its own model ended at the `DIFF N` it started from.
+`gpt-6.2-astra` costs $40 per million output tokens, over the $20 default cap. The lead spawns
+`reprobit_heavy` with it only when the role map's `heavy` names it with `opt-in = true`.
 ChatGPT Plus runs 1 worker at a time; Pro raises it to 3.
 
 ### Antigravity

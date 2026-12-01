@@ -16,11 +16,12 @@ those rules onto the agents this plugin ships.
 | `reprobit-agents:reprobit-scout` | `claude-haiku-5-5` (high) | Read-only triage: what differs, worst first. Run it before queueing. |
 | `reprobit-agents:reprobit-matcher` | `claude-sonnet-5-5` (medium) | 1 to 4 drafted or near-matching functions under 0x400 bytes in one file. |
 | `reprobit-agents:reprobit-writer` | `claude-sonnet-5-5` (medium) | First source for functions no file claims yet. |
-| `reprobit-agents:reprobit-heavy` | `claude-opus-5-5` (high) | A function over 0x400 bytes, or one a matcher left at the same count. |
+| `reprobit-agents:reprobit-heavy` | `claude-opus-5-5` (medium) | A function over 0x400 bytes, or one a matcher left at the same count. |
 
-Claude Fable 5.2, at twice Opus 5.5's price, is the last tier for one function: after a heavy
-job ends at the `DIFF N` it started from, spawn `reprobit-heavy` again with the Agent tool's
-`model: "fable"`. A per-spawn model wins over the agent's own, and the alias takes no full ID.
+Keep Sonnet at medium and Opus at medium: Sonnet at high costs more per point of capability
+than Opus at medium, so a job that needs more than Sonnet at medium goes to `reprobit-heavy`.
+Claude Fable 5.2 costs $40 per million output tokens, over ReproBit's $20 default cap. Spawn it
+only when the role map's `heavy` names it with `opt-in = true`.
 
 ## Plans
 

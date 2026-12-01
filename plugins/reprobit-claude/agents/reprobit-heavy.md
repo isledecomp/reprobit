@@ -2,7 +2,7 @@
 name: reprobit-heavy
 description: Matches or writes functions over 0x400 bytes, or ones a matcher left unchanged, with the reprobit-match loop. Give it the file, symbols, compile step and reference object.
 model: claude-opus-5-5
-effort: high
+effort: medium
 ---
 
 # Heavy Matcher
