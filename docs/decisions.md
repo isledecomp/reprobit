@@ -16,6 +16,8 @@ each.
 | Terra only for screenshot and rendered-output checks | Codex's catalog describes it as excelling at visual understanding; its price keeps it out of the matching loop |
 | Antigravity avoids Argon and Gemini 3.8 Flash | Hydrogen, Neon and Carbon cover every role; no retirement date for the two was confirmed in `agy changelog` |
 | Universal agents name no model; `agents.example.toml` maps roles | A harness such as one serving Kimi, GLM or DeepSeek lists its own model ids |
+| Model choice is pinned only where a harness serves one vendor; elsewhere the `reprobit-models` skill trials what the harness lists | On 2026-12-01 `pi --list-models` listed Anthropic, Google and OpenAI models, `agy models` listed Claude Opus and Sonnet 5.5 beside Gemini 4, and this account's `codex debug models` listed `gpt-6-luna` and the 5.6 models only; a fixed map would name models a given user cannot reach |
+| Claude Fable 5.2 only as a per-spawn last tier for a stalled heavy job; Mythos 5.2 not used | Anthropic's pages price Fable at $8 / $40 against Opus 5.5's $4 / $20 and limit Mythos to verified organizations; Claude Code's subagent docs put a spawn's `model` alias before the agent's own |
 | Guards match disc images and ROM dumps by extension, not `.bin` | `.bin` also names ordinary data files that projects commit |
 | `m2c` installed from its git repository | PyPI's `m2c` 0.4.7 is an unrelated 2018 package |
 | `reccmp` stays on PyPI 0.1.9 | Its PyPI page links isledecomp/reccmp, and the installed package cites isledecomp/reccmp pull requests and ships `reccmp-project create` and `detect` |

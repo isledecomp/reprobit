@@ -18,6 +18,10 @@ those rules onto the agents this plugin ships.
 | `reprobit-agents:reprobit-writer` | `claude-sonnet-5-5` (medium) | First source for functions no file claims yet. |
 | `reprobit-agents:reprobit-heavy` | `claude-opus-5-5` (high) | A function over 0x400 bytes, or one a matcher left at the same count. |
 
+Claude Fable 5.2, at twice Opus 5.5's price, is the last tier for one function: after a heavy
+job ends at the `DIFF N` it started from, spawn `reprobit-heavy` again with the Agent tool's
+`model: "fable"`. A per-spawn model wins over the agent's own, and the alias takes no full ID.
+
 ## Plans
 
 - Claude Pro ($20): run 1 worker at a time. Use Haiku 5.5 scouts and Sonnet 5.5 matchers and writers.
