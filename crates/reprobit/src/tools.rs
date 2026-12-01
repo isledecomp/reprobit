@@ -230,7 +230,8 @@ fn populate(tool: &Tool, fetches: &[&Get], into: &Path) -> Result<Vec<String>> {
     Ok(pins)
 }
 
-fn copy(source: &Path, destination: &Path) -> Result<()> {
+/// Copies a file, or a directory's files, creating each destination folder.
+pub(crate) fn copy(source: &Path, destination: &Path) -> Result<()> {
     if source.is_dir() {
         for relative in digest::files(source, &[])? {
             copy(&source.join(&relative), &destination.join(&relative))?;
@@ -240,7 +241,7 @@ fn copy(source: &Path, destination: &Path) -> Result<()> {
     if let Some(parent) = destination.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::copy(source, destination)?;
+    fs::copy(source, destination).with_context(|| format!("cannot copy {}", source.display()))?;
     Ok(())
 }
 

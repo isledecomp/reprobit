@@ -16,7 +16,7 @@ use crate::catalog::Catalog;
 use crate::project::{LOCK, Loaded, Prelude, Step};
 use crate::rewrite;
 use crate::runner::{Mode, Stage};
-use crate::tools::{self, Installed};
+use crate::tools::{self, Installed, copy};
 use crate::{binary, digest, grind, ui};
 
 /// What one step read and wrote.
@@ -386,12 +386,4 @@ pub(crate) fn sources(loaded: &Loaded) -> Result<(String, Vec<String>)> {
     files.sort();
     files.dedup();
     Ok((digest::bytes(listing.as_bytes()), files))
-}
-
-fn copy(from: &Path, to: &Path) -> Result<()> {
-    if let Some(parent) = to.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::copy(from, to).with_context(|| format!("cannot copy {}", from.display()))?;
-    Ok(())
 }
