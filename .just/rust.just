@@ -12,11 +12,10 @@ export RUST_TEST_THREADS := env("RUST_TEST_THREADS", jobs)
 export MACOSX_DEPLOYMENT_TARGET := env("MACOSX_DEPLOYMENT_TARGET", "13.0")
 export IPHONEOS_DEPLOYMENT_TARGET := env("IPHONEOS_DEPLOYMENT_TARGET", "15.0")
 
-# Install the toolchain from rust-toolchain.toml, cargo-deny, and kache, then
-# route Cargo through kache. `kache init` sets the wrapper for this user, not
-# this repo, skips the steps already done, and leaves shell startup files alone.
-# Cargo runs the wrapper by name, so setup stops first when kache is off PATH.
-# uv runs the pinned lizard that bedrock guard bounds file length with.
+# `kache init` sets the wrapper for this user, not this repo, skips the steps already done,
+# and leaves shell startup files alone. Cargo runs the wrapper by name, so setup stops first
+# when kache is off PATH. uv runs the pinned lizard that bedrock guard bounds file length with.
+[doc("Install the rust-toolchain.toml toolchain, cargo-deny, and kache, and route Cargo through kache.")]
 setup:
     if ! command -v uvx >/dev/null && ! command -v pipx >/dev/null; then brew install uv; fi
     rustup toolchain install --no-self-update
@@ -37,9 +36,9 @@ format-check: hold
 typecheck: hold
     cargo check --workspace --all-targets --all-features --locked
 
-# Build the workspace for each target rust-toolchain.toml lists (`bedrock init
-# rust:lib@ios,android` writes them); rustup installs them with the toolchain.
-# Android links with the NDK's clang, which must be on PATH.
+# `bedrock init rust:lib@ios,android` writes the targets; rustup installs them with the
+# toolchain. Android links with the NDK's clang, which must be on PATH.
+[doc("Build the workspace for each target rust-toolchain.toml lists.")]
 build-targets: hold
     #!/usr/bin/env bash
     set -euo pipefail

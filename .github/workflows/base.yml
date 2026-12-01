@@ -17,10 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main, 2026-07-20
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@295d88030ae6db2cecc84c5a5940cb3d590099ae # main, 2026-11-30
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: just@1.59.0
       # A repo with Bun lints Markdown with its pinned markdownlint-cli2 and custom rules.
@@ -31,6 +31,6 @@ jobs:
       - if: hashFiles('bun.lock') != ''
         run: bun install --frozen-lockfile && just lint-markdown
       - if: hashFiles('bun.lock') == ''
-        uses: DavidAnson/markdownlint-cli2-action@6b386c54f7609eead9f69955d17f1da9dacd3d5d # main, 2026-11-26
+        uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34 # v25.0.0
       - run: just bedrock guard base
       - run: just lint-hooks

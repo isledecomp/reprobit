@@ -25,10 +25,17 @@ mod? jvm ".just/jvm.just"
 mod? go ".just/go.just"
 mod? haxe ".just/haxe.just"
 mod? dotnet ".just/dotnet.just"
+mod? shell ".just/shell.just"
+mod? python ".just/python.just"
+mod? ruby ".just/ruby.just"
+mod? php ".just/php.just"
+mod? dart ".just/dart.just"
+mod? lua ".just/lua.just"
+mod? elixir ".just/elixir.just"
 
 import? "project.just"
 
-languages := "typescript rust swift cpp jvm go haxe dotnet"
+languages := "typescript rust swift cpp jvm go haxe dotnet shell python ruby php dart lua elixir"
 
 # The bedrock release bedrock_version in .editorconfig pins; "source" runs the CLI from this checkout.
 bedrock_version := `sed -n 's/^bedrock_version = //p' .editorconfig 2>/dev/null | tail -n 1 || true`
@@ -101,8 +108,9 @@ pre-commit: (bedrock "guard" "base")
         fi
     done
 
-# The checks the pre-push hook runs: verify without the tests, which CI runs, for the
-# languages whose files the commits no remote has yet change.
+# Verify without the tests, which CI runs, for the languages whose files the commits no
+# remote has yet change.
+[doc("The checks the pre-push hook runs.")]
 pre-push: (bedrock "guard" "base") lint-markdown lint-hooks
     #!/usr/bin/env bash
     set -euo pipefail

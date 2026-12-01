@@ -21,20 +21,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main, 2026-07-20
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Tests may read git history, such as a baseline kept at an older commit.
           fetch-depth: 0
           persist-credentials: false
       - run: rustup toolchain install --no-self-update
       # kache caches compiled crates and keeps its store in the GitHub Actions cache.
-      - uses: kunobi-ninja/kache-action@061011817fd04b0e460f79d6bb3c115b1fc8f029 # v1
+      - uses: kunobi-ninja/kache-action@ad7317540dcdd71c904f7a60a87b620a0c0e67ed # v1
         with:
           version: v2.0.0
           # The comment needs pull-requests: write; the job summary shows the same.
           pr-comment: "false"
       # uv runs the pinned lizard that bedrock guard bounds sizes with.
-      - uses: taiki-e/install-action@295d88030ae6db2cecc84c5a5940cb3d590099ae # main, 2026-11-30
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: just@1.59.0,cargo-deny@0.20.2,uv@0.13.7
       - run: just rust::verify
