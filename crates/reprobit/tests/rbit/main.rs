@@ -17,6 +17,7 @@ mod behave;
 mod errors;
 mod locate;
 mod mcp;
+mod reliability;
 mod rewrite;
 mod scan;
 mod score;
