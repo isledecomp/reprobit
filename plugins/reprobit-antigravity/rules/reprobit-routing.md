@@ -3,7 +3,7 @@ trigger: model_decision
 description: Apply when delegating ReproBit work to subagents, choosing a Gemini 4 model or effort, or running a /swarm of matchers.
 ---
 
-# ReproBit model routing (Gemini 4)
+# ReproBit Model Routing (Gemini 4)
 
 | Role | Agent | Tier | Model |
 | :--- | :--- | :--- | :--- |

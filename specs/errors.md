@@ -4,7 +4,7 @@ A failed command reaches an agent as JSON from `rbit --json` or as an MCP error.
 decides from the error whether to wait and retry or to change its input, so the error says
 which, in the same shape on both paths.
 
-## ERROR-1 A typed failure
+## ERROR-1 A Typed Failure
 
 A failed command's JSON error carries `error`, its message; `kind`, one of `io`, `network`, `usage` and `failed`; and `retryable`, true only where the same call can succeed later unchanged.
 
@@ -16,7 +16,7 @@ Given an MCP server
 When an agent calls `score` with an object that does not exist
 Then the reply is an error whose text parses to the same `kind` and `retryable`
 
-## ERROR-2 An unreachable host
+## ERROR-2 An Unreachable Host
 
 A download that cannot reach its host fails with `kind` `network` and `retryable` true, and gives up on a host that does not answer instead of waiting without end.
 

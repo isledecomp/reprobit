@@ -5,7 +5,7 @@ project can obtain, and that code is verified against its original objects rathe
 decompiled. `rbit locate` finds where each library function sits in a binary, so progress can
 count library code apart from decompiled code.
 
-## LOCATE-1 A function placed once is found
+## LOCATE-1 A Function Placed Once Is Found
 
 A library function whose bytes appear at exactly one place in the binary's code, with relocated fields ignored, is reported `found` at that address.
 
@@ -13,7 +13,7 @@ Given an archive member defining `_load`, whose relocated operand the linker fil
 When `rbit locate` runs on a binary holding that code at address 4
 Then `_load` is `found` at address 4
 
-## LOCATE-2 Linked members
+## LOCATE-2 Linked Members
 
 A member counts as `linked` only when every function it defines is `found`.
 
@@ -21,7 +21,7 @@ Given members `a.obj` with both functions in the binary and `b.obj` whose functi
 When `rbit locate --all` runs
 Then `a.obj` is linked, `b.obj` is not, its function is `absent`, and the summary counts 1 linked
 
-## LOCATE-3 Ambiguous places
+## LOCATE-3 Ambiguous Places
 
 A function whose bytes appear at more than one place is reported `ambiguous` with its number of places, never `found`.
 
@@ -29,7 +29,7 @@ Given a member defining `_zero`, whose bytes the binary holds twice
 When `rbit locate` runs
 Then `_zero` is `ambiguous` with 2 places and its member is not linked
 
-## LOCATE-4 Shared places
+## LOCATE-4 Shared Places
 
 A place where functions of several members are found stays `found` only for the one claimant whose member has every other function found, and is `ambiguous` for the rest.
 
@@ -41,7 +41,7 @@ Given two one-function members `x.obj` and `y.obj` with the same bytes, placed o
 When `rbit locate` runs
 Then both functions are `ambiguous` and neither member is linked
 
-## LOCATE-5 Unplaced members are counted, not listed
+## LOCATE-5 Unplaced Members Are Counted, Not Listed
 
 Without `--all`, a member with no function `found` or `ambiguous` is left out of `members` and counted under `unplaced`, and a listed member gives its absent functions as a count.
 

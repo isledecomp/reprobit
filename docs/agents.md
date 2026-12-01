@@ -135,7 +135,7 @@ Concurrent authors use `workspace: "share"`. Google AI Pro runs 1 worker at a ti
 keeps the lead on Hydrogen High; Ultra raises it to 3. Argon and Gemini 3.8 Flash are not
 used.
 
-### pi
+### Pi
 
 ```sh
 pi install <clone>/plugins/reprobit-pi

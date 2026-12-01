@@ -1,4 +1,4 @@
-# Grind: find the compiler state that closes a one-byte gap
+# Grind: Find the Compiler State That Closes a One-Byte Gap
 
 This project builds one C++ function with Microsoft Visual C++ 4.2. The source is already
 right, but the rebuilt executable differs from its original by one byte: the compiler chose a
@@ -6,7 +6,7 @@ different register encoding because the original was built after other declarati
 changed its internal numbering. `rbit grind` searches declaration-only preludes until the
 function's bytes match.
 
-## Run it
+## Run It
 
 The compiler is a Win32 program, so this needs Wine, Docker or OrbStack, or wibo
 (`rbit tool install wibo`).

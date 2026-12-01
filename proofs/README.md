@@ -1,4 +1,4 @@
-# ReproBit proofs
+# ReproBit Proofs
 
 Lean 4 soundness theorems for ReproBit rewrites. The package has no
 dependencies (no Mathlib) and builds with `lake build` under the toolchain in
@@ -16,7 +16,7 @@ catalog and checks every proof; the `Proofs` workflow runs it on each change.
 | `ReproBit/Correspondence.lean` | `post_holds`, `run_agrees`, `rename_sound` |
 | `ReproBit/Simulation.lean` | `sum_perm`, `sum_flatten`, `op_swap` |
 
-## Theorem 1: register permutation (`crates/reprobit/src/rewrite.rs`)
+## Theorem 1: Register Permutation (`crates/reprobit/src/rewrite.rs`)
 
 A state is a register file plus memory. A permutation `π` renames registers in
 instructions and moves register contents in states; memory is untouched.
@@ -41,7 +41,7 @@ Hypotheses and the Rust check behind each:
 | `π` fixes everything outside `S` | `rename` checks both ends of every pair against `allowed`, the set `renamable` returns (`esi`, `edi`, plus `ebx` outside ELF). |
 | (a) `S` preserved, (b) result independent of `S` inputs | Not checked by the Rust code. They are the calling-convention assumption in the module comment of `rewrite.rs`: callers expect `ebx`, `esi`, `edi` back unchanged, and no caller or callee passes arguments or results in them. The user holds these. |
 
-## Theorem 2: instruction reordering
+## Theorem 2: Instruction Reordering
 
 A state maps abstract locations (registers, flags, memory regions) to values.
 Each instruction has a read list and a write list.
@@ -94,7 +94,7 @@ computes the operation is an obligation on the Rust code, like the footprints,
 and is not proved in Lean. Faults are outside the model: a moved load that
 faults does so at its new place.
 
-## Theorem 3: point-by-point rewrites
+## Theorem 3: Point-by-Point Rewrites
 
 Both programs share their instruction indices and control flow graph. Each
 point holds an old instruction with `reads` and `writes` and its new form
