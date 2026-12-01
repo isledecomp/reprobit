@@ -220,7 +220,12 @@ pub(crate) enum Command {
     },
     /// Serve these commands to AI agents over MCP on stdin and stdout.
     #[cfg(feature = "mcp")]
-    Mcp,
+    Mcp {
+        /// Serve only these tools, such as `status,diff,verify`; each listed schema costs
+        /// every agent context. Default: every tool.
+        #[arg(long, value_delimiter = ',')]
+        tools: Vec<String>,
+    },
 }
 
 /// A command's result.
@@ -312,6 +317,8 @@ pub(crate) fn run(command: Command) -> Result<Outcome> {
             Ok(done(serde_json::to_value(&schema)?, text))
         }
         #[cfg(feature = "mcp")]
-        Command::Mcp => bail!("`rbit mcp` serves on stdin; it cannot run as a nested command"),
+        Command::Mcp { .. } => {
+            bail!("`rbit mcp` serves on stdin; it cannot run as a nested command")
+        }
     }
 }

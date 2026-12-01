@@ -34,12 +34,12 @@ fn main() -> ExitCode {
     ui::set_quiet(parsed.quiet);
     let json = parsed.json;
     #[cfg(feature = "mcp")]
-    if matches!(parsed.command, cli::Command::Mcp) {
-        return match mcp::serve() {
+    if let cli::Command::Mcp { tools } = &parsed.command {
+        return match mcp::serve(tools) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 ui::error(&format!("{error:#}"));
-                ExitCode::FAILURE
+                ExitCode::from(2)
             }
         };
     }

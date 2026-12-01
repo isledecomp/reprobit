@@ -8,7 +8,6 @@
   "repository": "https://github.com/xsyetopz/reprobit-next",
   "license": "LGPL-3.0-only",
   "keywords": ["decompilation", "matching", "reverse-engineering", "retro", "compilers"],
-  "mcpServers": "./mcp_config.json",
   "network": {
     "hosts": [
       "github.com",
