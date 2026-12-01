@@ -26,7 +26,8 @@ such as a mismatch), or 2 (an error).
   digest and every input and output.
 - **Agent surfaces.** [Plugins](docs/agents.md) for Claude Code, Codex, Antigravity, and pi,
   each with the same [skills](plugins/reprobit/skills) and subagents sized to that harness's
-  models, a model-free plugin for any other agent, and an optional MCP server (`rbit mcp`).
+  models, and a model-free plugin for any other agent. Agents call the CLI, which costs no
+  tool-schema tokens; an MCP server (`rbit mcp`) is an opt-in plugin of its own.
 - **Small disks.** `rbit space` lists every byte ReproBit holds and `rbit gc` frees what can be
   fetched or rebuilt, so a project fits a 128 or 256 GB laptop. See [Disk](docs/disk.md).
 
@@ -41,11 +42,12 @@ Release binaries for each host are attached to version tags. Tools install under
 `$XDG_DATA_HOME/reprobit` on Linux, `%LOCALAPPDATA%\ReproBit` on Windows, or
 `$REPROBIT_HOME`. `rbit tool remove --all` deletes everything there.
 
-In Claude Code, the plugin brings the skills, the subagents, and the MCP server:
+In Claude Code, the plugin brings the skills and the subagents; they run `rbit` in the shell:
 
 ```sh
 claude plugin marketplace add xsyetopz/reprobit-next
 claude plugin install reprobit-agents@reprobit
+claude plugin install reprobit-mcp@reprobit   # optional: the MCP server, for agents without a shell
 ```
 
 [Agents](docs/agents.md) covers Codex, Antigravity, pi, and other harnesses.
@@ -81,7 +83,7 @@ away from its original and shows `rbit grind` finding the compiler state that cl
 - [Catalog](docs/catalog.md): tool entries, fetch kinds, and adding your own catalog.
 - [Runners](docs/runners.md): how Win32 and Linux compilers run on each host.
 - [Add-ons](docs/addons.md): community rewrites per compiler, such as `msvc-4x`, and their protocol.
-- [Agents](docs/agents.md): the skills, plugins per harness, subagents, and MCP server.
+- [Agents](docs/agents.md): the skills, plugins per harness, subagents, and the opt-in MCP server.
 - [Disk](docs/disk.md): what `rbit space` reports and what `rbit gc` removes.
 - [Research notes](docs/research.md): the projects and tools this builds on.
 - [Decisions](docs/decisions.md): packaging and disk choices, with their evidence.

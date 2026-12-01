@@ -108,19 +108,6 @@ file's `model` wins over the spawn's: a ChatGPT account without Sol failed every
 role pinned to it, and the same role without a pin ran on the lead's `gpt-6-luna` at the
 role's effort. Terra is priced high for coding work, so it stays out of the default loop.
 
-Each reprobit MCP tool declares `readOnlyHint`, and `gc`, `tool_remove` and `repair` also
-declare `destructiveHint`. The profiles set `default_tools_approval_mode = "writes"` for the
-server. Codex then runs the read-only tools (`status`, `diff`, `locate`, `space`, `schema`,
-`tool_list` and `tool_info`) without asking, and asks before every other tool. A headless
-`codex exec` has no one to ask, so it refuses those calls with "MCP tool call requires
-approval". With Codex 0.171.0, Luna ran `locate` that way and was refused `gc`. Codex also
-accepts `auto`, `prompt` and `approve` there. To let one tool run unasked, set
-`[mcp_servers.reprobit.tools.<tool>] approval_mode = "auto"`, rather than approving the whole
-server, which would include `gc`.
-
-Every reply holds its result once, as compact JSON text, and stays under 22,000 characters
-(about 10,000 tokens). A larger result becomes an error that names the tool's narrowing
-arguments and the `rbit --json` command to run in a shell instead.
 `gpt-6.2-astra`, the most capable model at four times Sol's price, is the last tier for one
 function: the lead spawns `reprobit_heavy` with `model="gpt-6.2-astra"` after a heavy job on
 its own model ended at the `DIFF N` it started from.
@@ -147,11 +134,6 @@ Concurrent authors use `workspace: "share"`. Google AI Pro runs 1 worker at a ti
 keeps the lead on Hydrogen High; Ultra raises it to 3. Argon and Gemini 3.8 Flash are not
 used.
 
-The plugin's MCP server registers as `reprobit-antigravity_reprobit`. Headless `agy -p`
-cannot ask before an MCP call, so a scripted run allows it in settings:
-`--settings '{"permissions":{"allow":["mcp(reprobit-antigravity_reprobit/*)"]}}'`.
-Antigravity starts the server outside the project, so pass `dir` as an absolute path.
-
 ### pi
 
 ```sh
@@ -171,18 +153,47 @@ model ids your harness lists. The `reprobit-coordinate` skill reads it before ea
 
 ## MCP server
 
+The skills plugins register no MCP server. An agent with a shell runs `rbit --json`, which
+costs no context until it runs, while every listed MCP tool's schema enters the context of
+every turn. Install the server only for an agent that cannot run a shell, or that a harness
+lets approve read-only tools alone.
+
+| Harness | Install |
+| --- | --- |
+| Claude Code | `claude plugin install reprobit-mcp@reprobit` |
+| Codex | `codex plugin add reprobit-mcp@reprobit` |
+| Antigravity | `agy plugin install <clone>/plugins/mcp` |
+| Any other | `{"command": "rbit", "args": ["mcp"]}` in its MCP settings |
+
+The plugin starts `rbit mcp --tools status,setup,build,diff,verify,score,grind,locate,tool_list`:
+the project loop in 4,140 bytes of tool list, against 7,466 bytes for all 18 tools. `--tools`
+names any subset; an unknown name stops the server with exit 2 and the list of tools.
+
 `rbit mcp` serves the commands as MCP tools over stdio, one JSON-RPC message per line. It
 answers the stateless `server/discover` of protocol 2026-07-28 and the `initialize`
 handshake of 2025-03-26 through 2025-11-25. Each tool call is parsed as the matching command
-line and returns that command's JSON as `structuredContent`.
+line and returns that command's JSON once, as compact text.
 
 | Tool | Command |
 | --- | --- |
 | `status`, `setup`, `build`, `verify`, `diff` | The project commands |
 | `repair` | `rbit repair`: drop saved preludes the build no longer needs |
+| `score`, `locate`, `behave`, `objdiff` | Per-function grades, library objects in a binary, behaviour checks, `objdiff.json` |
 | `space`, `gc` | `rbit space` and `rbit gc` with `dir`, `keep_days`, and for `gc` `images` and `dry_run` |
 | `grind` | `rbit grind` with `step`, `symbol`, `reference_object`, `family`, `limit`, `accept` |
 | `tool_list`, `tool_info`, `tool_install`, `tool_remove` | The catalog commands |
 | `schema` | `rbit schema project` or `catalog` |
 
-The server is optional: build without it using `cargo install --no-default-features`.
+Every reply holds its result once and stays under 22,000 characters (about 10,000 tokens). A
+larger result becomes an error that names the tool's narrowing arguments and the
+`rbit --json` command to run in a shell instead.
+
+Each tool declares `readOnlyHint`, and `gc`, `tool_remove` and `repair` also declare
+`destructiveHint`. Codex asks before each MCP call by default. Codex 0.172.0 rejects a
+`[mcp_servers.reprobit]` table that only sets an approval mode, for a server a plugin
+registers, with "invalid transport", so the Codex profiles leave it out. Headless `agy -p`
+cannot ask before an MCP call; a scripted run allows the server in settings:
+`--settings '{"permissions":{"allow":["mcp(reprobit-mcp_reprobit/*)"]}}'`. Antigravity starts
+the server outside the project, so pass `dir` as an absolute path.
+
+The server is optional at build time too: `cargo install --no-default-features` leaves it out.

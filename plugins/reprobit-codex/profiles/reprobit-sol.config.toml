@@ -3,8 +3,3 @@
 # The matcher, writer and heavy roles name no model, so they run on Sol too.
 model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
-
-# Read-only reprobit tools run without asking; every other tool asks first, and a
-# headless `codex exec` refuses it.
-[mcp_servers.reprobit]
-default_tools_approval_mode = "writes"
