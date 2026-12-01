@@ -20,6 +20,7 @@ mod mcp;
 mod project;
 mod rewrite;
 mod runner;
+mod scan;
 mod score;
 mod space;
 mod tools;

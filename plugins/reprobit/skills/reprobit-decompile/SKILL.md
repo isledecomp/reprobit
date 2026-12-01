@@ -12,6 +12,10 @@ compatibility: Needs rbit. m2c covers MIPS, PS2 EE, PowerPC, ARM and SH-2; Ghidr
 1. Check the address is free: no source in the project already claims it.
    In a project with a `decomp.yaml`, `rbit tool run coddog -- match <symbol> -t 0.9` lists
    similar functions; one marked `(decompiled)` is a better first draft than any decompiler.
+   `rbit --json scan <binary>` lists the file offsets of crypto and checksum tables, the
+   imports tagged by purpose (`file`, `network`, `crypto`, and so on), and the strings. A table
+   or string the function reads hints at its job and name. Raise `--limit` past 200 strings
+   when `strings_total` is higher.
 2. Get a first draft:
    - MIPS, PS2 EE, PowerPC, ARM or SH-2: `rbit tool run m2c -- -t <target> -f <symbol> --context <ctx.c> <asm file>`,
      where `<target>` is such as `mips-ido-c` (N64), `mipsee-gcc-c` (PS2), `ppc-mwcc-c++` (GameCube, Wii) or `arm` (GBA), and `<ctx.c>` is

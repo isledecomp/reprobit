@@ -14,6 +14,7 @@ mod behave;
 mod locate;
 mod objdiff;
 mod project;
+mod scan;
 mod score;
 mod space;
 mod tool;
@@ -160,6 +161,18 @@ pub(crate) enum Command {
         /// Also list members with no function placed.
         #[arg(long)]
         all: bool,
+    },
+    /// List a binary's crypto constants, imports tagged by purpose, and strings, from its bytes
+    /// alone; no disassembler.
+    Scan {
+        /// The binary to read.
+        binary: PathBuf,
+        /// Fewest printable characters a string needs.
+        #[arg(long, default_value_t = 4)]
+        min: usize,
+        /// Most strings to list, first by offset; `strings_total` counts them all.
+        #[arg(long, default_value_t = 200)]
+        limit: usize,
     },
     /// After a source edit, drop each saved prelude the build no longer needs.
     Repair {
@@ -327,6 +340,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
             libraries,
             all,
         } => locate::locate(&binary, &libraries, all),
+        Command::Scan { binary, min, limit } => scan::scan(&binary, min, limit),
         Command::Repair { dir } => project::repair(&Loaded::open(&dir)?),
         Command::Import { database, dir } => project::import(&database, &dir),
         Command::Clean { dir, all } => project::clean(&Loaded::open(&dir)?, all),

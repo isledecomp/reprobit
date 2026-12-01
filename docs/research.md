@@ -157,13 +157,13 @@ A survey on 2026-12-01. Licenses come from each project's LICENSE file.
 - [reb311ion/replica](https://github.com/reb311ion/replica) (GPL-3.0) runs 11 Ghidra
   passes over a loaded binary: missing disassembly, undefined functions and data types, API
   comments, function tags, wrapper detection, stack strings, renames from string references, and
-  crypto constants. Each pass calls Ghidra's listing and reference API, so none runs without a
-  disassembler. The crypto-constant byte scan, import tagging, and string scan need only section
-  bytes. They help an analyst read a binary. They don't help a build match one, so ReproBit
-  doesn't take them, and Ghidra stays the catalog tool for that reading. Ghidra is free
-  (Apache-2.0, `rbit tool install ghidra`), so the rule to replace a paid tool with a
-  lightweight one doesn't call for a port. Its GPL code can't enter this LGPL project, so a later
-  port would reimplement the algorithm.
+  crypto constants. Each pass calls Ghidra's listing and reference API, but three of them need
+  only the file's bytes: the crypto-constant scan, import tagging, and the string scan.
+  `rbit scan` reimplements those three in Rust, sharing no code, since GPL code can't enter
+  this LGPL project. An agent then gets a binary's landmarks without starting a JVM
+  disassembler. The scan helps an agent read a binary and name its functions. It doesn't
+  certify a match. The other eight passes stay with Ghidra (Apache-2.0,
+  `rbit tool install ghidra`).
 - The [decompilation wiki](https://decompilation.wiki) says that "there are multiple ways of
   turning the graph into linear C code", and that program reconstruction aims to "recompile to a
   byte-match of the original binary". Both back ReproBit's rule that only `rbit verify`

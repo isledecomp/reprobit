@@ -18,6 +18,7 @@ mod errors;
 mod locate;
 mod mcp;
 mod rewrite;
+mod scan;
 mod score;
 mod sweep;
 mod tools;
