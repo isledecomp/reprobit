@@ -48,11 +48,17 @@ pub(super) fn score(request: &Request) -> Result<Outcome> {
             Grade::Exact => {}
             Grade::Reloc => writeln!(text, "reloc      {unit}{}", item.name)?,
             Grade::Missing => writeln!(text, "missing    {unit}{}{lost}", item.name)?,
-            Grade::Different => writeln!(
-                text,
-                "different  {unit}{} ({:.2}% of bytes agree){lost}",
-                item.name, item.matching_percent
-            )?,
+            Grade::Different => {
+                let distance = match (item.distance, item.max_distance) {
+                    (Some(distance), Some(max)) => format!(", distance {distance} of {max}"),
+                    _ => String::new(),
+                };
+                writeln!(
+                    text,
+                    "different  {unit}{} ({:.2}% of bytes agree{distance}){lost}",
+                    item.name, item.matching_percent
+                )?;
+            }
         }
     }
     writeln!(

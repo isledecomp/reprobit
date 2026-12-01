@@ -27,3 +27,23 @@ Each tool declares `readOnlyHint`, and a tool that deletes what it cannot rebuil
 Given the tool list
 When an agent reads its annotations
 Then `status`, `diff`, `locate` and `space` are read-only, `score` and `setup` are not, and `gc` and `tool_remove` are destructive
+
+## MCP-4 A chosen set of tools
+
+`rbit mcp --tools <names>` lists and serves only the named tools, so an agent loads the schemas it uses, and an unknown name stops the server before it serves.
+
+Given `rbit mcp --tools status,verify`
+When an agent lists the tools and then calls `gc`
+Then the list holds only `status` and `verify`, and the `gc` call is an error naming the served tools
+
+Given `rbit mcp --tools status,nonsense`
+When the server starts
+Then it exits 2 with an error that names `nonsense` and the known tools
+
+## MCP-5 The server is opt-in
+
+The skills plugins register no MCP server, because a CLI call costs an agent no schema tokens; only the `reprobit-mcp` plugin registers `rbit mcp`.
+
+Given every plugin under `plugins/`
+When their manifests and `mcp_config.json` files are read
+Then only the `reprobit-mcp` plugin names an MCP server

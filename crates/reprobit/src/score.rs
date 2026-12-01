@@ -8,6 +8,8 @@ use serde::Serialize;
 
 use crate::binary::{self, Function};
 
+mod distance;
+
 /// How one function compares with its reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -36,6 +38,13 @@ pub(crate) struct Scored {
     /// Share of byte positions that agree, from 0 to 100, after the fields
     /// either side relocates are cleared.
     pub(crate) matching_percent: f64,
+    /// Weighted instruction edits from this build to the reference, 0 when the
+    /// instructions agree; x86 objects only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) distance: Option<u64>,
+    /// The distance of a missing function: 100 per reference instruction.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) max_distance: Option<u64>,
     /// Matched in an earlier project-wide score and no longer does.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) regressed: bool,
@@ -67,32 +76,32 @@ pub(crate) fn score(reference: &[u8], built: &[u8], symbols: &[String]) -> Resul
         !names.is_empty(),
         "the reference object defines no functions"
     );
+    let bitness = bitness(reference)?;
     let mut scored = Vec::with_capacity(names.len());
     for name in names {
         let wanted = binary::function(reference, &name).context("in the reference object")?;
-        let reference_size = wanted.bytes.len();
         scored.push(match binary::function(built, &name) {
             Ok(got) => {
-                let (grade, matching_percent) = grade(&wanted, &got);
+                let (left, right) = masked_pair(&wanted, &got);
+                let (grade, matching_percent) = grade(&wanted, &got, &left, &right);
+                let (distance, max_distance) = match (bitness, grade) {
+                    (None, _) => (None, None),
+                    (Some(bits), Grade::Exact | Grade::Reloc) => {
+                        (Some(0), Some(distance::max(bits, &left)))
+                    }
+                    (Some(bits), _) => distance::between(bits, &left, &right)
+                        .map_or((None, None), |(at, max)| (Some(at), Some(max))),
+                };
                 Scored {
-                    unit: None,
-                    name,
-                    grade,
                     size: Some(got.bytes.len()),
-                    reference_size,
                     matching_percent,
-                    regressed: false,
+                    distance,
+                    max_distance,
+                    grade,
+                    ..missing(name, &wanted, bitness)
                 }
             }
-            Err(_) => Scored {
-                unit: None,
-                name,
-                grade: Grade::Missing,
-                size: None,
-                reference_size,
-                matching_percent: 0.0,
-                regressed: false,
-            },
+            Err(_) => missing(name, &wanted, bitness),
         });
     }
     Ok(total(scored))
@@ -100,21 +109,45 @@ pub(crate) fn score(reference: &[u8], built: &[u8], symbols: &[String]) -> Resul
 
 /// Grades every function of `reference` as missing, for a unit not built yet.
 pub(crate) fn unbuilt(reference: &[u8]) -> Result<Vec<Scored>> {
+    let bitness = bitness(reference)?;
     binary::functions(reference)?
         .into_iter()
         .map(|name| {
-            let reference_size = binary::function(reference, &name)?.bytes.len();
-            Ok(Scored {
-                unit: None,
-                name,
-                grade: Grade::Missing,
-                size: None,
-                reference_size,
-                matching_percent: 0.0,
-                regressed: false,
-            })
+            let wanted = binary::function(reference, &name)?;
+            Ok(missing(name, &wanted, bitness))
         })
         .collect()
+}
+
+/// `wanted` graded as missing from the build.
+fn missing(name: String, wanted: &Function, bitness: Option<u32>) -> Scored {
+    let max_distance = bitness.map(|bits| distance::max(bits, &wanted.bytes));
+    Scored {
+        unit: None,
+        name,
+        grade: Grade::Missing,
+        size: None,
+        reference_size: wanted.bytes.len(),
+        matching_percent: 0.0,
+        distance: max_distance,
+        max_distance,
+        regressed: false,
+    }
+}
+
+/// The decoder width for an object's code, for x86 objects.
+fn bitness(object_bytes: &[u8]) -> Result<Option<u32>> {
+    use object::{Architecture, Object as _};
+    Ok(
+        match object::File::parse(object_bytes)
+            .context("in the reference object")?
+            .architecture()
+        {
+            Architecture::I386 => Some(32),
+            Architecture::X86_64 | Architecture::X86_64_X32 => Some(64),
+            _ => None,
+        },
+    )
 }
 
 /// The totals over `scored`.
@@ -155,17 +188,21 @@ fn masked(function: &Function, fields: &[(usize, usize)]) -> Vec<u8> {
     bytes
 }
 
-fn grade(wanted: &Function, got: &Function) -> (Grade, f64) {
-    if wanted == got {
-        return (Grade::Exact, 100.0);
-    }
+/// Both functions with the fields either side relocates cleared.
+fn masked_pair(wanted: &Function, got: &Function) -> (Vec<u8>, Vec<u8>) {
     let fields: Vec<(usize, usize)> = wanted
         .relocated
         .iter()
         .chain(&got.relocated)
         .copied()
         .collect();
-    let (left, right) = (masked(wanted, &fields), masked(got, &fields));
+    (masked(wanted, &fields), masked(got, &fields))
+}
+
+fn grade(wanted: &Function, got: &Function, left: &[u8], right: &[u8]) -> (Grade, f64) {
+    if wanted == got {
+        return (Grade::Exact, 100.0);
+    }
     if left == right && wanted.relocated == got.relocated {
         return (Grade::Reloc, 100.0);
     }

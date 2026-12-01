@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, bail, ensure};
+use reprobit_common::le;
 
 const SYMBOL: usize = 18;
 const RELOCATION: usize = 10;
@@ -19,21 +20,13 @@ const BLOCKS: [u16; 2] = [0x0207, 0x1103];
 const ADDRESSED: [u16; 4] = [0x06, 0x07, 0x0b, 0x14];
 
 fn u16_at(bytes: &[u8], at: usize) -> Result<u16> {
-    Ok(u16::from_le_bytes(
-        bytes
-            .get(at..at + 2)
-            .context("the object is truncated")?
-            .try_into()?,
-    ))
+    le::u16_at(bytes, at).context("the object is truncated")
 }
 
 fn u32_at(bytes: &[u8], at: usize) -> Result<usize> {
-    Ok(usize::try_from(u32::from_le_bytes(
-        bytes
-            .get(at..at + 4)
-            .context("the object is truncated")?
-            .try_into()?,
-    ))?)
+    Ok(usize::try_from(
+        le::u32_at(bytes, at).context("the object is truncated")?,
+    )?)
 }
 
 /// Relocations' offsets and the places they name.

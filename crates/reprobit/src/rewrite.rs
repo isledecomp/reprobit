@@ -19,6 +19,7 @@ use object::{
     Architecture, BinaryFormat, Object, ObjectSection, ObjectSymbol, RelocationTarget,
     SectionIndex, SymbolIndex, SymbolKind,
 };
+use reprobit_common::le;
 
 use crate::binary::{self, Function};
 
@@ -107,9 +108,7 @@ impl Anchor {
             };
             let at = usize::try_from(offset)?;
             let addend = if relocation.has_implicit_addend() {
-                data.get(at..at + 4).map_or(0, |field| {
-                    u64::from(u32::from_le_bytes([field[0], field[1], field[2], field[3]]))
-                })
+                le::u32_at(data, at).map_or(0, u64::from)
             } else {
                 relocation.addend().cast_unsigned()
             };
@@ -141,18 +140,21 @@ fn coff_grow(
     by: usize,
 ) -> Result<Vec<u8>> {
     let word = |bytes: &[u8], at: usize| -> Result<usize> {
-        let field = bytes.get(at..at + 4).context("truncated COFF header")?;
-        Ok(usize::try_from(u32::from_le_bytes([
-            field[0], field[1], field[2], field[3],
-        ]))?)
+        Ok(usize::try_from(
+            le::u32_at(bytes, at).context("truncated COFF header")?,
+        )?)
+    };
+    let half = |bytes: &[u8], at: usize| -> Result<usize> {
+        le::u16_at(bytes, at)
+            .map(usize::from)
+            .context("truncated COFF header")
     };
     let put = |bytes: &mut [u8], at: usize, value: usize| -> Result<()> {
-        bytes[at..at + 4].copy_from_slice(&u32::try_from(value)?.to_le_bytes());
-        Ok(())
+        le::put_u32(bytes, at, u32::try_from(value)?).context("truncated COFF header")
     };
     let symbols = word(&bytes, 8)?;
-    let optional = usize::from(u16::from_le_bytes([bytes[16], bytes[17]]));
-    let count = usize::from(u16::from_le_bytes([bytes[2], bytes[3]]));
+    let optional = half(&bytes, 16)?;
+    let count = half(&bytes, 2)?;
     ensure!(symbols > 0, "the object has no symbol table to move");
     for header in (0..count).map(|number| 20 + optional + 40 * number) {
         for field in [20, 24, 28] {
@@ -164,8 +166,7 @@ fn coff_grow(
     }
     let header = 20 + optional + 40 * (index.0 - 1);
     let relocations = word(&bytes, header + 24)?;
-    let relocation_count =
-        usize::from(u16::from_le_bytes([bytes[header + 32], bytes[header + 33]]));
+    let relocation_count = half(&bytes, header + 32)?;
     ensure!(
         word(&bytes, header + 36)? & 0x0100_0000 == 0,
         "the section has more than 65535 relocations"

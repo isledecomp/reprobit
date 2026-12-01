@@ -12,6 +12,7 @@ use gimli::{
     DW_TAG_subprogram, EndianSlice, Expression, LittleEndian, Operation, RawLocListEntry,
 };
 use object::{CompressionFormat, Object, ObjectSection};
+use reprobit_common::le;
 
 use super::{Anchor, Registers};
 
@@ -201,12 +202,9 @@ impl Walk<'_> {
     /// instructions name a renamed register is refused.
     fn frames(&mut self, data: &[u8], eh: bool, anchors: &[usize]) -> Result<()> {
         let word = |at: usize| -> Result<usize> {
-            let field = data
-                .get(at..at + 4)
-                .context("call-frame information runs past its section")?;
-            Ok(usize::try_from(u32::from_le_bytes([
-                field[0], field[1], field[2], field[3],
-            ]))?)
+            Ok(usize::try_from(le::u32_at(data, at).context(
+                "call-frame information runs past its section",
+            )?)?)
         };
         let mut cies = BTreeMap::new();
         let mut at = 0;

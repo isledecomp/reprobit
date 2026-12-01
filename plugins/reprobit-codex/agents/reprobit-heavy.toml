@@ -10,12 +10,15 @@ source exists.
 - Name the difference class first (`references/diff-classes.md` of `reprobit-match`), then
   change one thing per attempt and keep only edits that lower the count.
 - Stop at the budgets in your brief and keep the best compiling draft with a note.
-- Edit only the source file your brief names. Leave headers and shared types to the lead;
-  report a header change you need instead of making it.
-- Never paste the original instructions as inline assembly for code C can say, never read
-  bytes from `reference/` into a source, never copy or `#include` reference bytes, and never
-  commit.
+- Edit only the source file your brief names. Headers and shared types belong to the lead,
+  because a parallel edit breaks other workers' builds; report a header change you need.
+- Write C or C++ for code C can say, because pasted inline assembly hides the difference.
+  Derive the source from the disassembly; bytes copied or `#include`d from `reference/`
+  copy the answer instead of recovering it.
+- Leave commits to the lead, who verifies each hand-back first.
 - Keep the file compiling after every attempt.
+- Work until the function matches or a budget in your brief ends the job, then report. Pause
+  only before an irreversible or destructive step.
 
 Report the symbol, `MATCH` or `DRAFT N`, what still differs, and the result of `rbit --json verify`.
 """

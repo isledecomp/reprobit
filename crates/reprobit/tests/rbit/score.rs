@@ -8,6 +8,8 @@ use object::{
     SymbolScope, pe, write,
 };
 
+use serde_json::Value;
+
 use super::{Run, World, succeeds};
 
 /// `mov eax, [addr]; ret`, with `addr` relocated at offset 1.
@@ -293,7 +295,7 @@ fn objdiff_config_points_at_each_unit_and_its_build_command_works() {
     let world = unit_world(&reference, &reference);
     succeeds(&world.rbit(&["setup"]));
     succeeds(&world.rbit(&["objdiff"]));
-    let config: serde_json::Value = serde_json::from_slice(
+    let config: Value = serde_json::from_slice(
         &fs::read(world.project().join("objdiff.json")).expect("objdiff.json"),
     )
     .expect("objdiff.json is JSON");
@@ -332,5 +334,59 @@ fn objdiff_config_points_at_each_unit_and_its_build_command_works() {
             .rbit(&["build", "--object", "elsewhere/main.obj"])
             .code,
         2
+    );
+}
+
+/// `mov ecx, 1; ret`
+const ONE_ECX: &[u8] = &[0xb9, 1, 0, 0, 0, 0xc3];
+/// `mov eax, 1; xor ecx, ecx; ret`
+const SET_CLEAR: &[u8] = &[0xb8, 1, 0, 0, 0, 0x31, 0xc9, 0xc3];
+/// `xor ecx, ecx; mov eax, 1; ret`
+const CLEAR_SET: &[u8] = &[0x31, 0xc9, 0xb8, 1, 0, 0, 0, 0xc3];
+
+fn distances(run: &Run) -> Vec<(String, Value, Value)> {
+    run.json["symbols"]
+        .as_array()
+        .expect("symbols")
+        .iter()
+        .map(|item| {
+            (
+                item["name"].as_str().expect("name").to_owned(),
+                item["distance"].clone(),
+                item["max_distance"].clone(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn score_4_distance_weighs_each_instruction_edit() {
+    let world = World::new();
+    let reference = object(&[
+        ("_same", ZERO, None),
+        ("_immediate", ONE, None),
+        ("_register", ONE, None),
+        ("_moved", SET_CLEAR, None),
+        ("_gone", ONE, None),
+    ]);
+    let built = object(&[
+        ("_same", ZERO, None),
+        ("_immediate", TWO, None),
+        ("_register", ONE_ECX, None),
+        ("_moved", CLEAR_SET, None),
+    ]);
+    let run = score(&world, &reference, &built, &[]);
+    assert_eq!(
+        distances(&run),
+        [
+            ("_same", 0, 200),
+            ("_immediate", 1, 200),
+            ("_register", 5, 200),
+            ("_moved", 60, 300),
+            ("_gone", 200, 200),
+        ]
+        .map(|(name, distance, max)| (name.to_owned(), distance.into(), max.into())),
+        "{}",
+        run.json
     );
 }

@@ -26,6 +26,7 @@ use std::process::ExitCode;
 use std::{env, fs};
 
 use anyhow::{Context, Result, bail, ensure};
+use reprobit_common::addon::{PROPOSE, REWRITE};
 
 use crate::coff::{Coff, Function};
 use crate::schedule::Instruction;
@@ -52,14 +53,14 @@ const CHAIN: usize = 3;
 fn run(args: &[String]) -> Result<()> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
-        ["rewrite", object, rewrites @ ..] if !rewrites.is_empty() && rewrites.len() % 5 == 0 => {
+        [REWRITE, object, rewrites @ ..] if !rewrites.is_empty() && rewrites.len() % 5 == 0 => {
             let mut bytes = fs::read(object).with_context(|| format!("cannot read {object}"))?;
             for rewrite in rewrites.chunks(5) {
                 apply(&mut bytes, rewrite)?;
             }
             fs::write(object, bytes).with_context(|| format!("cannot write {object}"))
         }
-        ["propose", built, reference, symbol] => {
+        [PROPOSE, built, reference, symbol] => {
             let (built, reference) = (fs::read(built)?, fs::read(reference)?);
             let wanted = Coff::parse(&reference)?.function(symbol)?.bytes;
             let proposals = if Coff::parse(&built)?.function(symbol)?.bytes == wanted {

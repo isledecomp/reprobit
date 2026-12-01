@@ -3,6 +3,7 @@
 
 use anyhow::{Context, Result, bail, ensure};
 use object::{Object, ObjectSection, ObjectSymbol};
+use reprobit_common::le;
 use serde::Serialize;
 
 /// The normalizations a target may name.
@@ -59,13 +60,11 @@ pub(crate) fn normalize(bytes: &mut [u8], names: &[String]) -> Result<usize> {
 }
 
 fn u16_at(bytes: &[u8], at: usize) -> Option<usize> {
-    Some(usize::from(u16::from_le_bytes(
-        bytes.get(at..at + 2)?.try_into().ok()?,
-    )))
+    le::u16_at(bytes, at).map(usize::from)
 }
 
 fn u32_at(bytes: &[u8], at: usize) -> Option<usize> {
-    usize::try_from(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?)).ok()
+    usize::try_from(le::u32_at(bytes, at)?).ok()
 }
 
 /// A PE section as `(name, rva, virtual size, file offset, file size)`.

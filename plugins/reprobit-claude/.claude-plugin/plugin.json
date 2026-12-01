@@ -16,7 +16,6 @@
     "retro",
     "compilers"
   ],
-  "mcpServers": "./mcp_config.json",
   "network": {
     "hosts": [
       "github.com",

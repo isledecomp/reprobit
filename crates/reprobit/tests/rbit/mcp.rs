@@ -13,10 +13,16 @@ use super::locate::archive;
 use super::score::{ZERO, object};
 
 /// Sends `requests` to one server session and returns each reply's `result`.
-fn session(world: &World, requests: &[(&str, Value)]) -> Vec<Value> {
+pub(crate) fn session(world: &World, requests: &[(&str, Value)]) -> Vec<Value> {
+    serve(world, &[], requests)
+}
+
+/// [`session`] for `rbit mcp` started with `flags`.
+fn serve(world: &World, flags: &[&str], requests: &[(&str, Value)]) -> Vec<Value> {
     let mut server = world
         .command()
         .arg("mcp")
+        .args(flags)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -153,6 +159,51 @@ fn the_mcp_tools_declare_what_they_change() {
             hint("tool_remove", "destructiveHint")
         ),
         (json!(true), json!(true))
+    );
+}
+
+/// MCP-4: `--tools` lists and serves only the named tools.
+#[test]
+fn mcp_4_a_server_started_with_tools_serves_only_those() {
+    let world = World::new();
+    let replies = serve(
+        &world,
+        &["--tools", "status,verify"],
+        &[
+            ("tools/list", json!({})),
+            ("tools/call", json!({ "name": "gc", "arguments": {} })),
+        ],
+    );
+    let names: Vec<&str> = replies[0]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert_eq!(names, ["status", "verify"]);
+    let refusal = text(&replies[1]);
+    assert_eq!(replies[1]["isError"], true, "{refusal}");
+    assert!(
+        refusal.contains("gc") && refusal.contains("status") && refusal.contains("verify"),
+        "{refusal}"
+    );
+}
+
+/// MCP-4: an unknown tool name stops the server before it serves.
+#[test]
+fn mcp_4_an_unknown_tool_name_stops_the_server() {
+    let world = World::new();
+    let output = world
+        .command()
+        .args(["mcp", "--tools", "status,nonsense"])
+        .stdin(Stdio::null())
+        .output()
+        .expect("runs");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.contains("nonsense") && stderr.contains("tool_list"),
+        "{stderr}"
     );
 }
 

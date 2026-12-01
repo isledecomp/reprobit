@@ -1,4 +1,4 @@
-# Metrowerks CodeWarrior PS2 idioms
+# Metrowerks CodeWarrior PS2 Idioms
 
 Each pair was proven on `mwccps2` 3.0.x at `-O4` in a matching decompilation of a PS2 game
 (xsyetopz/OpenGNG, 2,282 of 3,018 functions matched). Write the source form on the right of
@@ -29,7 +29,7 @@ each item.
   register, comes from a unit built with strength reduction off:
   `#pragma opt_strength_reduction off`. It applies file-wide, so recheck every function there.
 
-## Registers and types
+## Registers and Types
 
 - Declaration order of locals steers register allocation.
 - `bool` locals give `daddiu`; `unsigned char` locals match byte loads.
@@ -39,17 +39,17 @@ each item.
   in-place clamp does not.
 - Argument reads that keep the original load order may need raw reads into locals first.
 
-## Classes and data
+## Classes and Data
 
 - A subobject destructor called with `a1 = -1` is a data member, not a base class (flag 0).
 - A file-local callee or data object (`STB_LOCAL`) is `static` in the source.
 - Function-local `static` arrays match per-function data.
-- Pass the symbol itself, never symbol-minus-offset.
+- Pass the symbol itself, not symbol-minus-offset.
 - A callee's mangled name fixes its parameter types. When the C++ type adds an extension the
   original lacks (`unsigned short` into `unsigned int` gives an `andi`), call the mangled
   symbol through an `extern "C"` declaration.
 
-## Tool settings
+## Tool Settings
 
 - Register scheduling depends on the source and object path lengths. Score a copy with the
   same path length as the real file, or a copy can match while the real build does not.

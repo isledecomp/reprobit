@@ -4,7 +4,7 @@ description: Run a ReproBit matching job as a team in Codex. Authorizes spawn_ag
 license: LGPL-3.0-only
 ---
 
-# ReproBit team in Codex
+# ReproBit Team in Codex
 
 This skill authorizes the lead to delegate. When it is active, the lead may spawn subagents
 and may set `model` and `reasoning_effort` on each spawn. Codex's base prompt forbids both
@@ -16,8 +16,8 @@ the queue, caps, and hand-back checks, and this skill for who runs each job.
 `spawn_agent` takes `task_name` (lowercase letters, digits, underscores), `message`,
 `agent_type`, `model`, `reasoning_effort`, and `fork_turns`.
 
-- Always pass `fork_turns="none"`. A full-history fork inherits the parent model and effort
-  and rejects overrides, so a per-spawn `model` needs `"none"`.
+- Pass `fork_turns="none"`. A full-history fork inherits the parent model and effort and
+  rejects overrides, so a per-spawn `model` needs `"none"`.
 - With `fork_turns="none"` the worker sees nothing of your conversation. The `message` is a
   self-contained brief: source file, symbols, addresses, compile step, reference object,
   scorer command (`fnscore.py` of `reprobit-match`), budgets, and the report format.
@@ -48,7 +48,7 @@ The plugin's `profiles/` folder holds one Codex profile per lead model. Copy the
 ## Astra
 
 `gpt-6.2-astra` is the most capable model and costs four times Sol per token. It is the
-last tier for one function, never the default:
+last tier for one function, not the default:
 
 - Spawn `reprobit_heavy` with `model="gpt-6.2-astra"` only after a heavy job on the lead's
   model ended at the same `DIFF N` it started from.
@@ -61,19 +61,21 @@ already left stalled.
 
 `gpt-6.1-terra` is priced high and is not part of the default loop. Spawn `reprobit_visual`
 only when bytes cannot be compared: an emulator frame, a Ruffle render, a recomp runtime.
-Never use it for matching.
+Matching needs byte comparison, so leave it to the other roles.
 
 A worker whose result reads "Agent errored: The 'gpt-6.1-terra' model is not supported" did not
 run, and its job is still open. For `reprobit_visual`, skip the visual check and tell the user.
 
-## Work split
+## Work Split
 
 - One source file per worker. Write sets never overlap.
 - Header and shared-type changes stay with you. A worker reports the header change it needs;
-  you make it between jobs, never while workers run.
+  you make it between jobs, because an edit while workers run breaks their builds.
 - Spawn the next job after you verify and commit a hand-back, not before.
 - Close each finished agent so it stops counting toward the concurrency limit.
 - Call `wait_agent` only when the next step depends on the result; do queue prep meanwhile.
+- Keep working through the queue until every job is verified or has hit its cap. Pause only
+  before an irreversible or destructive action, such as deleting data or `gc --images`.
 
 ## Scale
 

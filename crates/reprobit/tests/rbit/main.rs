@@ -14,6 +14,7 @@ use tempfile::TempDir;
 
 #[cfg(unix)]
 mod behave;
+mod errors;
 mod locate;
 mod mcp;
 mod rewrite;

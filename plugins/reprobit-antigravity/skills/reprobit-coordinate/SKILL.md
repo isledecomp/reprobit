@@ -4,7 +4,7 @@ description: Lead a matching decompilation with workers. Queue small jobs first,
 license: LGPL-3.0-only
 ---
 
-# Coordinate matching work
+# Coordinate Matching Work
 
 These rules come from a PS2 decompilation run by agents. Draft jobs of 4 low-difference
 functions in one file took 10 to 15 minutes and matched most of them. Whole-function writes
@@ -25,10 +25,12 @@ of large functions took 2 to 4.5 hours and matched none, because nothing capped 
 
 - At most 3 workers at once. Each owns only the files its job names.
 - Give each worker a self-contained brief: file, addresses, symbols, the compile step, the
-  scorer command, and the report format. Do not rely on it seeing your conversation.
+  scorer command, and the report format. A worker does not see your conversation, so the brief
+  holds everything it needs.
 - Cap a worker at 30 minutes and about 100,000 tokens of context. When the cap passes, keep
   its best compiling draft with a note and close the job.
-- Header or shared-type changes stay with you, never in parallel.
+- Header and shared-type changes stay with you; make them between jobs, because a parallel
+  edit breaks every worker's build.
 
 ## Models
 
@@ -41,7 +43,7 @@ role map, read it and pass its model with each spawn:
 Keys are roles (`scout`, `matcher`, `writer`, `heavy`) with `model` and `effort`. A role the
 file leaves out runs on the lead's model.
 
-## Each hand-back
+## Each Hand-Back
 
 1. Check the worker's file: compiles, no stray edits, line count sane.
 2. Run `rbit --json score --regressions` after the build. It exits 1 when a function that

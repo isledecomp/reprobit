@@ -1,9 +1,9 @@
-# Research notes
+# Research Notes
 
 ReproBit stands on the community's tools rather than replacing them. These notes record what
 each source contributed, so a later change can check the reasoning against the original.
 
-## Sibling projects
+## Sibling Projects
 
 | Project | Taken from it |
 | --- | --- |
@@ -13,7 +13,7 @@ each source contributed, so a later change can check the reasoning against the o
 | xsyetopz/OpenTLOS | A GameCube project on the dtk-template stack: `dtk`, `objdiff-cli`, `wibo` for Metrowerks compilers, and `ninja`. All four are in the catalog. |
 | xsyetopz/OpenSAB | A clean-room Haxe and OpenFL rewrite of a Flash game, with the SWF as a behaviour reference only. Its pipeline is a catalog pattern for Flash: deobfuscate AVM1 bytecode first, because obfuscated control flow defeats decompilers; export scripts, sounds, and shapes with JPEXS ffdec (`ffdec-cli.jar -export script`, `-dumpSWF`); render reference frames in Ruffle and the converted art in resvg and compare them pixel by pixel; and keep converted art in Git LFS. ffdec and Ruffle are in the catalog. Its lesson for verification: when two non-reference renderers disagree, such as OpenFL and ffdec on a glow filter, neither settles the question; only the original runtime does. |
 
-## From the Python version
+## From the Python Version
 
 ReproBit 0.2 was a Python package built around MSVC 4.2. The Rust version keeps what serves
 every platform and drops what only steered that one compiler:
@@ -72,7 +72,7 @@ every platform and drops what only steered that one compiler:
 | [JPEXS ffdec](https://github.com/jindrapetrik/jpexs-decompiler), [Ruffle](https://github.com/ruffle-rs/ruffle) | Flash: SWF decompiling and export, and a Flash Player emulator as the behaviour reference. |
 | [rea](https://github.com/morluto/rea) | An agent-driven reverse-engineering MCP server. |
 
-## Reference material
+## Reference Material
 
 - [decomp.me](https://decomp.me) and the [decompilation wiki](https://decompilation.wiki) for
   per-platform compiler flags and matching techniques.
@@ -108,7 +108,7 @@ every platform and drops what only steered that one compiler:
   rewrites) next to the match; and where no byte match is possible, the original binary
   stays the behaviour reference, as OpenSAB keeps the SWF.
 
-## Agents and recompilation
+## Agents and Recompilation
 
 A survey on 2026-11-27 of agent harnesses for matching decompilation, recompilers, and analyzer
 servers. Licenses come from each project's page unless marked as from a secondary source.
@@ -149,3 +149,29 @@ servers. Licenses come from each project's page unless marked as from a secondar
   ([Time Extension](https://www.timeextension.com/news/2026/10/the-community-aspect-of-decompilation-has-been-broken-decomp-dev-closes-in-the-wake-of-ai-based-bad-actors)),
   and several projects refuse them. `reprobit-coordinate` labels agent commits with an
   `Assisted-by:` trailer and reads a project's contribution rules before any pull request.
+
+## Analysis Passes and Decompiler Theory
+
+A survey on 2026-12-01. Licenses come from each project's LICENSE file.
+
+- [reb311ion/replica](https://github.com/reb311ion/replica) (GPL-3.0) runs 11 Ghidra
+  passes over a loaded binary: missing disassembly, undefined functions and data types, API
+  comments, function tags, wrapper detection, stack strings, renames from string references, and
+  crypto constants. Each pass calls Ghidra's listing and reference API, so none runs without a
+  disassembler. The crypto-constant byte scan, import tagging, and string scan need only section
+  bytes. They help an analyst read a binary. They don't help a build match one, so ReproBit
+  doesn't take them, and Ghidra stays the catalog tool for that reading. Its GPL code can't enter
+  this LGPL project, so a later port would reimplement the algorithm.
+- The [decompilation wiki](https://decompilation.wiki) says that "there are multiple ways of
+  turning the graph into linear C code", and that program reconstruction aims to "recompile to a
+  byte-match of the original binary". Both back ReproBit's rule that only `rbit verify`
+  certifies a result. `rbit score`'s instruction distance ranks drafts and certifies none. Its
+  type-recovery page seeds types from "type sinks", such as a call to `puts` that fixes its
+  argument as `char *`, and repeats until the types settle. `reprobit-decompile` takes the same step: a value
+  passed to a call with a known signature takes that parameter's type.
+- [BinDiff](https://github.com/google/bindiff) (Apache-2.0) ports symbols between two
+  disassemblies. [Rellic](https://github.com/lifting-bits/rellic) (Apache-2.0, Linux only),
+  [RetDec](https://github.com/avast-tl/retdec) (MIT), and [angr](https://github.com/angr/angr)
+  (BSD) lift machine code to C or to an IL. None of them compiles to a byte match, so they stay
+  reading aids like Ghidra and get no catalog entry. IDA Pro and Binary Ninja are paid, so
+  ReproBit doesn't use them.

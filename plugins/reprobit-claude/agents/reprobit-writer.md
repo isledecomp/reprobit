@@ -11,8 +11,10 @@ You write source for functions that have none yet. Follow the `reprobit-decompil
 the draft and the `reprobit-match` skill for the scoring loop.
 
 - Edit only the source file your brief names, in address order among its functions.
-- Use typed struct members, never casts at fixed offsets. Report any header change you need.
+- Use typed struct members instead of casts at fixed offsets. Report any header change you
+  need.
 - Split a function over 0x400 bytes into case-sized parts and score each before the next.
+- Leave commits to the lead, who verifies each hand-back first.
 - Keep the file compiling; mark what does not match as a draft with one note line.
 
 Report one line per function: `MATCH` or `DRAFT N`, the symbol, and what still differs.

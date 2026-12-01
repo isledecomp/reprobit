@@ -12,7 +12,7 @@ A compiler's catalog entry says where its executables run (`runs`), and the proj
 `rbit status` names the runner it chose; `runner = "native"`, `"wine"`, `"wibo"`, or
 `"docker"` forces one. `[toolchain] runs` overrides the catalog for one project.
 
-## Paths the compiler sees
+## Paths the Compiler Sees
 
 Each runner shows the compiler the same stage: the declared sources, the build directory,
 the toolchain, and a temporary directory.
@@ -45,7 +45,7 @@ image.
   small Win32 loader for command-line compilers that runs on Linux and macOS without Wine.
   It runs MSVC 4.2 and the Metrowerks compilers; GUI programs and installers need Wine.
 
-## Host notes
+## Host Notes
 
 - **Linux x86-64**: i386 compilers need 32-bit libraries, such as
   `dpkg --add-architecture i386 && apt install libc6:i386`, or `runner = "docker"`.

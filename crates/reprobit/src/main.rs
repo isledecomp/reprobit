@@ -9,6 +9,7 @@ mod build;
 mod catalog;
 mod cli;
 mod digest;
+mod failure;
 mod fetch;
 mod grind;
 mod home;
@@ -34,12 +35,12 @@ fn main() -> ExitCode {
     ui::set_quiet(parsed.quiet);
     let json = parsed.json;
     #[cfg(feature = "mcp")]
-    if matches!(parsed.command, cli::Command::Mcp) {
-        return match mcp::serve() {
+    if let cli::Command::Mcp { tools } = &parsed.command {
+        return match mcp::serve(tools) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 ui::error(&format!("{error:#}"));
-                ExitCode::FAILURE
+                ExitCode::from(2)
             }
         };
     }
@@ -61,7 +62,7 @@ fn main() -> ExitCode {
         }
         Err(error) => {
             if json {
-                println!("{}", serde_json::json!({ "error": format!("{error:#}") }));
+                println!("{}", failure::json(&error));
             }
             ui::error(&format!("{error:#}"));
             ExitCode::from(2)

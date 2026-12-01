@@ -5,7 +5,7 @@ license: LGPL-3.0-only
 compatibility: Needs rbit. m2c covers MIPS, PS2 EE, PowerPC, ARM and SH-2; Ghidra or Rizin cover x86.
 ---
 
-# Decompile a new function
+# Decompile a New Function
 
 ## Steps
 
@@ -38,15 +38,18 @@ compatibility: Needs rbit. m2c covers MIPS, PS2 EE, PowerPC, ARM and SH-2; Ghidr
 3. Fix the signature from the mangled name and the assembly:
    - The mangled name gives the parameter types and the class.
    - The return type comes from the return register written before the return.
+   - A value passed to a call with a known signature, such as an import, takes that
+     parameter's type. Carry it back to where the value was set, and repeat until no type
+     changes.
 4. Write the function in the file its debug or assert strings name, in address order among
    the functions already there.
-5. Access fields through typed struct members, never through casts at fixed offsets such as
-   `*(int *)((char *)p + 0x1E0)`. Name an unknown member by its offset (`m_unk1E0`) and a gap
-   as `char _pad1E4[n]`, until a string, assert, or call reveals the name. Keep globals under
-   their real symbol names.
+5. Access fields through typed struct members instead of casts at fixed offsets such as
+   `*(int *)((char *)p + 0x1E0)`; the compiler schedules the two differently. Name an unknown
+   member by its offset (`m_unk1E0`) and a gap as `char _pad1E4[n]`, until a string, assert,
+   or call reveals the name. Keep globals under their real symbol names.
 6. Mark it as a draft, build, and hand it to the `reprobit-match` skill.
 
-## Size limits
+## Size Limits
 
 - Up to 0x400 bytes: one pass, then match.
 - Over 0x400 bytes: split it into case-sized parts (one `switch` case or one loop at a time)
@@ -56,5 +59,5 @@ compatibility: Needs rbit. m2c covers MIPS, PS2 EE, PowerPC, ARM and SH-2; Ghidr
 
 - The draft is a start, not the answer: m2c and Ghidra output rarely compiles to the same
   bytes. Expect to rewrite expressions, types, and loop shapes.
-- Never paste the original's instructions as inline assembly for code the language can say.
-- When the build breaks, the file breaks for everyone. Keep every edit compiling.
+- Write C or C++ for code the language can say; pasted inline assembly hides the difference.
+- Keep every edit compiling, because a broken file breaks the build for every worker.

@@ -5,12 +5,12 @@
 
 use std::io::{self, BufRead, Write};
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use clap::Parser;
 use serde_json::{Map, Value, json};
 
 use crate::cli::{self, Cli};
-use crate::ui;
+use crate::{failure, ui};
 
 const VERSIONS: &[&str] = &["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"];
 const INSTRUCTIONS: &str = "ReproBit rebuilds binaries byte for byte with their original compilers. \
@@ -310,8 +310,29 @@ const TOOLS: &[Spec] = &[
     ),
 ];
 
-fn tool_list() -> Value {
-    let tools: Vec<Value> = TOOLS
+/// The tools a session serves: every one, or those `--tools` named, in [`TOOLS`] order.
+fn served(names: &[String]) -> Result<Vec<&'static Spec>> {
+    let unknown: Vec<&str> = names
+        .iter()
+        .map(String::as_str)
+        .filter(|name| !TOOLS.iter().any(|tool| tool.0 == *name))
+        .collect();
+    if !unknown.is_empty() {
+        let known: Vec<&str> = TOOLS.iter().map(|tool| tool.0).collect();
+        bail!(
+            "no MCP tool {}; the tools are {}",
+            unknown.join(", "),
+            known.join(", ")
+        );
+    }
+    Ok(TOOLS
+        .iter()
+        .filter(|tool| names.is_empty() || names.iter().any(|name| name == tool.0))
+        .collect())
+}
+
+fn tool_list(tools: &[&Spec]) -> Value {
+    let tools: Vec<Value> = tools
         .iter()
         .map(|(name, _, description, args)| {
             let mut properties = Map::new();
@@ -411,18 +432,20 @@ fn argv(
     argv
 }
 
-fn call(params: &Value) -> Value {
+fn call(tools: &[&Spec], params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or_default();
     let given = params["arguments"].as_object().cloned().unwrap_or_default();
-    let Some((_, words, _, args)) = TOOLS.iter().find(|tool| tool.0 == name) else {
-        return json!({ "resultType": "complete", "isError": true, "content": [{ "type": "text", "text": format!("no tool {name}") }] });
+    let Some((_, words, _, args)) = tools.iter().find(|tool| tool.0 == name) else {
+        let names: Vec<&str> = tools.iter().map(|tool| tool.0).collect();
+        let text = format!("no tool {name}; this server serves {}", names.join(", "));
+        return json!({ "resultType": "complete", "isError": true, "content": [{ "type": "text", "text": text }] });
     };
     let outcome = Cli::try_parse_from(argv(words, args, &given))
-        .map_err(|error| anyhow::anyhow!("{error}"))
+        .map_err(|error| anyhow::Error::new(failure::Usage(error.to_string())))
         .and_then(|parsed| cli::run(parsed.command));
     let (ok, value) = match outcome {
         Ok(outcome) => (outcome.ok, outcome.json),
-        Err(error) => (false, json!({ "error": format!("{error:#}") })),
+        Err(error) => (false, failure::json(&error)),
     };
     // One copy: a `structuredContent` beside the text doubled every reply an agent reads.
     let text = value.to_string();
@@ -444,7 +467,7 @@ fn server_info() -> Value {
     json!({ "name": "reprobit", "version": env!("CARGO_PKG_VERSION") })
 }
 
-fn respond(request: &Value) -> Option<Value> {
+fn respond(tools: &[&Spec], request: &Value) -> Option<Value> {
     let id = request.get("id")?.clone();
     let params = &request["params"];
     let result = match request["method"].as_str().unwrap_or_default() {
@@ -464,8 +487,8 @@ fn respond(request: &Value) -> Option<Value> {
             "instructions": INSTRUCTIONS,
             "_meta": { "io.modelcontextprotocol/serverInfo": server_info() },
         }),
-        "tools/list" => tool_list(),
-        "tools/call" => call(params),
+        "tools/list" => tool_list(tools),
+        "tools/call" => call(tools, params),
         "ping" => json!({}),
         method => {
             return Some(
@@ -476,8 +499,10 @@ fn respond(request: &Value) -> Option<Value> {
     Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
-/// Serves requests until stdin closes. Progress goes to stderr, never stdout.
-pub(crate) fn serve() -> Result<()> {
+/// Serves `names` (every tool when empty) until stdin closes. Progress goes to stderr,
+/// never stdout.
+pub(crate) fn serve(names: &[String]) -> Result<()> {
+    let tools = served(names)?;
     ui::set_quiet(true);
     let stdout = io::stdout();
     for line in io::stdin().lock().lines() {
@@ -486,7 +511,7 @@ pub(crate) fn serve() -> Result<()> {
             continue;
         }
         let reply = match serde_json::from_str::<Value>(&line) {
-            Ok(request) => respond(&request),
+            Ok(request) => respond(&tools, &request),
             Err(error) => Some(
                 json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": error.to_string() } }),
             ),

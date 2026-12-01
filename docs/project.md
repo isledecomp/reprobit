@@ -1,4 +1,4 @@
-# Project file
+# Project File
 
 A project is one `reprobit.toml` beside its sources. It names the compiler, the steps that
 turn sources into binaries, and the originals each binary must equal. `rbit schema project`
@@ -49,7 +49,7 @@ every machine is what keeps paths a compiler embeds in its output reproducible.
 `rbit build` reuses a step's outputs when its program, compiler content, arguments,
 environment, prelude, register renames, inputs, headers, and runner are unchanged. `rbit verify` never uses that cache.
 
-### Reference objects and progress
+### Reference Objects and Progress
 
 `reference-object` names the original object a compile step's object should equal, such as
 `reference/obj/transform.obj`. Like a target's `reference`, it stays on the owner's machine,
@@ -78,7 +78,7 @@ no longer match from the record, for a function that was removed or renamed on p
 same pairs. objdiff rebuilds a unit with `rbit build --quiet --object <path>`, which runs the
 incremental build and fails when no step writes that path.
 
-### Importing steps
+### Importing Steps
 
 `rbit import compile_commands.json` prints one compile step per entry of a compilation
 database, as CMake (`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`), Ninja (`ninja -t compdb`), Meson,
@@ -141,7 +141,7 @@ and removes the prelude from `reprobit.toml` only when every target still matche
 targets differ even with the preludes, it changes nothing and points at `rbit diff` and
 `rbit grind`.
 
-## Register renames
+## Register Renames
 
 Compilers settle ties in register allocation differently, so an i386 function can match
 except that two registers trade places. A step may rename registers in a function of its
@@ -185,7 +185,7 @@ it makes the function match.
 rewrite = [{ addon = "msvc-4x", args = ["schedule", "--symbol", "_transform", "--order", "1,0,2,3"] }]
 ```
 
-## Behaviour checks
+## Behaviour Checks
 
 A recompiled target, built by a newer compiler or ported to another platform, differs from
 its original byte for byte by design. A `[[check]]` compares what the two binaries do

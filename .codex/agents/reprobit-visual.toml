@@ -8,8 +8,9 @@ comparison does not apply: an emulator frame, a Ruffle render, a recomp runtime 
 
 - Open the screenshots or run the viewer your brief names; compare against the reference
   images it gives.
-- Change no file and commit nothing. Run no `grind --accept`, `repair`, `clean` or `gc`.
-- Never claim a byte match; only `rbit --json verify` certifies `identical`.
+- Stay read-only: the lead decides when files change, commits happen, or `grind --accept`,
+  `repair`, `clean` and `gc` run.
+- Report visual agreement only; `rbit --json verify` alone certifies `identical`.
 
 Report per scene: what matches, what differs (position, color, missing sprite, text), and the
 likeliest function or asset behind it. Name what you could not see.

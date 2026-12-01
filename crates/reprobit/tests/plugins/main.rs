@@ -14,6 +14,9 @@ const DESCRIPTION_LIMIT: usize = 200;
 
 const UNIVERSAL: &str = "reprobit";
 
+/// The one plugin that registers `rbit mcp`; it carries no skills.
+const MCP: &str = "mcp";
+
 pub(crate) fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -154,7 +157,7 @@ fn harness_plugins_carry_identical_copies_of_the_universal_skills() {
     let mut problems = Vec::new();
     let harnesses: Vec<PathBuf> = plugins()
         .into_iter()
-        .filter(|plugin| !plugin.ends_with(UNIVERSAL))
+        .filter(|plugin| !plugin.ends_with(UNIVERSAL) && !plugin.ends_with(MCP))
         .collect();
     assert!(!harnesses.is_empty(), "no harness plugins found");
     for plugin in harnesses {
@@ -279,5 +282,48 @@ fn marketplaces_list_plugins_that_exist() {
             }
         }
     }
+    assert_none(&problems);
+}
+
+/// Every MCP server a plugin registers: its `mcp_config.json`, `.mcp.json`, and a manifest's
+/// inline `mcpServers` object.
+fn servers(plugin: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    for name in ["mcp_config.json", ".mcp.json"] {
+        if plugin.join(name).is_file() {
+            found.push(name.to_owned());
+        }
+    }
+    for manifest in [
+        ".claude-plugin/plugin.json",
+        ".codex-plugin/plugin.json",
+        "plugin.json",
+    ] {
+        let path = plugin.join(manifest);
+        if path.is_file() && json(&path).get("mcpServers").is_some() {
+            found.push(format!("{manifest} mcpServers"));
+        }
+    }
+    found
+}
+
+/// MCP-5: only the opt-in plugin starts the server.
+#[test]
+fn mcp_5_only_the_mcp_plugin_registers_a_server() {
+    let mut problems = Vec::new();
+    for plugin in plugins() {
+        let found = servers(&plugin);
+        if plugin.ends_with(MCP) {
+            if !found.contains(&"mcp_config.json".to_owned()) {
+                problems.push(format!("{}: registers no server", plugin.display()));
+            }
+        } else if !found.is_empty() {
+            problems.push(format!("{}: registers {found:?}", plugin.display()));
+        }
+    }
+    assert!(
+        plugins().iter().any(|plugin| plugin.ends_with(MCP)),
+        "no plugins/{MCP}"
+    );
     assert_none(&problems);
 }

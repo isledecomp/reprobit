@@ -31,3 +31,15 @@ Then it exits 1
 Given a recorded function that regressed
 When `rbit score --forget` runs and then `rbit score --regressions`
 Then the second run exits 0 and counts 0 under `regressed`
+
+## SCORE-4 Instruction distance
+
+Each graded i386 or x86-64 function carries `distance`, a weighted count of the instruction edits that turn it into its reference, and `max_distance`, the distance of an empty function, so an agent can tell a near miss from a rewrite.
+
+Given a reference function and a built one that differ only in an immediate
+When `rbit score` grades them
+Then the function's `distance` is 1 and `max_distance` is 100 per reference instruction
+
+Given a built function that names another register, moves one instruction, or is missing
+When `rbit score` grades it
+Then each register change adds 5, each moved instruction adds 60, and a missing function's `distance` equals its `max_distance`

@@ -185,7 +185,7 @@ reference. It takes the span between the first and last instructions that differ
 of the reference's instructions there to an unused one of the same form and displacement, and
 grows the run over the instructions after it until the values it leaves different are dead.
 
-### The correspondence check
+### The Correspondence Check
 
 `rename`, `exchange`, and `region` share one check, Lean Theorem 3 (`rename_sound`). For every
 instruction it computes which new register or flag holds which original value, starting from
