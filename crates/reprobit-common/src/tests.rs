@@ -25,3 +25,18 @@ fn a_write_past_the_end_changes_nothing() {
     assert_eq!(put_u32(&mut bytes, usize::MAX, 1), None);
     assert_eq!(bytes, [0, 0, 1, 2, 3, 4]);
 }
+
+#[test]
+fn widened_reads_match_the_narrow_ones_and_stop_at_the_end() {
+    let bytes = [0x34, 0x12, 0x78, 0x56, 0xff];
+    assert_eq!(super::le::u16_usize(&bytes, 0), Some(0x1234));
+    assert_eq!(super::le::u32_usize(&bytes, 0), Some(0x5678_1234));
+    assert_eq!(super::le::u16_usize(&bytes, 4), None);
+    assert_eq!(super::le::u32_usize(&bytes, 2), None);
+}
+
+#[test]
+fn signed_reinterprets_the_bits() {
+    assert_eq!(super::le::signed(0xffff_fffe), -2);
+    assert_eq!(super::le::signed(7), 7);
+}

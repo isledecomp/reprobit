@@ -25,6 +25,7 @@ use iced_x86::{
     CpuidFeature, Decoder, DecoderOptions, FlowControl, Instruction as Decoded,
     InstructionInfoFactory, Mnemonic, OpAccess, OpKind, Register, UsedMemory, UsedRegister,
 };
+use reprobit_common::le;
 
 /// A machine location an instruction reads or writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -83,10 +84,8 @@ type Raw = (Decoded, (usize, usize), Vec<UsedRegister>, Vec<UsedMemory>);
 
 /// A memory displacement as the signed 32-bit value it encodes.
 fn signed(value: u64) -> i64 {
-    i64::from(i32::from_le_bytes(
-        u32::try_from(value & 0xffff_ffff)
-            .unwrap_or_default()
-            .to_le_bytes(),
+    i64::from(le::signed(
+        u32::try_from(value & 0xffff_ffff).unwrap_or_default(),
     ))
 }
 

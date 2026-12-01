@@ -140,14 +140,10 @@ fn coff_grow(
     by: usize,
 ) -> Result<Vec<u8>> {
     let word = |bytes: &[u8], at: usize| -> Result<usize> {
-        Ok(usize::try_from(
-            le::u32_at(bytes, at).context("truncated COFF header")?,
-        )?)
+        le::u32_usize(bytes, at).context("truncated COFF header")
     };
     let half = |bytes: &[u8], at: usize| -> Result<usize> {
-        le::u16_at(bytes, at)
-            .map(usize::from)
-            .context("truncated COFF header")
+        le::u16_usize(bytes, at).context("truncated COFF header")
     };
     let put = |bytes: &mut [u8], at: usize, value: usize| -> Result<()> {
         le::put_u32(bytes, at, u32::try_from(value)?).context("truncated COFF header")

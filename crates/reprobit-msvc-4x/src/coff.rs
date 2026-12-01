@@ -24,9 +24,7 @@ fn u16_at(bytes: &[u8], at: usize) -> Result<u16> {
 }
 
 fn u32_at(bytes: &[u8], at: usize) -> Result<usize> {
-    Ok(usize::try_from(
-        le::u32_at(bytes, at).context("the object is truncated")?,
-    )?)
+    le::u32_usize(bytes, at).context("the object is truncated")
 }
 
 /// Relocations' offsets and the places they name.
@@ -393,9 +391,7 @@ impl<'a> Coff<'a> {
                     continue;
                 }
                 let field = section.data + offset;
-                let addend = i64::from(i32::from_le_bytes(
-                    u32::try_from(u32_at(self.bytes, field)?)?.to_le_bytes(),
-                ));
+                let addend = i64::from(le::signed(u32::try_from(u32_at(self.bytes, field)?)?));
                 let Ok(target) = usize::try_from(i64::try_from(symbol.value)? + addend) else {
                     continue;
                 };
