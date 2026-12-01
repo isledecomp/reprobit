@@ -2,7 +2,7 @@
 
 Checked on 2026-12-01 against each vendor's docs. Prices are US dollars per million input and
 output tokens through the API; a subscription harness spends plan quota instead. A harness
-can reach a model only when its own list shows it, so the `reprobit-models` skill starts from
+can reach a model only when its own list shows it, so the `reprobit-setup` skill starts from
 that list and trials the shortlist on the user's functions. This page is the shortlist's
 background, not a role map.
 
@@ -13,7 +13,7 @@ background, not a role map.
 | Claude Code | Pinned per agent: Haiku, Sonnet and Opus 5.5; Fable 5.2 per spawn | Its agents serve only Claude models |
 | Codex | Pinned roles and lead profiles on GPT-6 | Its roles run on the account's GPT models; `codex debug models` lists them |
 | Antigravity | Tiers `flash` and `pro` in agent files; the lead picks any model `agy models` lists | `agy models` lists Claude Opus and Sonnet 5.5 beside Gemini 4 |
-| pi, OpenCode and others | Chosen by `reprobit-models` | They reach many vendors' models |
+| pi, OpenCode and others | Chosen by `reprobit-setup` | They reach many vendors' models |
 
 ## Frontier
 
@@ -56,4 +56,4 @@ Prices here come from aggregators, not vendors, and were not confirmed on 2026-1
 K2.6 (`moonshotai/kimi-k2.6`), Qwen3-Coder-Next (`qwen/qwen3-coder-next`), Qwen3-Coder 480B
 (`qwen/qwen3-coder`), MiniMax M3 (`minimax/minimax-m3`) and Devstral 2
 (`mistralai/devstral-2512`). Each reaches a harness through its own provider or OpenRouter, so
-trial it with `reprobit-models` before giving it a role.
+trial it with `reprobit-setup` before giving it a role.

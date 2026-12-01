@@ -22,7 +22,7 @@ description stays within 200 characters.
 | `reprobit-decompile` | First source for an unclaimed function from an m2c or Ghidra draft |
 | `reprobit-coordinate` | A lead with workers: queue, briefs, caps, hand-back checks, AI-contribution rules |
 | `reprobit-disk` | `rbit space` and `rbit gc` on small disks |
-| `reprobit-models` | A role map from the models the harness lists, trialled on the user's functions |
+| `reprobit-setup` | Project or global setup: the project's tools, and a role map from the models the harness lists under the price cap, trialled on the user's functions |
 
 `fnscore.py` prints `MATCH` (exit 0), `DIFF <symbol> N of M instructions differ` (exit 1),
 an error (exit 2), or, with `--source FILE`, `REPEAT` (exit 3) when that exact source was
@@ -148,8 +148,9 @@ the last 50 KB or 2000 lines of output, writing the rest to a temporary file.
 
 The universal plugin's agents name no model, so they run on the lead's. For harnesses that
 pick a model per spawn, such as ones serving Kimi, GLM, or DeepSeek, run the
-`reprobit-models` skill: it lists the models the harness reaches, trials a shortlist on the
-project's own functions, and writes the winners to `reprobit.agents.toml`. To fill the map by
+`reprobit-setup` skill: it lists the models the harness reaches, trials a shortlist under the
+price cap on the project's own functions, and writes the winners to `reprobit.agents.toml`
+for one project or to the global `agents.toml`. To fill the map by
 hand, copy [`agents.example.toml`](../plugins/reprobit/agents.example.toml) to
 `reprobit.agents.toml` in the project, or to `agents.toml` in the directory `rbit tool home`
 prints. The `reprobit-coordinate` skill reads it before each spawn. [Models](models.md) lists

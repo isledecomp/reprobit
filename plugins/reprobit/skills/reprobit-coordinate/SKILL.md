@@ -41,7 +41,9 @@ role map, read it and pass its model with each spawn:
 2. `agents.toml` in the ReproBit home, the directory `rbit tool home` prints.
 
 Keys are roles (`scout`, `matcher`, `writer`, `heavy`) with `model` and `effort`. A role the
-file leaves out runs on the lead's model.
+file leaves out runs on the lead's model. Spawn a model priced over $20 per million output
+tokens, such as GPT-6.2 Astra or Claude Fable 5.2, only when its role says `opt-in = true`;
+without that, run the role on the lead's model and tell the user.
 
 ## Each Hand-Back
 
