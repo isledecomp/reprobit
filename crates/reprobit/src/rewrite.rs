@@ -9,7 +9,7 @@
 //! back unchanged, which the renamed saves and restores still guarantee, and
 //! no caller or callee reads them as arguments or results.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result, bail, ensure};
 use iced_x86::{
@@ -57,6 +57,7 @@ pub(crate) fn rename_object(
     functions: &BTreeMap<String, Registers>,
 ) -> Result<Vec<u8>> {
     let allowed = renamable(&bytes)?;
+    let mut jobs = Vec::with_capacity(functions.len());
     for (symbol, registers) in functions {
         let context = || format!("cannot rename registers in {symbol}");
         let (at, function) = binary::locate(&bytes, symbol)?;
@@ -64,8 +65,11 @@ pub(crate) fn rename_object(
         bytes[at..at + renamed.len()].copy_from_slice(&renamed);
         let anchor = Anchor::find(&bytes, symbol)?;
         bytes = codeview::rename(bytes, &anchor, registers).with_context(context)?;
-        dwarf::rename(&mut bytes, symbol, &anchor, registers).with_context(context)?;
+        jobs.push(dwarf::Job::new(symbol, anchor, registers));
     }
+    // DWARF holds no offsets a CodeView rewrite moves, so every function's
+    // records are walked once, after the last function's code changed.
+    dwarf::rename(&mut bytes, &jobs)?;
     Ok(bytes)
 }
 
@@ -89,8 +93,9 @@ impl Anchor {
     }
 
     /// Offsets in `section` of relocations that point at the function's
-    /// first byte, through its symbol or its section's.
-    fn hits(
+    /// first byte, through its symbol or its section's. One anchor needs no
+    /// lookup table, which costs more than the comparison it saves.
+    fn offsets(
         &self,
         file: &object::File<'_>,
         section: &object::Section<'_, '_>,
@@ -102,11 +107,7 @@ impl Anchor {
                 continue;
             };
             let at = usize::try_from(offset)?;
-            let addend = if relocation.has_implicit_addend() {
-                le::u32_at(data, at).map_or(0, u64::from)
-            } else {
-                relocation.addend().cast_unsigned()
-            };
+            let addend = addend(data, at, &relocation);
             let hit = if target == self.symbol {
                 addend == 0
             } else {
@@ -120,6 +121,58 @@ impl Anchor {
             }
         }
         Ok(hits)
+    }
+
+    /// For each offset in `section` of a relocation that points at the first
+    /// byte of one of `anchors`' functions, through its symbol or its
+    /// section's, the index of that anchor.
+    fn hits(
+        anchors: &[&Self],
+        file: &object::File<'_>,
+        section: &object::Section<'_, '_>,
+    ) -> Result<HashMap<usize, usize>> {
+        let data = section.data()?;
+        let by_symbol: HashMap<SymbolIndex, usize> = anchors
+            .iter()
+            .enumerate()
+            .map(|(index, anchor)| (anchor.symbol, index))
+            .collect();
+        let by_place: HashMap<(SectionIndex, u64), usize> = anchors
+            .iter()
+            .enumerate()
+            .map(|(index, anchor)| ((anchor.section, anchor.offset), index))
+            .collect();
+        let mut hits = HashMap::new();
+        for (offset, relocation) in section.relocations() {
+            let RelocationTarget::Symbol(target) = relocation.target() else {
+                continue;
+            };
+            let at = usize::try_from(offset)?;
+            let addend = addend(data, at, &relocation);
+            let hit = match by_symbol.get(&target) {
+                Some(&index) if addend == 0 => Some(index),
+                _ => file
+                    .symbol_by_index(target)
+                    .ok()
+                    .filter(|symbol| symbol.kind() == SymbolKind::Section)
+                    .and_then(|symbol| symbol.section_index())
+                    .and_then(|index| by_place.get(&(index, addend)).copied()),
+            };
+            if let Some(index) = hit {
+                hits.insert(at, index);
+            }
+        }
+        Ok(hits)
+    }
+}
+
+/// The addend of `relocation`, at `at` in `data`: read from the section for a
+/// format that keeps it there.
+fn addend(data: &[u8], at: usize, relocation: &object::Relocation) -> u64 {
+    if relocation.has_implicit_addend() {
+        le::u32_at(data, at).map_or(0, u64::from)
+    } else {
+        relocation.addend().cast_unsigned()
     }
 }
 

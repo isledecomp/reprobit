@@ -100,12 +100,24 @@ fn object_world(artifact: &str, built: &[u8], reference: &[u8]) -> World {
 
 /// Declares `registers` for the step's `function`.
 fn rename(world: &World, artifact: &str, function: &str) {
+    rename_all(world, artifact, &[function]);
+}
+
+/// Declares `registers` for each of the step's `functions`.
+fn rename_all(world: &World, artifact: &str, functions: &[&str]) {
     let project = fs::read_to_string(world.project().join("reprobit.toml")).expect("project");
+    let table: Vec<String> = functions
+        .iter()
+        .map(|function| format!("{function} = {{ esi = \"edi\", edi = \"esi\" }}"))
+        .collect();
     world.edit(
         "reprobit.toml",
         &project.replace(
             &format!("outputs = [\"{artifact}\"]"),
-            &format!("outputs = [\"{artifact}\"]\nregisters = {{ {function} = {{ esi = \"edi\", edi = \"esi\" }} }}"),
+            &format!(
+                "outputs = [\"{artifact}\"]\nregisters = {{ {} }}",
+                table.join(", ")
+            ),
         ),
     );
 }
@@ -316,6 +328,34 @@ fn a_register_rename_carries_into_dwarf_locations_and_unwind_rules() {
     );
     let world = object_world("main.o", &built, &reference);
     rename(&world, "main.o", "f");
+    succeeds(&world.rbit(&["setup"]));
+
+    let verified = world.rbit(&["verify"]);
+
+    assert_eq!(succeeds(&verified)["identical"], true);
+}
+
+/// Every function of a step's `registers` table is renamed once in DWARF, however many
+/// share the object: a second rename of the same bytes would undo the first.
+#[test]
+fn a_register_rename_of_several_functions_reaches_each_functions_dwarf_once() {
+    let object = |code: &[u8], saves: &[u8], location: u8| {
+        let mut debug = vec![eh_frame(&[("f", saves), ("g", saves)])];
+        debug.extend(dwarf_info(&[("f", location), ("g", location)]));
+        i386_object(BinaryFormat::Elf, &[("f", code), ("g", code)], debug)
+    };
+    let built = object(
+        SAVES_ESI_FIRST,
+        &[0x41, 0x0e, 8, 0x86, 2, 0x41, 0x0e, 12, 0x87, 3],
+        0x56,
+    );
+    let reference = object(
+        SAVES_EDI_FIRST,
+        &[0x41, 0x0e, 8, 0x87, 2, 0x41, 0x0e, 12, 0x86, 3],
+        0x57,
+    );
+    let world = object_world("main.o", &built, &reference);
+    rename_all(&world, "main.o", &["f", "g"]);
     succeeds(&world.rbit(&["setup"]));
 
     let verified = world.rbit(&["verify"]);

@@ -3,7 +3,7 @@
 //! instructions in `.eh_frame` and `.debug_frame`, which unwinders use to
 //! restore the registers it saved.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{Context, Result, bail, ensure};
 use gimli::{
@@ -18,27 +18,48 @@ use super::{Anchor, Registers};
 
 type Slice<'a> = EndianSlice<'a, LittleEndian>;
 
-/// Renames DWARF register numbers (`ebx` 3, `esi` 6, `edi` 7) in place.
-pub(super) fn rename(
-    bytes: &mut [u8],
-    symbol: &str,
-    anchor: &Anchor,
-    registers: &Registers,
-) -> Result<()> {
-    let number = |name: &str| match name {
-        "ebx" => 3,
-        "esi" => 6,
-        _ => 7,
+/// One function to rename: where it starts and the DWARF register numbers it
+/// trades.
+pub(super) struct Job<'a> {
+    symbol: &'a str,
+    anchor: Anchor,
+    map: BTreeMap<u16, u8>,
+}
+
+impl<'a> Job<'a> {
+    pub(super) fn new(symbol: &'a str, anchor: Anchor, registers: &Registers) -> Self {
+        let number = |name: &str| match name {
+            "ebx" => 3,
+            "esi" => 6,
+            _ => 7,
+        };
+        let map = registers
+            .iter()
+            .map(|(from, to)| (number(from), u8::try_from(number(to)).unwrap_or_default()))
+            .collect();
+        Self {
+            symbol,
+            anchor,
+            map,
+        }
+    }
+
+    fn context(&self) -> String {
+        format!("cannot rename registers in {}", self.symbol)
+    }
+}
+
+/// Renames DWARF register numbers (`ebx` 3, `esi` 6, `edi` 7) in place for
+/// every job, walking each section once however many functions there are.
+pub(super) fn rename(bytes: &mut [u8], jobs: &[Job<'_>]) -> Result<()> {
+    let Some(first) = jobs.first() else {
+        return Ok(());
     };
-    let map: BTreeMap<u16, u8> = registers
-        .iter()
-        .map(|(from, to)| (number(from), u8::try_from(number(to)).unwrap_or_default()))
-        .collect();
     let patches = {
         let file = object::File::parse(&*bytes)?;
         let mut walk = Walk {
             base: bytes.as_ptr().addr(),
-            map: &map,
+            map: &first.map,
             patches: Vec::new(),
         };
         for section in file.sections() {
@@ -53,17 +74,29 @@ pub(super) fn rename(
                 walk.frames(
                     section.data()?,
                     name == ".eh_frame",
-                    &anchor.hits(&file, &section)?,
+                    &hits(jobs, &file, &section)?,
+                    jobs,
                 )?;
             }
         }
-        walk.entries(&file, symbol)?;
+        walk.entries(&file, jobs)?;
         walk.patches
     };
     for (at, value) in patches {
         bytes[at] = value;
     }
     Ok(())
+}
+
+/// For each offset in `section` of a relocation that points at a job's
+/// function, the job's index.
+fn hits(
+    jobs: &[Job<'_>],
+    file: &object::File<'_>,
+    section: &object::Section<'_, '_>,
+) -> Result<HashMap<usize, usize>> {
+    let anchors: Vec<&Anchor> = jobs.iter().map(|job| &job.anchor).collect();
+    Anchor::hits(&anchors, file, section)
 }
 
 struct Walk<'a> {
@@ -73,13 +106,13 @@ struct Walk<'a> {
     patches: Vec<(usize, u8)>,
 }
 
-impl Walk<'_> {
+impl<'a> Walk<'a> {
     fn at(&self, byte: &u8) -> usize {
         std::ptr::from_ref(byte).addr() - self.base
     }
 
-    /// Renames every location in the function's debugging entries.
-    fn entries(&mut self, file: &object::File<'_>, symbol: &str) -> Result<()> {
+    /// Renames every location in the debugging entries of each job's function.
+    fn entries(&mut self, file: &object::File<'_>, jobs: &'a [Job<'_>]) -> Result<()> {
         let dwarf = gimli::Dwarf::load(|id| -> Result<Slice<'_>> {
             let data = match file.section_by_name(id.name()) {
                 Some(section) => section.data()?,
@@ -87,31 +120,36 @@ impl Walk<'_> {
             };
             Ok(EndianSlice::new(data, LittleEndian))
         })?;
-        let mut found = 0;
+        // COFF prefixes C names with `_`, which DWARF leaves off.
+        let mut wanted: HashMap<Vec<u8>, usize> = HashMap::new();
+        for (index, job) in jobs.iter().enumerate() {
+            wanted
+                .entry(job.symbol.as_bytes().to_vec())
+                .or_insert(index);
+            if let Some(bare) = job.symbol.strip_prefix('_') {
+                wanted.entry(bare.as_bytes().to_vec()).or_insert(index);
+            }
+        }
+        let mut found = vec![0_usize; jobs.len()];
         let mut units = dwarf.units();
         while let Some(header) = units.next()? {
             let unit = dwarf.unit(header)?;
-            let named = |entry: &gimli::DebuggingInformationEntry<Slice<'_>>| -> Result<bool> {
-                for name in [DW_AT_linkage_name, DW_AT_MIPS_linkage_name, DW_AT_name] {
-                    if let Some(value) = entry.attr_value(name) {
-                        let text = dwarf.attr_string(&unit, value)?;
-                        let text = text.slice();
-                        // COFF prefixes C names with `_`.
-                        if text == symbol.as_bytes()
-                            || symbol
-                                .strip_prefix('_')
-                                .is_some_and(|bare| bare.as_bytes() == text)
-                        {
-                            return Ok(true);
+            let named =
+                |entry: &gimli::DebuggingInformationEntry<Slice<'_>>| -> Result<Option<usize>> {
+                    for name in [DW_AT_linkage_name, DW_AT_MIPS_linkage_name, DW_AT_name] {
+                        if let Some(value) = entry.attr_value(name) {
+                            let text = dwarf.attr_string(&unit, value)?;
+                            if let Some(&job) = wanted.get(text.slice()) {
+                                return Ok(Some(job));
+                            }
                         }
                     }
-                }
-                Ok(false)
-            };
-            let mut inside: Option<isize> = None;
+                    Ok(None)
+                };
+            let mut inside: Option<(isize, usize)> = None;
             let mut entries = unit.entries();
             while let Some(entry) = entries.next_dfs()? {
-                if inside.is_some_and(|depth| entry.depth() <= depth) {
+                if inside.is_some_and(|(depth, _)| entry.depth() <= depth) {
                     inside = None;
                 }
                 if inside.is_none()
@@ -120,24 +158,26 @@ impl Walk<'_> {
                         || entry.has_attr(DW_AT_ranges)
                         || entry.has_attr(DW_AT_high_pc))
                 {
-                    let mut matches = named(entry)?;
+                    let mut matched = named(entry)?;
                     for link in [DW_AT_specification, DW_AT_abstract_origin] {
                         if let Some(AttributeValue::UnitRef(offset)) = entry.attr_value(link) {
-                            matches |= named(&unit.entry(offset)?)?;
+                            matched = matched.or(named(&unit.entry(offset)?)?);
                         }
                     }
-                    if matches {
-                        found += 1;
-                        inside = Some(entry.depth());
+                    if let Some(job) = matched {
+                        found[job] += 1;
+                        inside = Some((entry.depth(), job));
+                        self.map = &jobs[job].map;
                     }
                 }
-                if inside.is_none() {
+                let Some((_, job)) = inside else {
                     continue;
-                }
+                };
                 for attribute in entry.attrs() {
                     let value = attribute.value();
                     if let AttributeValue::Exprloc(expression) = value {
-                        self.expression(expression, unit.encoding(), false)?;
+                        self.expression(expression, unit.encoding(), false)
+                            .with_context(|| jobs[job].context())?;
                     } else if let Some(offset) = dwarf.attr_locations_offset(&unit, value)? {
                         let mut list = dwarf.raw_locations(&unit, offset)?;
                         while let Some(entry) = list.next()? {
@@ -149,14 +189,21 @@ impl Walk<'_> {
                             | RawLocListEntry::StartEnd { data, .. }
                             | RawLocListEntry::StartLength { data, .. } = entry
                             {
-                                self.expression(data, unit.encoding(), false)?;
+                                self.expression(data, unit.encoding(), false)
+                                    .with_context(|| jobs[job].context())?;
                             }
                         }
                     }
                 }
             }
         }
-        ensure!(found <= 1, "{found} debugging entries describe {symbol}");
+        for (job, &count) in jobs.iter().zip(&found) {
+            ensure!(
+                count <= 1,
+                "{count} debugging entries describe {}",
+                job.symbol
+            );
+        }
         Ok(())
     }
 
@@ -200,7 +247,13 @@ impl Walk<'_> {
     /// Renames the call-frame instructions of the function's frame
     /// description entries. A CIE is shared by many functions, so one whose
     /// instructions name a renamed register is refused.
-    fn frames(&mut self, data: &[u8], eh: bool, anchors: &[usize]) -> Result<()> {
+    fn frames(
+        &mut self,
+        data: &[u8],
+        eh: bool,
+        anchors: &HashMap<usize, usize>,
+        jobs: &'a [Job<'_>],
+    ) -> Result<()> {
         let word = |at: usize| -> Result<usize> {
             Ok(usize::try_from(le::u32_at(data, at).context(
                 "call-frame information runs past its section",
@@ -223,25 +276,38 @@ impl Walk<'_> {
             let id = word(body)?;
             if (eh && id == 0) || (!eh && id == 0xffff_ffff) {
                 let cie = Cie::parse(data, body + 4, eh)?;
-                let before = self.patches.len();
-                self.instructions(data, cie.instructions, end, cie.pointer)?;
-                ensure!(
-                    self.patches.len() == before,
-                    "a shared CIE names a renamed register"
-                );
+                // One check per distinct rename: every function's map must leave the CIE alone.
+                let mut checked: Vec<&BTreeMap<u16, u8>> = Vec::new();
+                for job in jobs {
+                    if checked.contains(&&job.map) {
+                        continue;
+                    }
+                    checked.push(&job.map);
+                    self.map = &job.map;
+                    let before = self.patches.len();
+                    self.instructions(data, cie.instructions, end, cie.pointer)
+                        .with_context(|| job.context())?;
+                    ensure!(
+                        self.patches.len() == before,
+                        "a shared CIE names a renamed register in {}",
+                        job.symbol
+                    );
+                }
                 cies.insert(at, cie);
             } else {
                 let cie = cies
                     .get(&if eh { body - id } else { id })
                     .context("a frame description entry precedes its CIE")?;
                 let pc = body + 4;
-                if anchors.contains(&pc) {
+                if let Some(&job) = anchors.get(&pc) {
+                    self.map = &jobs[job].map;
                     let mut cursor = pc + 2 * cie.pointer;
                     if cie.augmented {
                         let (skip, size) = leb(data, cursor)?;
                         cursor += size + usize::try_from(skip)?;
                     }
-                    self.instructions(data, cursor, end, cie.pointer)?;
+                    self.instructions(data, cursor, end, cie.pointer)
+                        .with_context(|| jobs[job].context())?;
                 }
             }
             at = end;

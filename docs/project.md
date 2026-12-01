@@ -168,11 +168,11 @@ Debug records follow the code, so debuggers and unwinders see the renamed regist
 | DWARF (`.debug_info`, `.debug_loc`, `.debug_loclists`) | Location expressions, including location lists |
 | Call-frame information (`.eh_frame`, `.debug_frame`) | The rules that restore saved registers |
 
-Each function in the step's `registers` table re-reads the object's debug records, so the
-cost grows with the square of that table's size, not of the object's function count. A
-release build renamed 300 functions in 24 ms and 1,000 in 242 ms; a table with thousands of
-entries takes seconds. A step lists only the functions whose registers differ, so tables
-stay small.
+DWARF and call-frame records are walked once for the whole `registers` table. The code,
+symbol lookups and CodeView records are still handled per function, so the cost still grows
+faster than the table: a release build renamed 1,000 functions in an ELF object in 46 ms
+with DWARF, against 251 ms when each function walked the records itself, and in a COFF
+object with CodeView in 215 ms.
 
 Records shared with other functions are never edited in place: a frame program another
 function also uses gets a renamed copy. A record the rename cannot express is refused, such

@@ -52,7 +52,7 @@ pub(super) fn rename(
         file.sections()
             .filter(|section| section.name() == Ok(".debug$S"))
             .map(|section| -> Result<_> {
-                let anchors = anchor.hits(&file, &section)?;
+                let anchors = anchor.offsets(&file, &section)?;
                 Ok((section.index(), anchors))
             })
             .collect::<Result<_>>()?
