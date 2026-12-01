@@ -34,6 +34,15 @@ background, not a role map.
 | `gemini-4-carbon` | 1M | 4.00 / 20.00 from 2026-12-01 (2 / 10 before) | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-carbon) |
 | `gemini-4-argon` | 1M | as Carbon | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-argon) |
 
+GPT-6 Luna and 6.1 Terra take `none`, `low`, `medium` (the default), `high`, `xhigh` and
+`max`. GPT-6.2 Sol and Astra reject `none` (their model pages) and go up to `max` (stated by
+the maintainer; no OpenAI page lists their full range). Claude Haiku, Sonnet and Opus 5.5 and
+Fable 5.2 take `low` to `max`; the defaults are `medium` for Haiku and Opus and `high` for
+Sonnet and Fable ([Anthropic](https://platform.claude.com/docs/en/build-with-claude/effort)).
+Gemini 4 Carbon's price doubled on 2026-12-01 to $20 output, at the user's cap and not past
+it, so it keeps the one role it had: `reprobit-heavy`, for functions over 0x400 bytes and
+drafts stuck after a matcher job.
+
 The Gemini API serves Gemini 4 under the plain ids above. Antigravity adds an effort suffix,
 such as `gemini-4-neon-xhigh`. Neon holds up to 512K tokens there; Hydrogen is the
 default on free and Plus plans, Carbon needs a paid plan, and Argon is Enterprise only

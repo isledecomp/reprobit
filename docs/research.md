@@ -237,7 +237,7 @@ lesson names what ReproBit does about it.
   [#162](https://github.com/encounter/decomp-toolkit/issues/162) report duplicate or aliased
   symbols. `rbit locate` marks a function found at several places as ambiguous rather than
   picking one (LOCATE-3).
-- [isledecomp/isle](https://github.com/isledecomp/isle) and
+- [isledecomp/isle](https://github.com/isledecomp/isle) (LGPL-3.0) and
   [isledecomp/racers](https://github.com/isledecomp/racers) (LGPL-3.0) grade every change
   against the retail binary with [reccmp](https://github.com/isledecomp/reccmp) annotations
   such as `// FUNCTION:`, pin one compiler, and compare scores with master on each CI run.
@@ -245,10 +245,9 @@ lesson names what ReproBit does about it.
   run when a function that matched before no longer does (SCORE-2). isle's CONTRIBUTING notes
   that MSVC 4.20 output depends on declaration order, file path and process boundaries, which
   is why ReproBit fixes the compiler-visible paths.
-- [halo2-decompiled](https://github.com/kirklandsig/halo2-decompiled) reports that under
-  link-time code generation a callee's calling convention changes its callers' bytes, so a
-  match can need a fix outside the function. Its license was not confirmed, so ReproBit takes
-  only the observation.
+- [halo2-decompiled](https://github.com/kirklandsig/halo2-decompiled) (GPL-3.0) reports that
+  under link-time code generation a callee's calling convention changes its callers' bytes, so
+  a match can need a fix outside the function. ReproBit takes the observation and no code.
 - [N64Recomp](https://github.com/N64Recomp/N64Recomp) (MIT) and
   [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) (MIT) recompile N64 and Xbox 360 code
   to C and C++. Their output differs from the original by design, so `rbit behave`, not
