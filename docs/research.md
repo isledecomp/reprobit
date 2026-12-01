@@ -175,3 +175,37 @@ A survey on 2026-12-01. Licenses come from each project's LICENSE file.
   (BSD) lift machine code to C or to an IL. None of them compiles to a byte match, so they stay
   reading aids like Ghidra and get no catalog entry. IDA Pro and Binary Ninja are paid, so
   ReproBit doesn't use them.
+
+## Agent Toolkits and Curated Lists
+
+A survey on 2026-12-01. Licenses come from each project's LICENSE file.
+
+- [rust-anything](https://github.com/erkamyaman/rust-anything) (MIT or Apache-2.0) calls a
+  port done when its `gate` passes, and its `selftest` plants wrong ports and checks that
+  `diff` and `gate` refuse each. ReproBit's tests plant the same failures against `rbit
+  verify`: a changed source must report a mismatch, and a project with no target must fail
+  rather than pass on an empty list. Its analysis commands cost no model tokens, as `rbit`'s do.
+- [Reagent](https://github.com/Dryxio/reagent) (MIT) returns `FAIL` only for a strong
+  mismatch and `UNKNOWN` when evidence is missing, and accepts agent-written checks only
+  when the project sets `trust_configured_commands: true`. `rbit verify` keeps the same
+  stance: a missing reference, toolchain, or artifact is an error, never a match, and a
+  project's own `run` steps build the artifact but never certify it. Reagent calls paid model
+  APIs, so ReproBit takes the rule and not the code.
+- [patois/abyss](https://github.com/patois/abyss) (MIT) post-processes Hex-Rays output. It
+  needs IDA, a paid tool, so ReproBit takes nothing from it.
+- [morluto/rea](https://github.com/morluto/rea) orchestrates Hopper, Ghidra, IDA and JADX
+  over an MCP server. The curated lists below report a 207-tool REA server filling an agent's
+  context, and a plain-CLI skill close to REA's accuracy at about a third less cost (third-party
+  figures, not reproduced). That is the reason the skills plugins call `rbit` and the
+  MCP server is opt-in with 9 tools.
+- [awesome-reverse-engineer-anything](https://github.com/AIshihzong/awesome-reverse-engineer-anything)
+  (CC0-1.0), [Awesome-REA](https://github.com/reacher-z/Awesome-REA) (MIT) and
+  [awesomerea/awesome-rea](https://github.com/awesomerea/awesome-rea) (MIT) list REA add-ons
+  and recompilers. awesome-rea warns that trojanized copies of REA circulate under similar
+  names; the catalog pins every archive by SHA-256 and every git source by commit for the
+  same reason. Of the recompilers
+  listed, snesrecomp is PolyForm Noncommercial and stays out of the catalog.
+- [decomp.me](https://github.com/decompme/decomp.me) (MIT) requires one compiler key across
+  its compiler definitions, downloads and display names. ReproBit's compiler ids live only
+  in `catalog/tools.toml` and reuse decomp.me's keys, such as
+  `decompme/ps2/ee-gcc2.95.3-136`.
