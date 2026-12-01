@@ -32,7 +32,8 @@ The built object is under the build directory, such as `.reprobit/stage/build/ob
 after `build` and `.reprobit/verify/build/obj/<file>.o` after `verify`.
 
 For the grade alone, `rbit --json score <reference.o> <built.o> --symbol <symbol>` needs no
-objdiff: `exact` and `reloc` are matches, and `different` carries `matching_percent`.
+objdiff: `exact` and `reloc` are matches, and `different` carries `matching_percent` and,
+for x86, `distance`, which falls as the function nears a match.
 
 ## Attempt loop
 

@@ -11,7 +11,9 @@ compatibility: Needs rbit on PATH. Win32 compilers need Wine, wibo, or Docker; L
 compares every target with its original. Add `--json` to every command and read the JSON.
 
 Exit codes: `0` success, `1` a negative result such as a mismatch (not a failure), `2` an
-error whose JSON is `{"error": "..."}`.
+error whose JSON is `{"error": "...", "kind": "...", "retryable": false}`. `kind` is `io`,
+`network`, `usage`, or `failed`. Retry the same call later only when `retryable` is true;
+otherwise change the arguments or the project.
 
 ## Loop
 
@@ -29,6 +31,10 @@ the step should equal. Then:
 - `rbit --json score` grades every function of every such step: `exact`, `reloc` (only
   relocation targets differ, such as a string literal's generated name), `different` with
   `matching_percent`, or `missing`. `matched_percent` is the project's progress figure.
+  x86 functions also carry `distance`, weighted instruction edits to the reference (1 per
+  changed immediate, 5 per changed register, 60 per moved instruction, 100 per inserted or
+  deleted one), and `max_distance`. Work on the smallest `distance` first; it falls as a
+  function nears a match.
 - `rbit --json score <reference.obj> <built.obj> --symbol <name>` grades two objects directly.
 - `rbit objdiff` writes `objdiff.json`, so objdiff's GUI and `objdiff-cli report generate`
   open the same units and rebuild through `rbit build --object`.
