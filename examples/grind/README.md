@@ -16,8 +16,8 @@ cd examples/grind
 rbit setup .               # install MSVC 4.2, check reprobit.lock
 sh prepare-reference.sh    # build the "original" into reference/
 rbit verify .              # fails: 1 byte differs in .text
-rbit grind . --step compile.transform --symbol _transform \
-  --reference-object reference/reference.obj --accept
+rbit score .               # _transform: different, distance 5 of 5700
+rbit grind . --step compile.transform --symbol _transform --accept
 rbit verify .              # passes
 ```
 

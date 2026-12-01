@@ -20,6 +20,8 @@ program = "cl"
 args = ["/nologo", "/I${SOURCE}", "/Zi", "/O2", "/Ob1", '/Fo${BUILD}\obj\transform.obj', '/Fd${BUILD}\obj\transform.pdb', "/c", '${SOURCE}\transform.cpp']
 inputs = ["source/transform.cpp"]
 outputs = ["obj/transform.obj", "obj/transform.pdb"]
+# The original object, for rbit score and rbit grind; prepare-reference.sh writes it.
+reference-object = "reference/reference.obj"
 
 [[step]]
 id = "link.grind"
