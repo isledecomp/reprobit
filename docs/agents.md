@@ -143,7 +143,7 @@ pi install <clone>/plugins/reprobit-pi
 pi has no subagents. The package registers an `rbit` tool, which runs `rbit --json` and keeps
 the last 50 KB or 2000 lines of output, writing the rest to a temporary file.
 
-### Other harnesses
+### Other Harnesses
 
 The universal plugin's agents name no model, so they run on the lead's. For harnesses that
 pick a model per spawn, such as ones serving Kimi, GLM, or DeepSeek, copy
@@ -151,7 +151,7 @@ pick a model per spawn, such as ones serving Kimi, GLM, or DeepSeek, copy
 the project, or to `agents.toml` in the directory `rbit tool home` prints, and fill in the
 model ids your harness lists. The `reprobit-coordinate` skill reads it before each spawn.
 
-## MCP server
+## MCP Server
 
 The skills plugins register no MCP server. An agent with a shell runs `rbit --json`, which
 costs no context until it runs, while every listed MCP tool's schema enters the context of

@@ -18,7 +18,7 @@ and `--json` out. Each test gets a private tool home and a catalog whose compile
 shell script, so no test touches the network. Test behaviour a user can observe, not how a
 module computes it.
 
-## Catalog entries
+## Catalog Entries
 
 Add a tool to [`catalog/tools.toml`](catalog/tools.toml) with a digest for every download: a
 `sha256` for a URL, a full commit for git, or a pinned image for OCI. Install it with

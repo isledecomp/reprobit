@@ -1,9 +1,9 @@
-# Research notes
+# Research Notes
 
 ReproBit stands on the community's tools rather than replacing them. These notes record what
 each source contributed, so a later change can check the reasoning against the original.
 
-## Sibling projects
+## Sibling Projects
 
 | Project | Taken from it |
 | --- | --- |
@@ -13,7 +13,7 @@ each source contributed, so a later change can check the reasoning against the o
 | xsyetopz/OpenTLOS | A GameCube project on the dtk-template stack: `dtk`, `objdiff-cli`, `wibo` for Metrowerks compilers, and `ninja`. All four are in the catalog. |
 | xsyetopz/OpenSAB | A clean-room Haxe and OpenFL rewrite of a Flash game, with the SWF as a behaviour reference only. Its pipeline is a catalog pattern for Flash: deobfuscate AVM1 bytecode first, because obfuscated control flow defeats decompilers; export scripts, sounds, and shapes with JPEXS ffdec (`ffdec-cli.jar -export script`, `-dumpSWF`); render reference frames in Ruffle and the converted art in resvg and compare them pixel by pixel; and keep converted art in Git LFS. ffdec and Ruffle are in the catalog. Its lesson for verification: when two non-reference renderers disagree, such as OpenFL and ffdec on a glow filter, neither settles the question; only the original runtime does. |
 
-## From the Python version
+## From the Python Version
 
 ReproBit 0.2 was a Python package built around MSVC 4.2. The Rust version keeps what serves
 every platform and drops what only steered that one compiler:
@@ -72,7 +72,7 @@ every platform and drops what only steered that one compiler:
 | [JPEXS ffdec](https://github.com/jindrapetrik/jpexs-decompiler), [Ruffle](https://github.com/ruffle-rs/ruffle) | Flash: SWF decompiling and export, and a Flash Player emulator as the behaviour reference. |
 | [rea](https://github.com/morluto/rea) | An agent-driven reverse-engineering MCP server. |
 
-## Reference material
+## Reference Material
 
 - [decomp.me](https://decomp.me) and the [decompilation wiki](https://decompilation.wiki) for
   per-platform compiler flags and matching techniques.
@@ -108,7 +108,7 @@ every platform and drops what only steered that one compiler:
   rewrites) next to the match; and where no byte match is possible, the original binary
   stays the behaviour reference, as OpenSAB keeps the SWF.
 
-## Agents and recompilation
+## Agents and Recompilation
 
 A survey on 2026-11-27 of agent harnesses for matching decompilation, recompilers, and analyzer
 servers. Licenses come from each project's page unless marked as from a secondary source.

@@ -53,7 +53,7 @@ Mach-O means a native macOS build, any PE means Win32, and ELF means Linux, i386
 Members published per host OS are listed under `split`; macOS takes the `darwin` image when
 there is one.
 
-## Your own catalog
+## Your Own Catalog
 
 `REPROBIT_CATALOGS` adds catalogs, as paths or URLs separated like `PATH`. A later catalog
 replaces an entry with the same id, so a team can pin a newer compiler or add a private
