@@ -256,6 +256,10 @@ lesson names what ReproBit does about it.
   run when a function that matched before no longer does (SCORE-2). isle's CONTRIBUTING notes
   that MSVC 4.20 output depends on declaration order, file path and process boundaries, which
   is why ReproBit fixes the compiler-visible paths.
+  Each isle lesson sits in code: fixed DOS logical paths in `crates/reprobit/src/runner/stage.rs`,
+  the C2 patch in the `msvc-4.2` catalog entry (`catalog/tools.toml`), timestamp
+  normalization in `crates/reprobit/src/binary/normalize.rs`, declaration-only preludes in
+  `rbit grind`, and the regression gate in `rbit score --regressions`.
 - [halo2-decompiled](https://github.com/kirklandsig/halo2-decompiled) (GPL-3.0) reports that
   under link-time code generation a callee's calling convention changes its callers' bytes, so
   a match can need a fix outside the function. ReproBit takes the observation and no code.
