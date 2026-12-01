@@ -1,6 +1,6 @@
 {
   "name": "reprobit-pi",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "ReproBit for pi: an rbit tool, a guard that keeps references and disc images out of git, the ReproBit skills, and match and disk prompts.",
   "license": "LGPL-3.0-only",
   "repository": "https://github.com/xsyetopz/reprobit-next",

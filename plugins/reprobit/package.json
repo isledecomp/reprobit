@@ -1,6 +1,6 @@
 {
   "name": "reprobit-skills",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "ReproBit skills for any model: match, decompile, coordinate and disk hygiene for byte-identical rebuilds with rbit.",
   "license": "LGPL-3.0-only",
   "repository": "https://github.com/xsyetopz/reprobit-next",

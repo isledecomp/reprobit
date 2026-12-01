@@ -1,6 +1,6 @@
 {
   "name": "reprobit-codex",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "ReproBit for Codex: the universal skills plus a team skill that spawns luna, sol and terra workers by role. OpenAI models only; no API key.",
   "skills": "./skills/",
   "interface": {

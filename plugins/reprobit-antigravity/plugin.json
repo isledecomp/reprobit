@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "reprobit-antigravity",
   "displayName": "ReproBit for Antigravity",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "ReproBit for Antigravity: byte-identical rebuilds with rbit, Gemini 4 team roster, routing rules and a git guard for reference files and disc images.",
   "logo": "assets/reprobit-mark.svg",
   "suggestedPrompts": [

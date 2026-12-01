@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "reprobit-mcp",
   "displayName": "ReproBit MCP",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Opt-in MCP server for ReproBit (rbit mcp). The skills plugins call the rbit CLI instead, which costs no tool-schema tokens.",
   "logo": "assets/reprobit-mark.svg",
   "license": "LGPL-3.0-only",
