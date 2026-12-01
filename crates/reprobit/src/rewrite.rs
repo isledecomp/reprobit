@@ -19,6 +19,7 @@ use object::{
     Architecture, BinaryFormat, Object, ObjectSection, ObjectSymbol, RelocationTarget,
     SectionIndex, SymbolIndex, SymbolKind,
 };
+use reprobit_common::coff as layout;
 use reprobit_common::le;
 
 use crate::binary::{self, Function};
@@ -148,34 +149,41 @@ fn coff_grow(
     let put = |bytes: &mut [u8], at: usize, value: usize| -> Result<()> {
         le::put_u32(bytes, at, u32::try_from(value)?).context("truncated COFF header")
     };
-    let symbols = word(&bytes, 8)?;
-    let optional = half(&bytes, 16)?;
-    let count = half(&bytes, 2)?;
+    let symbols = word(&bytes, layout::SYMBOL_TABLE)?;
+    let count = half(&bytes, layout::SECTION_COUNT)?;
+    let header_at = |number: usize| -> Result<usize> {
+        layout::section_header(&bytes, number).context("truncated COFF header")
+    };
     ensure!(symbols > 0, "the object has no symbol table to move");
-    for header in (0..count).map(|number| 20 + optional + 40 * number) {
-        for field in [20, 24, 28] {
+    for number in 0..count {
+        let header = header_at(number)?;
+        for field in [
+            layout::SECTION_DATA,
+            layout::SECTION_RELOCATIONS,
+            layout::SECTION_LINES,
+        ] {
             ensure!(
                 word(&bytes, header + field)? <= symbols,
                 "a section lies after the symbol table"
             );
         }
     }
-    let header = 20 + optional + 40 * (index.0 - 1);
-    let relocations = word(&bytes, header + 24)?;
-    let relocation_count = half(&bytes, header + 32)?;
+    let header = header_at(index.0 - 1)?;
+    let relocations = word(&bytes, header + layout::SECTION_RELOCATIONS)?;
+    let relocation_count = half(&bytes, header + layout::SECTION_RELOCATION_COUNT)?;
     ensure!(
-        word(&bytes, header + 36)? & 0x0100_0000 == 0,
+        word(&bytes, header + layout::SECTION_FLAGS)? & layout::RELOCATIONS_OVERFLOW == 0,
         "the section has more than 65535 relocations"
     );
-    for entry in (0..relocation_count).map(|number| relocations + 10 * number) {
-        let offset = word(&bytes, entry)?;
+    for entry in (0..relocation_count).map(|number| relocations + layout::RELOCATION * number) {
+        let offset = word(&bytes, entry + layout::RELOCATION_OFFSET)?;
         if offset >= at {
-            put(&mut bytes, entry, offset + by)?;
+            put(&mut bytes, entry + layout::RELOCATION_OFFSET, offset + by)?;
         }
     }
-    put(&mut bytes, header + 16, data.len())?;
-    put(&mut bytes, header + 20, symbols)?;
-    put(&mut bytes, 8, symbols + data.len())?;
+    put(&mut bytes, header + layout::SECTION_SIZE, data.len())?;
+    put(&mut bytes, header + layout::SECTION_DATA, symbols)?;
+    put(&mut bytes, layout::SYMBOL_TABLE, symbols + data.len())?;
     bytes.splice(symbols..symbols, data);
     Ok(bytes)
 }

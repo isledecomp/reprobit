@@ -2,6 +2,7 @@
 //! the add-on protocol lives in one place.
 
 pub mod addon;
+pub mod coff;
 pub mod le;
 
 #[cfg(test)]

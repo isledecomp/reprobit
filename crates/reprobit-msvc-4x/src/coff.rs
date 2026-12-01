@@ -5,10 +5,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, bail, ensure};
+use reprobit_common::coff::{self as layout, LINE_NUMBER, RELOCATION, SYMBOL};
 use reprobit_common::le;
 
-const SYMBOL: usize = 18;
-const RELOCATION: usize = 10;
 /// `IMAGE_REL_I386_SECTION` holds a section number, not an address.
 const SECTION_NUMBER: u16 = 0x0a;
 /// Procedure records whose body holds the debug start, end, and length.
@@ -104,8 +103,14 @@ impl Function {
 impl<'a> Coff<'a> {
     /// Parses an i386 COFF object.
     pub(crate) fn parse(bytes: &'a [u8]) -> Result<Self> {
-        ensure!(u16_at(bytes, 0)? == 0x14c, "the object is not i386 COFF");
-        let (symbols_at, count) = (u32_at(bytes, 8)?, u32_at(bytes, 12)?);
+        ensure!(
+            u16_at(bytes, layout::MACHINE)? == layout::MACHINE_I386,
+            "the object is not i386 COFF"
+        );
+        let (symbols_at, count) = (
+            u32_at(bytes, layout::SYMBOL_TABLE)?,
+            u32_at(bytes, layout::SYMBOL_COUNT)?,
+        );
         let strings = symbols_at + count * SYMBOL;
         let text = |raw: &[u8]| {
             String::from_utf8_lossy(
@@ -128,13 +133,12 @@ impl<'a> Coff<'a> {
                 Ok(text(raw))
             }
         };
-        let first = 20 + usize::from(u16_at(bytes, 16)?);
-        let sections = (0..usize::from(u16_at(bytes, 2)?))
+        let sections = (0..usize::from(u16_at(bytes, layout::SECTION_COUNT)?))
             .map(|index| {
-                let at = first + index * 40;
-                let flags = u32_at(bytes, at + 36)?;
+                let at = layout::section_header(bytes, index).context("the object is truncated")?;
+                let flags = u32_at(bytes, at + layout::SECTION_FLAGS)?;
                 ensure!(
-                    flags & 0x0100_0000 == 0,
+                    flags & layout::RELOCATIONS_OVERFLOW == 0,
                     "a section has more relocations than COFF counts"
                 );
                 // A long section name is `/offset` into the string table.
@@ -146,12 +150,12 @@ impl<'a> Coff<'a> {
                 Ok(Section {
                     at,
                     name,
-                    size: u32_at(bytes, at + 16)?,
-                    data: u32_at(bytes, at + 20)?,
-                    relocations: u32_at(bytes, at + 24)?,
-                    count: usize::from(u16_at(bytes, at + 32)?),
-                    lines: u32_at(bytes, at + 28)?,
-                    line_count: usize::from(u16_at(bytes, at + 34)?),
+                    size: u32_at(bytes, at + layout::SECTION_SIZE)?,
+                    data: u32_at(bytes, at + layout::SECTION_DATA)?,
+                    relocations: u32_at(bytes, at + layout::SECTION_RELOCATIONS)?,
+                    count: usize::from(u16_at(bytes, at + layout::SECTION_RELOCATION_COUNT)?),
+                    lines: u32_at(bytes, at + layout::SECTION_LINES)?,
+                    line_count: usize::from(u16_at(bytes, at + layout::SECTION_LINE_COUNT)?),
                 })
             })
             .collect::<Result<_>>()?;
@@ -161,14 +165,16 @@ impl<'a> Coff<'a> {
             symbols.push(Some(Symbol {
                 at,
                 name: name(at)?,
-                value: u32_at(bytes, at + 8)?,
-                section: i16::from_le_bytes(u16_at(bytes, at + 12)?.to_le_bytes()),
-                kind: u16_at(bytes, at + 14)?,
-                class: bytes[at + 16],
-                aux: bytes[at + 17],
+                value: u32_at(bytes, at + layout::SYMBOL_VALUE)?,
+                section: i16::from_le_bytes(
+                    u16_at(bytes, at + layout::SYMBOL_SECTION)?.to_le_bytes(),
+                ),
+                kind: u16_at(bytes, at + layout::SYMBOL_KIND)?,
+                class: bytes[at + layout::SYMBOL_CLASS],
+                aux: bytes[at + layout::SYMBOL_AUX],
             }));
             // Auxiliary records take symbol indices but name nothing.
-            symbols.extend((0..bytes[at + 17]).map(|_| None));
+            symbols.extend((0..bytes[at + layout::SYMBOL_AUX]).map(|_| None));
         }
         Ok(Self {
             bytes,
@@ -192,9 +198,9 @@ impl<'a> Coff<'a> {
                 let entry = section.relocations + item * RELOCATION;
                 Ok((
                     entry,
-                    u32_at(self.bytes, entry)?,
-                    u32_at(self.bytes, entry + 4)?,
-                    u16_at(self.bytes, entry + 8)?,
+                    u32_at(self.bytes, entry + layout::RELOCATION_OFFSET)?,
+                    u32_at(self.bytes, entry + layout::RELOCATION_SYMBOL)?,
+                    u16_at(self.bytes, entry + layout::RELOCATION_KIND)?,
                 ))
             })
             .collect()
@@ -258,7 +264,7 @@ impl<'a> Coff<'a> {
         };
         let inside = |offset: usize| (start < offset && offset < end).then(|| offset - start);
         // Line numbers: an address, or a symbol index where the line is 0.
-        for line in (0..section.line_count).map(|item| section.lines + item * 6) {
+        for line in (0..section.line_count).map(|item| section.lines + item * LINE_NUMBER) {
             if u16_at(self.bytes, line + 4)? != 0 {
                 function.barriers.extend(inside(u32_at(self.bytes, line)?));
             }
@@ -336,21 +342,30 @@ impl<'a> Coff<'a> {
             fields,
             bytes: [&self.bytes[..function.file], code, &self.bytes[cut..]].concat(),
         };
-        new.update(8, 4, Moved::pointer, self.bytes)?;
+        new.update(layout::SYMBOL_TABLE, 4, Moved::pointer, self.bytes)?;
         let own = &self.sections[function.section];
         for (index, section) in self.sections.iter().enumerate() {
-            for field in [20, 24, 28] {
+            for field in [
+                layout::SECTION_DATA,
+                layout::SECTION_RELOCATIONS,
+                layout::SECTION_LINES,
+            ] {
                 new.update(section.at + field, 4, Moved::pointer, self.bytes)?;
             }
             if index == function.section {
-                new.update(section.at + 16, 4, Moved::grow, self.bytes)?;
+                new.update(
+                    section.at + layout::SECTION_SIZE,
+                    4,
+                    Moved::grow,
+                    self.bytes,
+                )?;
             }
         }
         for (entry, offset, ..) in self.relocations(function.section)? {
             let moved = size(new.relocated(offset)?)?;
             new.put(entry, 4, moved)?;
         }
-        for line in (0..own.line_count).map(|item| own.lines + item * 6) {
+        for line in (0..own.line_count).map(|item| own.lines + item * LINE_NUMBER) {
             if u16_at(self.bytes, line + 4)? != 0 {
                 new.update(line, 4, Moved::at, self.bytes)?;
             }
@@ -361,7 +376,7 @@ impl<'a> Coff<'a> {
             }
             // `.lf` holds the function's count of lines, not a place.
             if symbol.value > function.start && !(symbol.class == 101 && symbol.name == ".lf") {
-                new.update(symbol.at + 8, 4, Moved::at, self.bytes)?;
+                new.update(symbol.at + layout::SYMBOL_VALUE, 4, Moved::at, self.bytes)?;
             }
             let aux = symbol.at + SYMBOL;
             if symbol.aux > 0 && symbol.class == 3 && symbol.value == 0 && symbol.name == own.name {

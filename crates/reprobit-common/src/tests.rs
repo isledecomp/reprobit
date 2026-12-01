@@ -40,3 +40,13 @@ fn signed_reinterprets_the_bits() {
     assert_eq!(super::le::signed(0xffff_fffe), -2);
     assert_eq!(super::le::signed(7), 7);
 }
+
+#[test]
+fn section_headers_follow_the_optional_header() {
+    let mut bytes = [0_u8; 20];
+    bytes[16] = 4;
+    assert_eq!(super::coff::section_header(&bytes, 0), Some(24));
+    assert_eq!(super::coff::section_header(&bytes, 2), Some(104));
+    assert_eq!(super::coff::section_header(&bytes, usize::MAX), None);
+    assert_eq!(super::coff::section_header(&bytes[..16], 0), None);
+}
