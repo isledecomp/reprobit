@@ -202,3 +202,24 @@ cannot ask before an MCP call; a scripted run allows the server in settings:
 the server outside the project, so pass `dir` as an absolute path.
 
 The server is optional at build time too: `cargo install --no-default-features` leaves it out.
+
+## Writing Skills and Agent Briefs
+
+Each vendor's own prompting guidance, read on 2026-12-01, and how the skills and agent
+files keep to it. The prompts are shared across harnesses, so a rule one vendor gives holds
+for all unless another vendor's guidance contradicts it.
+
+| Rule | Vendor | Where ReproBit keeps it |
+| --- | --- | --- |
+| Plain instructions with a reason, no capitals or "CRITICAL"; say what to do over what to avoid | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) | Every skill and agent file; `rg -w 'MUST\|NEVER\|CRITICAL'` finds none |
+| No blanket triggers such as "if in doubt, use X", which over-trigger | Anthropic | Skill descriptions name the job each skill does |
+| Lower thinking through effort, not prompt text | Anthropic | Effort sits in each agent's `effort` or `model_reasoning_effort` field |
+| A text-only end of turn is a report, not proof of done | Anthropic, [Antigravity](https://antigravity.google/docs/learn/prompting) | Workers end with `MATCH` or `DRAFT N` and the `rbit --json verify` result; only `verify` certifies |
+| Make priorities explicit and say when to delegate | [OpenAI](https://developers.openai.com/api/docs/guides/latest-model) | `reprobit-coordinate` routes jobs by size and stall; Codex workers run until a match or a budget ends the job |
+| Ask for no upfront plan or status updates during the run, which can stop GPT models early | OpenAI's Codex guide (GPT-5 era) | Briefs ask for one report line per function at the end |
+| No flattery or pressure; exact limits over vague ones | [Google Cloud](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/prompts/prompt-design-strategies) | Budgets are counts: 25 builds, 3 attempts without progress, stop at 8 |
+| Gate destructive actions in code, not prompt text | [Google Cloud](https://docs.cloud.google.com/gemini/docs/discover/engineer-agentic-prompts) | Antigravity's `pre-tool-command.mjs` hook and `rbit`'s exit codes |
+| Keep skills small; run a script's `--help` before reading its source | [Antigravity](https://antigravity.google/docs/skills) | Skills give the command line to run; `rbit` and `fnscore.py` print usage on `--help` |
+
+No vendor page gave prompting rules specific to Gemini 4 or Gemini 3.5 Flash-Lite, so the
+Antigravity agents follow the Gemini-family pages above.
