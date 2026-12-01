@@ -5,15 +5,26 @@
   "license": "LGPL-3.0-only",
   "repository": "https://github.com/xsyetopz/reprobit-next",
   "type": "module",
-  "keywords": ["pi-package", "decompilation", "matching", "reverse-engineering"],
+  "keywords": [
+    "pi-package",
+    "decompilation",
+    "matching",
+    "reverse-engineering"
+  ],
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*",
-    "@earendil-works/pi-ai": "*",
-    "typebox": "*"
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-ai": "1.7.0",
+    "typebox": "1.4.7"
   },
   "pi": {
-    "extensions": ["./extensions/reprobit.ts"],
-    "skills": ["./skills"],
-    "prompts": ["./prompts/*.md"]
+    "extensions": [
+      "./extensions/reprobit.ts"
+    ],
+    "skills": [
+      "./skills"
+    ],
+    "prompts": [
+      "./prompts/*.md"
+    ]
   }
 }
