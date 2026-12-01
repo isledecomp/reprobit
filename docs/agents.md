@@ -220,6 +220,10 @@ for all unless another vendor's guidance contradicts it.
 | No flattery or pressure; exact limits over vague ones | [Google Cloud](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/prompts/prompt-design-strategies) | Budgets are counts: 25 builds, 3 attempts without progress, stop at 8 |
 | Gate destructive actions in code, not prompt text | [Google Cloud](https://docs.cloud.google.com/gemini/docs/discover/engineer-agentic-prompts) | Antigravity's `pre-tool-command.mjs` hook and `rbit`'s exit codes |
 | Keep skills small; run a script's `--help` before reading its source | [Antigravity](https://antigravity.google/docs/skills) | Skills give the command line to run; `rbit` and `fnscore.py` print usage on `--help` |
+| No prefilled assistant turn, and no forced `tool_choice` on Fable 5.2; both return a 400 | Anthropic, [Fable 5.2](https://platform.claude.com/docs/en/models/fable-5-2/overview) | No plugin file prefills or forces a tool; `rg -i 'prefill\|tool_choice' plugins` finds none |
+| Revisit "be concise" carried over from older prompts; put stable guidance first so it caches | [OpenAI](https://developers.openai.com/api/docs/guides/prompt-guidance) | No plugin file says "be concise"; briefs ask for a reply under a word count instead |
+| Send no `temperature`, `top_p` or `top_k` to Gemini 4; Google will reject them with a 400 | [Google](https://ai.google.dev/gemini-api/docs/prompting-strategies) | No plugin or config sets a sampling parameter |
+| Keep few-shot examples few and in one format; one prompt per job | Google | Each agent file holds one role; the report format appears once per brief |
 
-No vendor page gave prompting rules specific to Gemini 4 or Gemini 3.5 Flash-Lite, so the
-Antigravity agents follow the Gemini-family pages above.
+The Google prompting page covers Gemini 4 and 3.6+; no page gave rules specific to
+Gemini 3.5 Flash-Lite beyond its thinking advice in [Models](models.md).

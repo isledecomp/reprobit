@@ -28,7 +28,7 @@ background, not a role map.
 | `claude-opus-5-5` | 1M / 128K | 4 / 20 | [Anthropic](https://platform.claude.com/docs/en/models/claude-opus-5-5/overview) |
 | `claude-fable-5-2` | 1M / 128K | 8 / 40 | [Anthropic](https://platform.claude.com/docs/en/models/claude-fable-5-2/overview) |
 | `claude-mythos-5-2` | 1M / 128K | 8 / 40 | [Anthropic](https://platform.claude.com/docs/en/models/claude-mythos-5-2/overview); verified organizations only |
-| `gemini-3.5-flash-lite` | 1M / 64K | not found | [Google Cloud](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite) |
+| `gemini-3.5-flash-lite` | 1M / 64K | 0.30 / 2.50 | [Gemini API](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite), [AI Studio](https://aistudio.google.com/docs/latest-model) |
 | `gemini-4-hydrogen` | 1M | 1.50 / 7.50 | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-hydrogen) |
 | `gemini-4-neon` | 1M | 3.00 / 15.00 | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-neon) |
 | `gemini-4-carbon` | 1M | 4.00 / 20.00 from 2026-12-01 (2 / 10 before) | [AI Studio](https://aistudio.google.com/docs/models/gemini-4-carbon) |
