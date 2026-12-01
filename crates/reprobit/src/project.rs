@@ -1,7 +1,7 @@
 //! `reprobit.toml`: one file that says what a project builds, with which
 //! tool, through which steps, and what each output must equal.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -288,6 +288,15 @@ impl Loaded {
         })?;
         let project: Project =
             toml::from_str(&text).with_context(|| format!("{} is invalid", path.display()))?;
+        unique("step", project.steps.iter().map(|step| step.id.as_str()))?;
+        unique(
+            "target",
+            project.targets.iter().map(|target| target.id.as_str()),
+        )?;
+        unique(
+            "check",
+            project.checks.iter().map(|check| check.id.as_str()),
+        )?;
         let mut produced: Vec<&str> = Vec::new();
         for step in &project.steps {
             for input in &step.inputs {
@@ -505,6 +514,15 @@ impl Prelude {
 
 /// Declares `functions` member functions spread over `classes` classes, in
 /// the naming the original MSVC campaigns used so earlier findings carry over.
+/// Fails when an id repeats, since lookups by id take the first and reports keyed by id collide.
+fn unique<'a>(kind: &str, ids: impl Iterator<Item = &'a str>) -> Result<()> {
+    let mut seen = BTreeSet::new();
+    for id in ids {
+        ensure!(seen.insert(id), "{kind} id {id} is declared twice");
+    }
+    Ok(())
+}
+
 fn shape(classes: u32, functions: u32) -> String {
     let classes = classes.max(1);
     let mut counts = vec![1u32; classes as usize];

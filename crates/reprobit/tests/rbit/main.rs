@@ -289,6 +289,17 @@ fn verify_fails_when_the_project_declares_no_target() {
 }
 
 #[test]
+fn a_project_that_repeats_a_target_id_is_rejected() {
+    let world = World::new();
+    let target = PROJECT.split_once("[[target]]").expect("project target").1;
+    let target = target.split("\n[").next().expect("target table");
+    world.edit("reprobit.toml", &format!("{PROJECT}\n[[target]]{target}\n"));
+    let run = world.rbit(&["verify"]);
+    assert_ne!(run.code, 0, "verify with a repeated target: {}", run.json);
+    assert!(run.json.to_string().contains("twice"), "{}", run.json);
+}
+
+#[test]
 fn verify_fails_when_the_reference_is_missing() {
     let world = World::new();
     succeeds(&world.rbit(&["setup"]));
