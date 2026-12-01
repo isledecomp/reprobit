@@ -230,6 +230,11 @@ for all unless another vendor's guidance contradicts it.
 | Never ask a model to write its reasoning in the reply; Claude 5.5 models decline it as `reasoning_extraction` | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5#safeguard-refusals) | Briefs ask for a result line and what still differs; `rg -i 'reasoning\|step by step' plugins` finds only effort flags |
 | Name the stops you want, since Sonnet and Opus 5.5 at low or medium effort may stop early to check in | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5#steer-initiative-and-scope) | Each worker brief says to work until a match or a budget, pausing only before an irreversible step |
 | Run Kimi K2.6 in Thinking mode at `temperature` 1.0 and `top_p` 0.95 (0.6 in Instant mode), with `preserve_thinking` on for coding agents | [Moonshot AI](https://huggingface.co/moonshotai/Kimi-K2.6) | No plugin or config sets a sampling parameter, so the harness or provider's values apply; `reprobit-setup` trials Kimi as served before giving it a role |
+| Run Qwen3-Coder-Next at `temperature` 1.0, `top_p` 0.95, `top_k` 40, and Qwen3-Coder 480B at 0.7, 0.8, 20 with `repetition_penalty` 1.05; both have no thinking mode | [Qwen3-Coder-Next](https://huggingface.co/Qwen/Qwen3-Coder-Next), [Qwen3-Coder](https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct) | As for Kimi: the harness or provider sets sampling, and a role's `effort` has no thinking mode to set on these models |
+| Run MiniMax M3 at `temperature` 1.0 and `top_p` 0.95; its `thinking` takes `enabled`, `adaptive` or `disabled` | [MiniMax](https://huggingface.co/MiniMaxAI/MiniMax-M3) | As for Kimi |
 
 The Google prompting page covers Gemini 4 and 3.6+; no page gave rules specific to
-Gemini 3.5 Flash-Lite beyond its thinking advice in [Models](models.md).
+Gemini 3.5 Flash-Lite beyond its thinking advice in [Models](models.md). Devstral 2's
+[model card](https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512) states no
+sampling values or prompting rules; its examples use `temperature` 0.15 and the Mistral Vibe
+scaffold.
