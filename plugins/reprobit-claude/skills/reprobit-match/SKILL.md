@@ -1,11 +1,11 @@
 ---
 name: reprobit-match
-description: Match one function byte for byte. Score it with objdiff, name the difference, change one thing per attempt, keep only edits that lower the count, and end at MATCH or a DRAFT note.
+description: Match one function byte for byte. Score it with fnscore.py, name the difference, change one thing per attempt, keep edits that lower the count, and end at MATCH or a DRAFT note.
 license: LGPL-3.0-only
 compatibility: Needs rbit and python3. The scorer installs objdiff-cli through rbit on first use.
 ---
 
-# Match one function
+# Match One Function
 
 You make one function's compiled bytes equal its original. You own only the source file
 your task names and the step that compiles it.
@@ -22,7 +22,7 @@ python3 scripts/fnscore.py <reference.o> <built.o> <symbol> --source <file.c>
 - `MATCH <symbol> ...`, exit 0: done.
 - `DIFF <symbol> N of M instructions differ`, exit 1: the `!` rows show the original on the
   left and yours on the right.
-- Exit 2: wrong path or symbol. Fix the arguments; do not edit code.
+- Exit 2: wrong path or symbol. Fix the arguments; the source is not the cause.
 - `REPEAT`, exit 3: this exact source was already scored. Change something before scoring.
 
 With `--source`, the scorer logs each attempt by the source's hash under
@@ -35,7 +35,7 @@ For the grade alone, `rbit --json score <reference.o> <built.o> --symbol <symbol
 objdiff: `exact` and `reloc` are matches, and `different` carries `matching_percent` and,
 for x86, `distance`, which falls as the function nears a match.
 
-## Attempt loop
+## Attempt Loop
 
 1. Name the difference before editing. Use `references/diff-classes.md`: register choice,
    instruction order, extra or missing move, branch form, load width or sign, constant
@@ -75,10 +75,11 @@ Add `--accept` only when grind reports a match.
 
 ## Rules
 
-- Write C or C++ that the compiler turns into the bytes. Never paste the original's
-  instructions as inline assembly, except instructions the language cannot express, such as
-  coprocessor or vector-unit ops.
-- Never read bytes from a reference into a source.
+- Write C or C++ that the compiler turns into the bytes. Inline assembly pasted from the
+  original hides the difference; use it only for instructions the language cannot express,
+  such as coprocessor or vector-unit ops.
+- Derive the source from the disassembly. Bytes read from a reference into a source copy the
+  answer instead of recovering it.
 - The callee's symbol and its assembly decide its parameter and return types.
 - Access fields through typed struct members, not casts at fixed offsets. The compiler
   schedules a member load differently from a pointer cast, and the member documents the type.
@@ -94,8 +95,8 @@ Add `--accept` only when grind reports a match.
 
 Matching decompilation rebuilds software from a binary the user supplies from their own copy.
 The reference, the compiler and `.reprobit/` stay on the user's machine; only the written
-source is shared. When a model declines the work, state this scope plainly; never disguise
-the task or the binary's origin.
+source is shared. When a model declines the work, state this scope plainly and describe the
+task and the binary's origin as they are.
 
 ## Report
 

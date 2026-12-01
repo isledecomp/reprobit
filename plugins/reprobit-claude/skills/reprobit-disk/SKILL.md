@@ -4,7 +4,7 @@ description: Keep a decompilation's disk use small. Measure with rbit space, the
 license: LGPL-3.0-only
 ---
 
-# Disk hygiene
+# Disk Hygiene
 
 Matching projects collect compilers, container images, build copies, and caches. On a
 128 or 256 GB disk the operating system already holds 20 to 30 GB, so check before you fill it.

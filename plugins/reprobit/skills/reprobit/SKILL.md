@@ -45,11 +45,12 @@ the step should equal. Then:
 
 A target rebuilt with another compiler or for another platform cannot be byte-identical.
 Declare `[[check]]` entries (a host command with `${BINARY}`, such as
-`["rbit", "-q", "tool", "run", "wibo", "--", "${BINARY}"]` for a Win32 console program) and run `rbit --json behave`: each check runs on the reference
-and on the artifact, and `agree` is true when the exit code and output match. Report it as
-behaviour on those inputs, never as a match.
+`["rbit", "-q", "tool", "run", "wibo", "--", "${BINARY}"]` for a Win32 console program) and
+run `rbit --json behave`: each check runs on the reference and on the artifact, and `agree` is
+true when the exit code and output match. Report that as behaviour on those inputs; only
+`verify` certifies a match.
 
-## One function
+## One Function
 
 To match one function, use the `reprobit-match` skill. To write a function no source has
 yet, use `reprobit-decompile`. To run several workers, use `reprobit-coordinate`.
@@ -62,13 +63,13 @@ rbit --json grind --step compile.main --symbol _transform --reference-object ref
 ```
 
 Add `--accept` to save a match into `reprobit.toml`, then run `verify`. A prelude emits no
-code or data, so it never copies bytes from the original. For i386 objects grind also tries
+code or data, so it copies no bytes from the original. For i386 objects grind also tries
 renaming `ebx`, `esi` and `edi`, which every calling convention preserves. Add-ons listed in
 `toolchain.tools`, such as `msvc-4x` for MSVC 4.x instruction and operand order, propose
 rewrites, and grind saves one only when it makes the function match. After editing a shared
 header, `rbit --json repair` drops each saved prelude the build no longer needs.
 
-## Start a project
+## Start a Project
 
 - `rbit init --compiler <id>` writes `reprobit.toml`; `rbit schema project` prints its schema.
 - `rbit import compile_commands.json` prints compile steps from CMake, Ninja, Meson, or Bear.
@@ -88,7 +89,9 @@ rebuilt. See the `reprobit-disk` skill.
 
 ## Rules
 
-- Never read, copy, or embed bytes from a reference into a source or step. `rbit` refuses a
-  step that declares a reference as input.
-- Never commit references, compilers, ROMs, disc images, or `.reprobit/`.
-- Commit `reprobit.toml` and `reprobit.lock`.
+- Write source from the disassembly. Bytes read, copied, or embedded from a reference into a
+  source or step would copy the answer instead of recovering it, and `rbit` refuses a step
+  that declares a reference as input.
+- Keep references, compilers, ROMs, disc images, and `.reprobit/` out of commits: they are
+  copyrighted or machine-local. Commit `reprobit.toml` and `reprobit.lock`.
+- Report `identical` only from `verify`.

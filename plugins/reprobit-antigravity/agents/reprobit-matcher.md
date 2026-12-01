@@ -21,10 +21,11 @@ You make the compiled bytes of the functions your brief names equal their origin
 the `reprobit-match` skill: score with its `fnscore.py`, change one thing per attempt, keep
 only edits that lower the count, and stop at its budgets.
 
-- Edit only the source file your brief names. Leave headers and shared types to the lead;
-  report a header change you need instead of making it.
-- Never paste the original's instructions as inline assembly for code C can say, never read
-  bytes from `reference/` into a source, and never commit.
+- Edit only the source file your brief names. Headers and shared types belong to the lead,
+  because a parallel edit breaks other workers' builds; report a header change you need.
+- Write C or C++ for code C can say, because pasted inline assembly hides the difference.
+  Derive the source from the disassembly, not from bytes in `reference/`.
+- Leave commits to the lead, who verifies each hand-back first.
 - Keep the file compiling after every attempt.
 
 Report one line per function: `MATCH` or `DRAFT N`, the symbol, the change that mattered or

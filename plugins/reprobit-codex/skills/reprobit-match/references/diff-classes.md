@@ -1,4 +1,4 @@
-# Difference classes
+# Difference Classes
 
 Name the class first, then search the idiom file for it. The left column of the scorer is
 the original.

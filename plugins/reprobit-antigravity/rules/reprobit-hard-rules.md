@@ -1,16 +1,15 @@
 ---
 trigger: always_on
-description: ReproBit hard rules for matching decompilation projects.
+description: ReproBit rules for commits, match certificates, source style and delegation in matching decompilation projects.
 ---
 
-# ReproBit hard rules
+# ReproBit Hard Rules
 
-- Never commit `reference/`, `.reprobit/`, compilers, or disc images (`.iso`, `.cue`, `.bin`, `.gcm`, `.rvz`, `.wbfs`). They hold copyrighted or machine-local data. Stage by explicit path.
-- Only `rbit verify` reporting `identical` certifies a match. A clean objdiff score, a passing build or a matching hash from another tool does not.
-- Write C or C++ for every function C can express. Inline assembly is not a match; it hides the difference.
-- Never copy bytes or instruction words from `reference/` into a source file.
+- Keep `reference/`, `.reprobit/`, compilers, and disc images or ROM dumps (`.iso`, `.cue`, `.gcm`, `.rvz`, `.wbfs`) out of commits: they hold copyrighted or machine-local data. Stage by explicit path.
+- Treat `rbit verify` reporting `identical` as the only certificate of a match. A clean objdiff score, a passing build or another tool's matching hash does not certify one.
+- Write C or C++ for every function C can express, because inline assembly hides the difference. Derive the source from the disassembly, not from bytes or instruction words in `reference/`.
 - Exit code 1 from `rbit diff` or `rbit verify` is a negative result, not a tool failure.
-- Run `rbit` through `rbit --json` when a script or agent reads the output.
-- Header and shared-type changes belong to the lead. A worker owns one source file.
-- Before proposing a change to a community project, read its contribution rules; some refuse AI-written code. Label AI-assisted commits with an `Assisted-by:` trailer.
+- Run `rbit --json` when a script or agent reads the output.
+- Leave header and shared-type changes to the lead; a worker owns one source file.
+- Before proposing a change to a community project, read its contribution rules, since some refuse AI-written code. Label AI-assisted commits with an `Assisted-by:` trailer.
 - Load the `reprobit` skill for setup and builds, `reprobit-match` for one function, `reprobit-coordinate` for a queue of jobs.

@@ -4,7 +4,7 @@ description: Run ReproBit work on Claude Code with the plugin agents. Pick the a
 license: LGPL-3.0-only
 ---
 
-# Lead a ReproBit team on Claude Code
+# Lead a ReproBit Team on Claude Code
 
 Read `reprobit-coordinate` first for the queue, caps and hand-back checks. This skill maps
 those rules onto the agents this plugin ships.
@@ -30,14 +30,14 @@ those rules onto the agents this plugin ships.
 - Write each brief so it stands alone: file, addresses, symbols, compile step, scorer command
   (`fnscore.py` from `reprobit-match`), time cap, and report format. A worker does not see
   your conversation.
-- Give each worker one file. No two workers share a file.
+- Give each worker one file, so no two workers share a file.
 - Header and shared-type changes stay with you. A worker reports the change it needs; you
-  make it between jobs, never in parallel.
-- Workers never commit. Check each hand-back, run `rbit --json verify`, then commit one
-  small slice with explicit paths.
+  make it between jobs, because a parallel edit breaks other workers' builds.
+- Workers hand back without committing. Check each hand-back, run `rbit --json verify`, then
+  commit one small slice with explicit paths.
 
 ## Guard
 
 The plugin's PreToolUse hook blocks `git add` and `git commit -a` that would stage
-`reference/`, `.reprobit/`, or disc images. If it blocks a command, fix the staging; do not
-look for a way around it.
+`reference/`, `.reprobit/`, or disc images. When it blocks a command, fix the staging so only
+source files go in; those paths hold copyrighted or machine-local data.

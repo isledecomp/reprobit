@@ -13,9 +13,10 @@ description: Apply when delegating ReproBit work to subagents, choosing a Gemini
 | Heavy | `reprobit-heavy` | `pro` | `gemini-4-carbon-high` |
 
 - Keep the whole session on one model; start on Hydrogen High. Switching mid-session forfeits prefix caching.
-- Use Neon Medium only for multi-module coordination: it drove the largest cache-read drain in measured use. Say which criterion applied.
-- Use Carbon High only for the hardest work: functions over 0x400 bytes, or drafts that stayed at the same `DIFF N` after a matcher job.
-- Gemini 4 Argon and Gemini 3.8 Flash are not used in this plugin.
+- Use Neon Medium for multi-module coordination and say which criterion applied. Google recommends Neon for planning and verifying, but it drove the largest cache-read drain in measured use, so the lead starts on Hydrogen.
+- Use Carbon High for the hardest work: functions over 0x400 bytes, or drafts that stayed at the same `DIFF N` after a matcher job.
+- Use Hydrogen, Neon and Carbon only; this plugin assigns no role to Gemini 4 Argon or Gemini 3.8 Flash.
+- The model id's suffix sets the thinking level: `low`, `medium`, `high` (the default) or `xhigh`.
 - A subagent starts with a cold prefix of about 14k tokens. Spawn one only when the job needs more than about 6 tool calls; do a small single-function match in the lead.
 - Google AI Pro: one worker at a time. Google AI Ultra: up to 3 workers at once.
 - Give concurrent authors `workspace: "share"` and one source file each. Scouts use `inherit`.
