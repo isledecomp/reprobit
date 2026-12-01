@@ -4,6 +4,7 @@
 pub mod addon;
 pub mod coff;
 pub mod le;
+pub mod pe;
 
 #[cfg(test)]
 mod tests;

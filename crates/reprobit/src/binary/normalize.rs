@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result, bail, ensure};
 use object::Object;
-use reprobit_common::le;
+use reprobit_common::{coff, le, pe};
 
 /// The normalizations a target may name.
 pub(crate) const NORMALIZATIONS: &[&str] = &["pe-timestamps", "pe-checksum", "build-id"];
@@ -16,10 +16,10 @@ pub(crate) fn stamp(
     fields: &std::collections::BTreeMap<String, u32>,
 ) -> Result<()> {
     for (name, value) in fields {
-        let (pe, _) = pe_sections(bytes).with_context(|| format!("{name} needs a PE image"))?;
+        let (head, _) = pe_sections(bytes).with_context(|| format!("{name} needs a PE image"))?;
         let at = match name.as_str() {
-            "pe-timestamp" => pe + 8,
-            "pe-checksum" => pe + 24 + 64,
+            "pe-timestamp" => head + pe::TIMESTAMP,
+            "pe-checksum" => head + pe::CHECKSUM,
             other => bail!("unknown stamp {other}; known: {}", STAMPS.join(", ")),
         };
         bytes
@@ -37,8 +37,8 @@ pub(crate) fn normalize(bytes: &mut [u8], names: &[String]) -> Result<usize> {
         changed += match name.as_str() {
             "pe-timestamps" => pe_timestamps(bytes)?,
             "pe-checksum" => {
-                let (pe, _) = pe_sections(bytes).context("pe-checksum needs a PE image")?;
-                zero(bytes, &[(pe + 24 + 64, 4)])
+                let (head, _) = pe_sections(bytes).context("pe-checksum needs a PE image")?;
+                zero(bytes, &[(head + pe::CHECKSUM, 4)])
             }
             "build-id" => {
                 let fields = build_id(bytes);
@@ -57,54 +57,47 @@ pub(crate) fn normalize(bytes: &mut [u8], names: &[String]) -> Result<usize> {
     Ok(changed)
 }
 
-fn u16_at(bytes: &[u8], at: usize) -> Option<usize> {
-    le::u16_at(bytes, at).map(usize::from)
-}
-
-fn u32_at(bytes: &[u8], at: usize) -> Option<usize> {
-    usize::try_from(le::u32_at(bytes, at)?).ok()
-}
-
 /// A PE section as `(name, rva, virtual size, file offset, file size)`.
 type Section = (String, usize, usize, usize, usize);
 
 /// A PE image's header offset and sections.
 pub(super) fn pe_sections(bytes: &[u8]) -> Option<(usize, Vec<Section>)> {
-    let pe = u32_at(bytes, 0x3c)?;
-    if bytes.get(pe..pe + 4)? != b"PE\0\0" {
+    let head = le::u32_usize(bytes, pe::SIGNATURE_POINTER)?;
+    if bytes.get(head..head + pe::SIGNATURE.len())? != pe::SIGNATURE {
         return None;
     }
-    let count = u16_at(bytes, pe + 6)?;
-    let optional = u16_at(bytes, pe + 20)?;
-    let table = pe + 24 + optional;
+    let count = le::u16_usize(bytes, head + pe::SECTION_COUNT)?;
+    let optional = le::u16_usize(bytes, head + pe::OPTIONAL_SIZE)?;
+    let table = head + pe::OPTIONAL_HEADER + optional;
     let sections = (0..count)
         .filter_map(|index| {
-            let at = table + index * 40;
+            let at = table + index * coff::SECTION_HEADER;
             let name = String::from_utf8_lossy(bytes.get(at..at + 8)?)
                 .trim_end_matches('\0')
                 .to_owned();
             Some((
                 name,
-                u32_at(bytes, at + 12)?,
-                u32_at(bytes, at + 8)?,
-                u32_at(bytes, at + 20)?,
-                u32_at(bytes, at + 16)?,
+                le::u32_usize(bytes, at + pe::SECTION_RVA)?,
+                le::u32_usize(bytes, at + pe::SECTION_VIRTUAL_SIZE)?,
+                le::u32_usize(bytes, at + pe::SECTION_RAW_DATA)?,
+                le::u32_usize(bytes, at + pe::SECTION_RAW_SIZE)?,
             ))
         })
         .collect();
-    Some((pe, sections))
+    Some((head, sections))
 }
 
 /// The file offset and size of PE data directory `index`, when present.
 fn pe_directory(bytes: &[u8], index: usize) -> Option<(usize, usize)> {
-    let (pe, sections) = pe_sections(bytes)?;
-    let optional = pe + 24;
-    let directories = match u16_at(bytes, optional) {
-        Some(0x20b) => optional + 112,
-        _ => optional + 96,
+    let (head, sections) = pe_sections(bytes)?;
+    let optional = head + pe::OPTIONAL_HEADER;
+    let directories = match le::u16_at(bytes, optional) {
+        Some(pe::MAGIC_PE32_PLUS) => optional + pe::DIRECTORIES_PE32_PLUS,
+        _ => optional + pe::DIRECTORIES_PE32,
     };
-    let rva = u32_at(bytes, directories + index * 8)?;
-    let size = u32_at(bytes, directories + index * 8 + 4)?;
+    let entry = directories + index * pe::DIRECTORY;
+    let rva = le::u32_usize(bytes, entry)?;
+    let size = le::u32_usize(bytes, entry + 4)?;
     let offset = sections
         .iter()
         .find(|(_, start, virtual_size, _, raw)| {
@@ -118,8 +111,8 @@ fn pe_directory(bytes: &[u8], index: usize) -> Option<(usize, usize)> {
 /// the file header, export directory, debug directory entries, and resource
 /// directory tables. Code and data are untouched.
 fn pe_timestamps(bytes: &mut [u8]) -> Result<usize> {
-    let (pe, _) = pe_sections(bytes).context("pe-timestamps needs a PE image")?;
-    let mut fields = vec![(pe + 8, 4)];
+    let (head, _) = pe_sections(bytes).context("pe-timestamps needs a PE image")?;
+    let mut fields = vec![(head + pe::TIMESTAMP, 4)];
     if let Some((at, _)) = pe_directory(bytes, 0).filter(|(_, size)| *size != 0) {
         fields.push((at + 4, 4));
     }
@@ -130,10 +123,10 @@ fn pe_timestamps(bytes: &mut [u8]) -> Result<usize> {
         let mut pending = vec![base];
         while let Some(table) = pending.pop() {
             fields.push((table + 4, 4));
-            let entries =
-                u16_at(bytes, table + 12).unwrap_or(0) + u16_at(bytes, table + 14).unwrap_or(0);
+            let entries = le::u16_usize(bytes, table + 12).unwrap_or(0)
+                + le::u16_usize(bytes, table + 14).unwrap_or(0);
             for entry in 0..entries {
-                let target = u32_at(bytes, table + 16 + entry * 8 + 4).unwrap_or(0);
+                let target = le::u32_usize(bytes, table + 16 + entry * 8 + 4).unwrap_or(0);
                 if target & 0x8000_0000 != 0 && pending.len() < 4096 {
                     pending.push(base + (target & 0x7fff_ffff));
                 }
@@ -170,8 +163,8 @@ fn build_id(bytes: &[u8]) -> Vec<(usize, usize)> {
         return (0..size / 28)
             .filter_map(|entry| {
                 let at = table + entry * 28;
-                (u32_at(bytes, at + 12)? == 2).then_some(())?;
-                let data = u32_at(bytes, at + 24)?;
+                (le::u32_usize(bytes, at + 12)? == 2).then_some(())?;
+                let data = le::u32_usize(bytes, at + 24)?;
                 match bytes.get(data..data + 4)? {
                     b"RSDS" => Some((data + 4, 20)),
                     b"NB10" => Some((data + 8, 8)),
