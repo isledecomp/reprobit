@@ -1,0 +1,65 @@
+//! The typed failure every `--json` error and MCP error carries.
+
+use std::fs;
+
+use serde_json::{Value, json};
+
+use super::{Run, World};
+
+fn failed(run: &Run) -> (&Value, &Value) {
+    assert_eq!(run.code, 2, "{} {}", run.json, run.stderr);
+    (&run.json["kind"], &run.json["retryable"])
+}
+
+#[test]
+fn error_1_a_missing_object_is_an_io_error_not_worth_retrying() {
+    let world = World::new();
+    let run = world.rbit(&["score", "absent.obj", "other.obj"]);
+    assert_eq!(failed(&run), (&json!("io"), &json!(false)));
+    assert!(
+        run.json["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("absent.obj")),
+        "{}",
+        run.json
+    );
+}
+
+#[test]
+fn error_1_an_mcp_error_carries_the_same_kind() {
+    let world = World::new();
+    let dir = world.project().to_string_lossy().into_owned();
+    let replies = super::mcp::session(
+        &world,
+        &[(
+            "tools/call",
+            json!({ "name": "score", "arguments": { "dir": dir, "reference": "absent.obj", "built": "other.obj" } }),
+        )],
+    );
+    let reply = &replies[0];
+    assert_eq!(reply["isError"], json!(true), "{reply}");
+    let text = reply["content"][0]["text"].as_str().expect("text");
+    let error: Value = serde_json::from_str(text).expect("JSON error");
+    assert_eq!(
+        (&error["kind"], &error["retryable"]),
+        (&json!("io"), &json!(false)),
+        "{error}"
+    );
+}
+
+#[test]
+fn error_2_an_unreachable_host_is_a_retryable_network_error() {
+    let world = World::new();
+    let catalog = world.temp.path().join("catalog.toml");
+    let text = fs::read_to_string(&catalog).expect("catalog");
+    let start = text.find("url = ").expect("url line");
+    let end = start + text[start..].find('\n').expect("line end");
+    let unreachable = format!(
+        "{}url = \"http://127.0.0.1:9/cc\"{}",
+        &text[..start],
+        &text[end..]
+    );
+    fs::write(&catalog, unreachable).expect("catalog");
+    let run = world.rbit(&["tool", "install", "fake-cc"]);
+    assert_eq!(failed(&run), (&json!("network"), &json!(true)));
+}

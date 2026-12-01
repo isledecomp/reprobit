@@ -13,7 +13,7 @@ use super::locate::archive;
 use super::score::{ZERO, object};
 
 /// Sends `requests` to one server session and returns each reply's `result`.
-fn session(world: &World, requests: &[(&str, Value)]) -> Vec<Value> {
+pub(crate) fn session(world: &World, requests: &[(&str, Value)]) -> Vec<Value> {
     serve(world, &[], requests)
 }
 

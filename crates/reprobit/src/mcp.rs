@@ -10,7 +10,7 @@ use clap::Parser;
 use serde_json::{Map, Value, json};
 
 use crate::cli::{self, Cli};
-use crate::ui;
+use crate::{failure, ui};
 
 const VERSIONS: &[&str] = &["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"];
 const INSTRUCTIONS: &str = "ReproBit rebuilds binaries byte for byte with their original compilers. \
@@ -441,11 +441,11 @@ fn call(tools: &[&Spec], params: &Value) -> Value {
         return json!({ "resultType": "complete", "isError": true, "content": [{ "type": "text", "text": text }] });
     };
     let outcome = Cli::try_parse_from(argv(words, args, &given))
-        .map_err(|error| anyhow::anyhow!("{error}"))
+        .map_err(|error| anyhow::Error::new(failure::Usage(error.to_string())))
         .and_then(|parsed| cli::run(parsed.command));
     let (ok, value) = match outcome {
         Ok(outcome) => (outcome.ok, outcome.json),
-        Err(error) => (false, json!({ "error": format!("{error:#}") })),
+        Err(error) => (false, failure::json(&error)),
     };
     // One copy: a `structuredContent` beside the text doubled every reply an agent reads.
     let text = value.to_string();

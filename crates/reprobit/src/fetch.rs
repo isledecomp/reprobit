@@ -10,6 +10,7 @@ use std::process::Command;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 
+use crate::failure::Network;
 use crate::{digest, home, ui};
 
 /// A `curl` request for `url`. Every supported host ships curl, and it
@@ -24,6 +25,14 @@ fn curl(url: &str, headers: &[(&str, String)]) -> Command {
             "--show-error",
             "--retry",
             "3",
+            // A host that never answers, or a transfer that stalls for a minute,
+            // fails instead of holding the agent's call open without end.
+            "--connect-timeout",
+            "30",
+            "--speed-limit",
+            "1",
+            "--speed-time",
+            "60",
         ])
         .stdin(std::process::Stdio::null());
     for (key, value) in headers {
@@ -33,16 +42,31 @@ fn curl(url: &str, headers: &[(&str, String)]) -> Command {
     command
 }
 
+/// curl exit codes for a host that may answer later: the proxy or host did
+/// not resolve, the connection was refused or timed out, TLS failed to
+/// connect, or the connection dropped mid-transfer.
+const TRANSIENT_CURL: &[i32] = &[5, 6, 7, 28, 35, 52, 55, 56];
+
+/// The failure of a curl run that exited with `code`.
+fn unreachable(url: &str, code: Option<i32>, detail: &str) -> anyhow::Error {
+    anyhow::Error::new(Network {
+        message: format!("cannot fetch {url}: {detail}"),
+        retryable: code.is_some_and(|code| TRANSIENT_CURL.contains(&code)),
+    })
+}
+
 /// The body of `url` as text.
 pub(crate) fn text(url: &str, headers: &[(&str, String)]) -> Result<String> {
     let output = curl(url, headers)
         .output()
         .context("downloading needs curl on PATH")?;
-    ensure!(
-        output.status.success(),
-        "cannot fetch {url}: {}",
-        String::from_utf8_lossy(&output.stderr).trim()
-    );
+    if !output.status.success() {
+        return Err(unreachable(
+            url,
+            output.status.code(),
+            String::from_utf8_lossy(&output.stderr).trim(),
+        ));
+    }
     Ok(String::from_utf8(output.stdout)?)
 }
 
@@ -88,7 +112,9 @@ pub(crate) fn download(
         .stderr(ui::child_output())
         .status()
         .context("downloading needs curl on PATH")?;
-    ensure!(status.success(), "cannot fetch {url}");
+    if !status.success() {
+        return Err(unreachable(url, status.code(), "see the curl output above"));
+    }
     finish(url, &partial, &path, sha256)
 }
 

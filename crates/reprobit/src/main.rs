@@ -9,6 +9,7 @@ mod build;
 mod catalog;
 mod cli;
 mod digest;
+mod failure;
 mod fetch;
 mod grind;
 mod home;
@@ -61,7 +62,7 @@ fn main() -> ExitCode {
         }
         Err(error) => {
             if json {
-                println!("{}", serde_json::json!({ "error": format!("{error:#}") }));
+                println!("{}", failure::json(&error));
             }
             ui::error(&format!("{error:#}"));
             ExitCode::from(2)
