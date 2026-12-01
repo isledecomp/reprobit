@@ -13,16 +13,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, bail};
 
-use crate::project::Paths;
 use crate::tools::{self, on_path};
-use crate::ui;
 
 mod container;
+mod prefix;
+mod stage;
 
 pub(crate) use container::WINE_IMAGE;
-use container::{daemon_ready, ensure_image};
+use container::daemon_ready;
+pub(crate) use stage::Stage;
 
 /// Where the stage is mounted inside a container.
 const MOUNT: &str = "/r";
@@ -128,151 +129,7 @@ impl Mode {
     }
 }
 
-/// A prepared stage for one build.
-#[derive(Debug)]
-pub(crate) struct Stage {
-    /// Host directory holding `build/` and the temporary directory.
-    pub(crate) root: PathBuf,
-    toolchain: PathBuf,
-    paths: Paths,
-    mode: Mode,
-    logs: PathBuf,
-}
-
-/// The part of a logical root below its drive or leading slash: `R:\source`
-/// becomes `source`.
-fn below_root(logical: &str) -> String {
-    let rest = logical.split_once(':').map_or(logical, |(_, rest)| rest);
-    rest.trim_start_matches(['\\', '/']).replace('\\', "/")
-}
-
-fn drive(paths: &Paths) -> Result<char> {
-    let letter = paths
-        .source
-        .chars()
-        .next()
-        .filter(|c| c.is_ascii_alphabetic() && paths.source[1..].starts_with(':'));
-    let letter = letter.context("Win32 compilers need DOS logical paths such as R:\\source")?;
-    for path in [&paths.build, &paths.toolchain, &paths.temp] {
-        ensure!(
-            path.to_ascii_uppercase()
-                .starts_with(&format!("{}:", letter.to_ascii_uppercase())),
-            "all logical paths must share one drive"
-        );
-    }
-    Ok(letter.to_ascii_lowercase())
-}
-
 impl Stage {
-    /// Creates `root` with an empty build tree, copies `sources` (project
-    /// paths relative to `project`) into it, and attaches the toolchain.
-    pub(crate) fn create(
-        root: &Path,
-        project: &Path,
-        sources: &[String],
-        toolchain: &Path,
-        paths: &Paths,
-        mode: Mode,
-        state: &Path,
-    ) -> Result<Self> {
-        fs::create_dir_all(root)?;
-        for logical in [&paths.build, &paths.temp] {
-            fs::create_dir_all(root.join(below_root(logical)))?;
-        }
-        let source = root.join(below_root(&paths.source));
-        if source.symlink_metadata().is_ok() {
-            fs::remove_dir_all(&source)?;
-        }
-        for relative in sources {
-            let to = source.join(relative);
-            fs::create_dir_all(to.parent().context("source path")?)?;
-            fs::copy(project.join(relative), &to)
-                .with_context(|| format!("cannot stage {relative}"))?;
-        }
-        let attached = root.join(below_root(&paths.toolchain));
-        if matches!(mode, Mode::Docker { .. }) {
-            // The container mounts the toolchain there; a link or mount point
-            // left by an earlier run must not join the streamed stage.
-            unlink(&attached)?;
-        } else {
-            link(toolchain, &attached)?;
-        }
-        let stage = Self {
-            root: root.to_path_buf(),
-            toolchain: toolchain.to_path_buf(),
-            paths: paths.clone(),
-            mode,
-            logs: state.join("logs"),
-        };
-        if let Mode::Wine(_) = &stage.mode {
-            stage.wine_prefix(state)?;
-        }
-        if let Mode::Docker {
-            cli, windows: true, ..
-        } = &stage.mode
-        {
-            ensure_image(cli)?;
-        }
-        Ok(stage)
-    }
-
-    /// The host directory behind the build root.
-    pub(crate) fn build(&self) -> PathBuf {
-        self.root.join(below_root(&self.paths.build))
-    }
-
-    /// The runner in use.
-    pub(crate) fn mode(&self) -> &Mode {
-        &self.mode
-    }
-
-    /// The compiler-visible spelling of the root named `name` (`SOURCE`,
-    /// `BUILD`, `TOOLCHAIN`, or `TEMP`).
-    fn logical(&self, name: &str, mode: &Mode) -> String {
-        let logical = match name {
-            "SOURCE" => &self.paths.source,
-            "BUILD" => &self.paths.build,
-            "TOOLCHAIN" => &self.paths.toolchain,
-            _ => &self.paths.temp,
-        };
-        if mode.dos() {
-            return logical.clone();
-        }
-        let below = below_root(logical);
-        if matches!(mode, Mode::Docker { .. }) {
-            return format!("{MOUNT}/{below}");
-        }
-        // Relative to the build directory, the working directory of every
-        // step: identical on every machine, and never mistaken for a `/x`
-        // switch by DOS-style command lines.
-        let depth = below_root(&self.paths.build)
-            .split('/')
-            .filter(|part| !part.is_empty())
-            .count();
-        let up = vec![".."; depth].join("/");
-        if below.is_empty() {
-            up
-        } else {
-            format!("{up}/{below}")
-        }
-    }
-
-    /// Expands `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}`, `${TEMP}`, and
-    /// `${TOOLCHAIN_ROOTED}` (the toolchain root without its drive, the
-    /// spelling classic MSVC environments use).
-    pub(crate) fn expand(&self, text: &str, mode: &Mode) -> String {
-        let toolchain = self.logical("TOOLCHAIN", mode);
-        let rooted = toolchain
-            .split_once(':')
-            .map_or(toolchain.as_str(), |(_, rest)| rest)
-            .to_owned();
-        text.replace("${TOOLCHAIN_ROOTED}", &rooted)
-            .replace("${SOURCE}", &self.logical("SOURCE", mode))
-            .replace("${BUILD}", &self.logical("BUILD", mode))
-            .replace("${TOOLCHAIN}", &toolchain)
-            .replace("${TEMP}", &self.logical("TEMP", mode))
-    }
-
     /// Runs `program` (a host path inside the toolchain, or any host tool when
     /// `inside_toolchain` is false) and returns its combined log.
     pub(crate) fn run(
@@ -383,135 +240,6 @@ impl Stage {
         }
         Ok(log)
     }
-
-    fn prefix(&self) -> PathBuf {
-        self.logs.with_file_name("wine")
-    }
-
-    /// Makes the project's Wine prefix once, then leaves it with exactly two
-    /// drives: `c:` and the stage. Dropping `z:` hides the host filesystem.
-    fn wine_prefix(&self, state: &Path) -> Result<()> {
-        let Mode::Wine(wine) = &self.mode else {
-            return Ok(());
-        };
-        let prefix = state.join("wine");
-        let devices = prefix.join("dosdevices");
-        if !devices.join("c:").exists() {
-            ui::note("Creating a private Wine prefix (first run only)");
-            let status = Command::new(wine)
-                .args(["wineboot", "--init"])
-                .env("WINEPREFIX", &prefix)
-                .env("WINEDEBUG", "-all")
-                .env(
-                    "WINEDLLOVERRIDES",
-                    "winemenubuilder.exe=d;mscoree=d;mshtml=d",
-                )
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status()?;
-            ensure!(
-                status.success() && devices.join("c:").exists(),
-                "wineboot could not create {}",
-                prefix.display()
-            );
-        }
-        let letter = drive(&self.paths)?;
-        for entry in fs::read_dir(&devices)? {
-            let entry = entry?;
-            if entry.file_name() != "c:" {
-                fs::remove_file(entry.path()).or_else(|_| fs::remove_dir_all(entry.path()))?;
-            }
-        }
-        link(&self.root, &devices.join(format!("{letter}:")))
-    }
-
-    /// Maps the stage to its drive letter for the life of the returned guard.
-    fn subst(&self) -> Result<Option<SubstGuard>> {
-        if !matches!(self.mode, Mode::Subst) {
-            return Ok(None);
-        }
-        let drive = format!("{}:", drive(&self.paths)?.to_ascii_uppercase());
-        // A mapping left by an interrupted run would block the letter.
-        best_effort(Command::new("subst").args([&drive, "/D"]));
-        let status = Command::new("subst")
-            .arg(&drive)
-            .arg(&self.root)
-            .stdout(ui::child_output())
-            .status()?;
-        ensure!(
-            status.success(),
-            "subst could not map {drive}; is the letter in use?"
-        );
-        Ok(Some(SubstGuard(drive)))
-    }
-
-    /// Stops the stage's Wine server so no process outlives the build.
-    pub(crate) fn finish(&self) {
-        if let Mode::Wine(wine) = &self.mode {
-            let server = wine.with_file_name("wineserver");
-            let server = if server.is_file() {
-                server
-            } else {
-                PathBuf::from("wineserver")
-            };
-            best_effort(
-                Command::new(server)
-                    .arg("-k")
-                    .env("WINEPREFIX", self.prefix()),
-            );
-        }
-    }
-}
-
-/// Removes a `subst` drive on drop.
-#[derive(Debug)]
-struct SubstGuard(String);
-
-impl Drop for SubstGuard {
-    fn drop(&mut self) {
-        best_effort(Command::new("subst").args([&self.0, "/D"]));
-    }
-}
-
-/// Runs a cleanup command whose failure leaves nothing worse than before,
-/// so it is only reported.
-fn best_effort(command: &mut Command) {
-    if let Err(error) = command.stdout(Stdio::null()).stderr(Stdio::null()).status() {
-        ui::note(&format!(
-            "cleanup {} did not run: {error}",
-            command.get_program().to_string_lossy()
-        ));
-    }
-}
-
-/// Removes the link, file, or empty directory at `at`, if any.
-fn unlink(at: &Path) -> Result<()> {
-    if at.symlink_metadata().is_ok() {
-        fs::remove_file(at).or_else(|_| fs::remove_dir(at))?;
-    }
-    Ok(())
-}
-
-/// Points `at` to `target`: a symlink on Unix, a junction on Windows.
-fn link(target: &Path, at: &Path) -> Result<()> {
-    unlink(at)?;
-    if let Some(parent) = at.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(target, at)?;
-    #[cfg(windows)]
-    {
-        let status = Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .arg(at)
-            .arg(target)
-            .stdout(Stdio::null())
-            .status()?;
-        ensure!(status.success(), "cannot link {}", at.display());
-    }
-    Ok(())
 }
 
 #[cfg(test)]

@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 
-use super::{MOUNT, Stage, below_root, drive};
+use super::stage::{below_root, drive};
+use super::{MOUNT, Stage};
 use crate::ui;
 
 /// The image `docker` runs Win32 compilers in, built on first use. Wine saves
