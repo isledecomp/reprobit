@@ -38,7 +38,7 @@ that `rbit` builds once from a Dockerfile it carries. On Apple Silicon both run 
 emulation: OrbStack and Docker Desktop provide it, and the first build pulls or builds the
 image.
 
-## Wine and wibo
+## Wine and Wibo
 
 - **Wine**: `brew install --cask wine-stable` on macOS, or `apt install wine` on Linux.
 - **wibo**: `rbit tool install wibo` installs [wibo](https://github.com/decompals/wibo), a
