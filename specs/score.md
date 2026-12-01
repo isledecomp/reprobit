@@ -43,3 +43,11 @@ Then the function's `distance` is 1 and `max_distance` is 100 per reference inst
 Given a built function that names another register, moves one instruction, or is missing
 When `rbit score` grades it
 Then each register change adds 5, each moved instruction adds 60, and a missing function's `distance` equals its `max_distance`
+
+## SCORE-5 A Directory Names the Project
+
+A lone positional argument that is a directory scores the project there, as `status`, `verify` and `diff` take their project directory.
+
+Given a built project whose units name reference objects
+When `rbit score <project dir>` runs
+Then it grades the same functions as `rbit score --dir <project dir>`

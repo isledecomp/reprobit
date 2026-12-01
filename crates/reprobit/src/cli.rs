@@ -259,6 +259,27 @@ fn done(json: Value, text: String) -> Outcome {
 }
 
 impl Command {
+    /// Reads `rbit score <dir>` as `rbit score --dir <dir>`, since every other project
+    /// command takes its directory as the positional argument.
+    fn normalized(self) -> Self {
+        match self {
+            Self::Score {
+                mut objects,
+                symbols,
+                regressions,
+                forget,
+                ..
+            } if objects.len() == 1 && objects[0].is_dir() => Self::Score {
+                dir: objects.remove(0),
+                objects,
+                symbols,
+                regressions,
+                forget,
+            },
+            other => other,
+        }
+    }
+
     /// The project directory of a command that writes and so ends with a sweep of leftovers;
     /// `None` for a command that only reads or already removes things.
     fn sweeps(&self) -> Option<PathBuf> {
@@ -281,6 +302,7 @@ impl Command {
 
 /// Runs one command, then sweeps leftovers when it wrote.
 pub(crate) fn run(command: Command) -> Result<Outcome> {
+    let command = command.normalized();
     let sweeps = command.sweeps();
     let outcome = dispatch(command)?;
     if let Some(dir) = sweeps {

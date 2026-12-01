@@ -217,6 +217,29 @@ fn score_with_no_objects_grades_every_unit_of_the_project() {
     assert_eq!((&one["functions"], &one["exact"]), (&1.into(), &1.into()));
 }
 
+/// SCORE-5: a lone directory argument scores the project there, like `--dir`.
+#[test]
+fn score_5_a_directory_names_the_project() {
+    let world = unit_world(
+        &object(&[("_kept", ZERO, None), ("_changed", ONE, None)]),
+        &object(&[("_kept", ZERO, None), ("_changed", TWO, None)]),
+    );
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+    let dir = world.project().display().to_string();
+
+    let positional = world.rbit(&["score", &dir]);
+    let flag = world.rbit(&["score", "--dir", &dir]);
+
+    assert_eq!(positional.code, 1, "{}", positional.stderr);
+    assert_eq!(grades(&positional), grades(&flag));
+    assert_eq!(
+        grades(&positional),
+        [("_kept", "exact"), ("_changed", "different")]
+            .map(|(name, grade)| (name.to_owned(), grade.to_owned()))
+    );
+}
+
 /// A built project whose `_kept` matches and `_changed` differs, scored once so that
 /// `_kept` is recorded; then `_kept` is changed and rebuilt.
 fn regressed_world() -> World {
