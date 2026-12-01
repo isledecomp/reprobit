@@ -24,6 +24,8 @@ of large functions took 2 to 4.5 hours and matched none, because nothing capped 
 ## Workers
 
 - At most 3 workers at once. Each owns only the files its job names.
+- A queue of one job runs faster without a worker: do it yourself, because a worker first
+  re-reads what you already hold.
 - Give each worker a self-contained brief: file, addresses, symbols, the compile step, the
   scorer command, and the report format. A worker does not see your conversation, so the brief
   holds everything it needs.

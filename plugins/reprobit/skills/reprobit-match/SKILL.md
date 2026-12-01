@@ -90,6 +90,9 @@ Add `--accept` only when grind reports a match.
   - a function pointer or global cast to the wrong type to change a load;
   - padding bytes or data emitted to fill space.
   Write it as a draft with a note instead, unless the project's own notes allow the idiom.
+- When the reference, the compile step or the scorer looks wrong, such as a reference that
+  lacks the symbol, report it instead of changing them; a score against a wrong reference
+  proves nothing.
 
 ## Scope
 

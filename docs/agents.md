@@ -224,6 +224,9 @@ for all unless another vendor's guidance contradicts it.
 | Revisit "be concise" carried over from older prompts; put stable guidance first so it caches | [OpenAI](https://developers.openai.com/api/docs/guides/prompt-guidance) | No plugin file says "be concise"; briefs ask for a reply under a word count instead |
 | Send no `temperature`, `top_p` or `top_k` to Gemini 4; Google will reject them with a 400 | [Google](https://ai.google.dev/gemini-api/docs/prompting-strategies) | No plugin or config sets a sampling parameter |
 | Keep few-shot examples few and in one format; one prompt per job | Google | Each agent file holds one role; the report format appears once per brief |
+| Retry a transient error; on any other error change the arguments, not repeat the call | Google | The `reprobit` skill retries only when the error's `retryable` is true |
+| Spawn subagents for parallel or isolated work; do a simple task directly | Anthropic | `reprobit-coordinate` has the lead run a one-job queue itself |
+| Report a wrong test instead of working around it | Anthropic | `reprobit-match` reports a wrong reference, compile step or scorer instead of changing it |
 
 The Google prompting page covers Gemini 4 and 3.6+; no page gave rules specific to
 Gemini 3.5 Flash-Lite beyond its thinking advice in [Models](models.md).
