@@ -222,7 +222,8 @@ lesson names what ReproBit does about it.
   collide after normalization. `reprobit.toml` now rejects a step, target or check id declared
   twice, since lookups by id took the first and per-target reports collided.
 - rust-anything [#1022](https://github.com/erkamyaman/rust-anything/issues/1022) failed on a
-  UTF-8 byte order mark. A `reprobit.toml` that starts with one loads unchanged; checked by hand.
+  UTF-8 byte order mark. A `reprobit.toml` that starts with one loads and verifies, which a
+  test plants.
 - rust-anything [#1073](https://github.com/erkamyaman/rust-anything/issues/1073) compared errors
   by type only. `rbit behave` compares the exit code, standard output and standard error text.
 - rea [#15339](https://github.com/morluto/rea/issues/15339) shipped 275 tools in 378,166 bytes

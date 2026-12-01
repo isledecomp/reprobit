@@ -300,6 +300,16 @@ fn a_project_that_repeats_a_target_id_is_rejected() {
     assert!(run.json.to_string().contains("twice"), "{}", run.json);
 }
 
+/// Windows editors save UTF-8 with a byte order mark (rust-anything #1022).
+#[test]
+fn a_project_file_with_a_byte_order_mark_verifies() {
+    let world = World::new();
+    world.edit("reprobit.toml", &format!("\u{feff}{PROJECT}"));
+    succeeds(&world.rbit(&["setup"]));
+    let run = world.rbit(&["verify"]);
+    assert_eq!(succeeds(&run)["identical"], true, "{}", run.json);
+}
+
 #[test]
 fn verify_fails_when_the_reference_is_missing() {
     let world = World::new();
