@@ -1,6 +1,6 @@
 ---
 name: reprobit-coordinate
-description: Lead a matching decompilation with workers. Queue small jobs first, give each worker one file, cap its time and function size, then verify and commit each hand-back.
+description: Lead a matching decompilation with workers. Queue small jobs first, give each worker one file, cap its time and function size, then verify and commit each hand-back. Use when a lead splits matching work across worker agents.
 license: LGPL-3.0-only
 ---
 

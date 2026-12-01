@@ -1,6 +1,6 @@
 ---
 name: reprobit-setup
-description: Set up ReproBit for one project or globally. Pick a model per role under the price cap from what this harness lists, trial the shortlist, and write the role map.
+description: Set up ReproBit for one project or globally. Pick a model per role under the price cap from what this harness lists, trial the shortlist, and write the role map. Use on first install, or when the harness's model list or prices change.
 license: LGPL-3.0-only
 compatibility: Needs rbit, python3 and a harness with a headless mode, such as pi, Antigravity or Codex.
 ---

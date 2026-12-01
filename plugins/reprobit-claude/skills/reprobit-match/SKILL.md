@@ -1,6 +1,6 @@
 ---
 name: reprobit-match
-description: Match one function byte for byte. Score it with fnscore.py, name the difference, change one thing per attempt, keep edits that lower the count, and end at MATCH or a DRAFT note.
+description: Match one function byte for byte. Score it with fnscore.py, name the difference, change one thing per attempt, keep edits that lower the count, and end at MATCH or a DRAFT note. Use when a function's compiled bytes differ from the original.
 license: LGPL-3.0-only
 compatibility: Needs rbit and python3. The scorer installs objdiff-cli through rbit on first use.
 ---
