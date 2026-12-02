@@ -12,6 +12,21 @@ pub(crate) struct Function {
     pub(crate) relocations: Vec<(u64, String)>,
     /// Each field the linker patches, in the order of `relocations`.
     pub(crate) relocated: Vec<Field>,
+    /// ARM code in Thumb state.
+    pub(crate) thumb: bool,
+}
+
+/// Where `symbol`'s code starts, and whether it is Thumb code: an ARM function symbol
+/// marks Thumb code by setting bit 0 of its value, one above its first byte.
+pub(crate) fn code_address(
+    file: &object::File<'_>,
+    symbol: &object::Symbol<'_, '_>,
+) -> (u64, bool) {
+    let address = symbol.address();
+    let thumb = file.architecture() == object::Architecture::Arm
+        && symbol.kind() == object::SymbolKind::Text
+        && address & 1 == 1;
+    (address & !u64::from(thumb), thumb)
 }
 
 /// The bits of a function the linker patches: from `offset` within the function, the
@@ -97,7 +112,7 @@ pub(crate) fn defined<'data, 'file>(
         .section_index()
         .context("the symbol is not defined in a section")?;
     let section = file.section_by_index(index)?;
-    let start = found.address() - section.address();
+    let start = code_address(file, &found).0 - section.address();
     Ok((found, section, start))
 }
 
@@ -119,7 +134,7 @@ pub(crate) fn locate(object_bytes: &[u8], symbol: &str) -> Result<(usize, Functi
             item.section_index() == Some(index)
                 && !item.name().is_ok_and(coff::marks_inside_function)
         })
-        .filter_map(|item| usize::try_from(item.address() - section.address()).ok());
+        .filter_map(|item| usize::try_from(code_address(&file, &item).0 - section.address()).ok());
     let end = u64::try_from(coff::function_end(
         usize::try_from(start)?,
         usize::try_from(found.size()).ok().filter(|&size| size > 0),
@@ -193,6 +208,7 @@ pub(crate) fn locate(object_bytes: &[u8], symbol: &str) -> Result<(usize, Functi
             bytes,
             relocations,
             relocated,
+            thumb: code_address(&file, &found).1,
         },
     ))
 }

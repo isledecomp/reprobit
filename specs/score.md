@@ -34,7 +34,7 @@ Then the second run exits 0 and counts 0 under `regressed`
 
 ## SCORE-4 Instruction Distance
 
-Each graded i386 or x86-64 function carries `distance`, a weighted count of the instruction edits that turn it into its reference, and `max_distance`, the distance of an empty function, so an agent can tell a near miss from a rewrite.
+Each graded function of an architecture DECODE-1 names carries `distance`, a weighted count of the instruction edits that turn it into its reference, and `max_distance`, the distance of an empty function, so an agent can tell a near miss from a rewrite.
 
 Given a reference function and a built one that differ only in an immediate
 When `rbit score` grades them

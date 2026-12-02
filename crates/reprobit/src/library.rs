@@ -336,7 +336,10 @@ fn symbol_names(file: &object::File<'_>) -> Names {
             continue;
         }
         if let Ok(name) = symbol.name().map(str::to_owned) {
-            names.entry(symbol.address()).or_default().push(name);
+            names
+                .entry(binary::code_address(file, &symbol).0)
+                .or_default()
+                .push(name);
         }
     }
     names

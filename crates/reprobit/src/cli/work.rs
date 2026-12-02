@@ -14,6 +14,7 @@ use super::Outcome;
 use super::score::{graded, one, symbol_map};
 use crate::binary::{self, Function};
 use crate::catalog::Catalog;
+use crate::decode::{self, Isa};
 use crate::limits::Limits;
 use crate::project::{Loaded, Step};
 use crate::score::{self, Grade, Scored, Twin};
@@ -304,10 +305,10 @@ fn source_of(step: &Step) -> Option<&str> {
 /// What a worker needs to start on `key`.
 fn context(loaded: &Loaded, key: &Key, entry: Option<&Entry>, limit: usize) -> Result<Value> {
     let step = loaded.step(&key.unit)?;
-    let (reference, callers, bitness) = reference(loaded, step, &key.name)?;
+    let (reference, callers, isa) = reference(loaded, step, &key.name)?;
     let assembly = reference
         .as_ref()
-        .map_or_else(Vec::new, |function| assembly(function, bitness));
+        .map_or_else(Vec::new, |function| assembly(function, isa));
     let data: Vec<&str> = reference.as_ref().map_or_else(Vec::new, |function| {
         let mut names: Vec<&str> = function
             .relocations
@@ -344,13 +345,13 @@ fn context(loaded: &Loaded, key: &Key, entry: Option<&Entry>, limit: usize) -> R
     }))
 }
 
-/// The reference function, the reference functions that relocate it, and the decoder
-/// width for x86 code. A linked reference whose map gives no size yields no function.
+/// The reference function, the reference functions that relocate it, and the instruction
+/// set of its code where `decode` reads it. A linked reference whose map gives no size yields no function.
 fn reference(
     loaded: &Loaded,
     step: &Step,
     name: &str,
-) -> Result<(Option<Function>, Vec<String>, Option<u32>)> {
+) -> Result<(Option<Function>, Vec<String>, Option<Isa>)> {
     if let Some(path) = &step.reference_object {
         let bytes = read(&loaded.root.join(path))?;
         let mut callers = Vec::new();
@@ -365,14 +366,14 @@ fn reference(
             }
         }
         let function = binary::function(&bytes, name).ok();
-        return Ok((function, callers, score::bitness(&bytes)?));
+        return Ok((function, callers, Isa::of_object(&bytes)?));
     }
     let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) else {
         return Ok((None, Vec::new(), None));
     };
     let map = symbol_map(loaded, map)?;
     let image = read(&loaded.root.join(binary))?;
-    let bitness = score::bitness(&image)?;
+    let isa = Isa::of_object(&image)?;
     let function = match map.get(name) {
         Some(place) => match place.size {
             Some(size) => Some(score::carve::carve(
@@ -384,14 +385,14 @@ fn reference(
         },
         None => None,
     };
-    Ok((function, Vec::new(), bitness))
+    Ok((function, Vec::new(), isa))
 }
 
-/// The function's instructions, one per line with its offset: Intel syntax for x86, and
-/// 4-byte words otherwise, which every RISC target of the catalog uses.
-fn assembly(function: &Function, bitness: Option<u32>) -> Vec<String> {
-    use iced_x86::{Decoder, DecoderOptions, Formatter as _, IntelFormatter};
-    let Some(bitness) = bitness else {
+/// The function's instructions, one per line with its offset, as text from its
+/// architecture's decoder; 4-byte hex words where none reads it, the width every other
+/// RISC target of the catalog uses.
+fn assembly(function: &Function, isa: Option<Isa>) -> Vec<String> {
+    let Some(isa) = isa else {
         return function
             .bytes
             .chunks(4)
@@ -399,15 +400,7 @@ fn assembly(function: &Function, bitness: Option<u32>) -> Vec<String> {
             .map(|(index, word)| format!("{:04x}: {}", index * 4, hex::encode(word)))
             .collect();
     };
-    let mut formatter = IntelFormatter::new();
-    let mut decoder = Decoder::with_ip(bitness, &function.bytes, 0, DecoderOptions::NONE);
-    let mut lines = Vec::new();
-    for instruction in &mut decoder {
-        let mut text = String::new();
-        formatter.format(&instruction, &mut text);
-        lines.push(format!("{:04x}: {text}", instruction.ip()));
-    }
-    lines
+    decode::listing(isa.thumb(function.thumb), &function.bytes)
 }
 
 pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome> {

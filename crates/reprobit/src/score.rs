@@ -9,6 +9,7 @@ use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
 use crate::binary::{self, Field, Function};
+use crate::decode::Isa;
 
 pub(crate) mod carve;
 mod distance;
@@ -42,7 +43,7 @@ pub(crate) struct Scored {
     /// either side relocates are cleared.
     pub(crate) matching_percent: f64,
     /// Weighted instruction edits from this build to the reference, 0 when the
-    /// instructions agree; x86 objects only.
+    /// instructions agree; objects of an architecture `decode` reads only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) distance: Option<u64>,
     /// The distance of a missing function: 100 per reference instruction.
@@ -125,17 +126,18 @@ pub(crate) fn score(reference: &[u8], built: &[u8], symbols: &[String]) -> Resul
         !names.is_empty(),
         "the reference object defines no functions"
     );
-    let bitness = bitness(reference)?;
+    let isa = Isa::of_object(reference)?;
     let mut scored = Vec::with_capacity(names.len());
     for name in names {
         let wanted = binary::function(reference, &name).context("in the reference object")?;
         let got = binary::function(built, &name).ok();
-        scored.push(compared(name, &wanted, got, bitness, false));
+        scored.push(compared(name, &wanted, got, isa, false));
     }
     Ok(total(scored))
 }
 
-/// How far `symbol` in `built` is from `reference`: the instruction distance on x86, else the
+/// How far `symbol` in `built` is from `reference`: the instruction distance where `decode`
+/// reads the architecture, else the
 /// share of bytes that differ, in hundredths of a percent.
 pub(crate) fn distance(reference: &[u8], built: &[u8], symbol: &str) -> Option<u64> {
     let summary = score(reference, built, &[symbol.to_owned()]).ok()?;
@@ -162,7 +164,7 @@ pub(crate) fn score_linked(
     symbols: &[String],
 ) -> Result<Summary> {
     let image = object::File::parse(image).context("in the reference binary")?;
-    let bitness = bitness(built)?;
+    let isa = Isa::of_object(built)?;
     let mut scored = Vec::new();
     for name in binary::functions(built).context("in the built object")? {
         let Some(place) = map.get(&name) else {
@@ -178,7 +180,7 @@ pub(crate) fn score_linked(
         };
         let wanted = carve::carve(&image, place.address, size)
             .with_context(|| format!("carving {name} from the reference binary"))?;
-        scored.push(compared(name, &wanted, Some(got), bitness, true));
+        scored.push(compared(name, &wanted, Some(got), isa, true));
     }
     Ok(total(scored))
 }
@@ -190,18 +192,19 @@ fn compared(
     name: String,
     wanted: &Function,
     got: Option<Function>,
-    bitness: Option<u32>,
+    isa: Option<Isa>,
     linked: bool,
 ) -> Scored {
     let Some(got) = got else {
-        return missing(name, wanted, bitness);
+        return missing(name, wanted, isa);
     };
+    let isa = isa.map(|isa| isa.thumb(wanted.thumb));
     let (left, right) = masked_pair(wanted, &got);
     let (grade, matching_percent) = grade(wanted, &got, &left, &right, linked);
-    let (distance, max_distance) = match (bitness, grade) {
+    let (distance, max_distance) = match (isa, grade) {
         (None, _) => (None, None),
-        (Some(bits), Grade::Exact | Grade::Reloc) => (Some(0), Some(distance::max(bits, &left))),
-        (Some(bits), _) => distance::between(bits, &left, &right)
+        (Some(isa), Grade::Exact | Grade::Reloc) => (Some(0), Some(distance::max(isa, &left))),
+        (Some(isa), _) => distance::between(isa, &left, &right)
             .map_or((None, None), |(at, max)| (Some(at), Some(max))),
     };
     Scored {
@@ -210,25 +213,25 @@ fn compared(
         distance,
         max_distance,
         grade,
-        ..missing(name, wanted, bitness)
+        ..missing(name, wanted, isa)
     }
 }
 
 /// Grades every function of `reference` as missing, for a unit not built yet.
 pub(crate) fn unbuilt(reference: &[u8]) -> Result<Vec<Scored>> {
-    let bitness = bitness(reference)?;
+    let isa = Isa::of_object(reference)?;
     binary::functions(reference)?
         .into_iter()
         .map(|name| {
             let wanted = binary::function(reference, &name)?;
-            Ok(missing(name, &wanted, bitness))
+            Ok(missing(name, &wanted, isa))
         })
         .collect()
 }
 
 /// `wanted` graded as missing from the build.
-fn missing(name: String, wanted: &Function, bitness: Option<u32>) -> Scored {
-    let max_distance = bitness.map(|bits| distance::max(bits, &wanted.bytes));
+fn missing(name: String, wanted: &Function, isa: Option<Isa>) -> Scored {
+    let max_distance = isa.map(|isa| distance::max(isa.thumb(wanted.thumb), &wanted.bytes));
     Scored {
         unit: None,
         name,
@@ -281,21 +284,6 @@ fn pair_twins(scored: &mut [Scored]) {
     for (item, twin) in scored.iter_mut().zip(twins) {
         item.twin = twin;
     }
-}
-
-/// The decoder width for an object's code, for x86 objects.
-pub(crate) fn bitness(object_bytes: &[u8]) -> Result<Option<u32>> {
-    use object::{Architecture, Object as _};
-    Ok(
-        match object::File::parse(object_bytes)
-            .context("in the object")?
-            .architecture()
-        {
-            Architecture::I386 => Some(32),
-            Architecture::X86_64 | Architecture::X86_64_X32 => Some(64),
-            _ => None,
-        },
-    )
 }
 
 /// The totals over `scored`.

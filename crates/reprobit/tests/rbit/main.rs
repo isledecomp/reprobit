@@ -18,6 +18,7 @@ mod accept;
 mod behave;
 #[cfg(unix)]
 mod build;
+mod decoders;
 mod errors;
 mod evidence;
 #[cfg(unix)]

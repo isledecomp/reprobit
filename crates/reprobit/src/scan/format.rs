@@ -4,6 +4,8 @@
 use object::{Object as _, ObjectSection as _};
 use serde::Serialize;
 
+use crate::decode::{self, Mips};
+
 /// The file's container and what its header says.
 #[derive(Debug, Serialize)]
 pub(crate) struct Format {
@@ -39,11 +41,6 @@ pub(crate) struct Segment {
 
 /// `e_type` of a PS2 IOP module.
 const ET_SCE_IOPRELEXEC: u16 = 0xff80;
-/// `e_flags` bits that name the MIPS machine.
-const EF_MIPS_MACH: u32 = 0x00ff_0000;
-/// `e_flags` machine bits naming the PS2's R5900 and the PSP's Allegrex.
-const EF_MIPS_MACH_5900: u32 = 0x0092_0000;
-const EF_MIPS_MACH_ALLEGREX: u32 = 0x00a2_0000;
 
 /// The container `bytes` come in, if any format here reads them.
 pub(crate) fn format(bytes: &[u8]) -> Option<Format> {
@@ -93,14 +90,14 @@ fn object(bytes: &[u8]) -> Option<Format> {
             } else {
                 u16::from_le_bytes(half)
             };
-            let machine = e_flags.unwrap_or_default() & EF_MIPS_MACH;
             if e_type == ET_SCE_IOPRELEXEC {
                 ("irx", Some("ps2"))
             } else if file.architecture() == object::Architecture::Mips {
-                let platform = match machine {
-                    EF_MIPS_MACH_5900 => Some("ps2"),
-                    EF_MIPS_MACH_ALLEGREX => Some("psp"),
-                    _ => None,
+                let e_flags = object::elf::FileFlags(e_flags.unwrap_or_default());
+                let platform = match decode::mips(e_flags, big) {
+                    Mips::R5900 => Some("ps2"),
+                    Mips::Allegrex => Some("psp"),
+                    Mips::Cpu | Mips::Gte | Mips::Rsp => None,
                 };
                 ("elf", platform)
             } else {

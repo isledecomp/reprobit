@@ -88,12 +88,16 @@ fn number(text: &str, radix: u32) -> Result<u64> {
 /// The `size` bytes at virtual address `address` of the linked binary, through its
 /// program headers (or the segments its format has). The bytes carry no relocations.
 pub(crate) fn carve(image: &object::File<'_>, address: u64, size: u64) -> Result<Function> {
+    // An odd ARM address is Thumb code one byte below it, as an ARM symbol value marks it.
+    let thumb = image.architecture() == object::Architecture::Arm && address & 1 == 1;
+    let address = address & !u64::from(thumb);
     for segment in image.segments() {
         if let Some(bytes) = segment.data_range(address, size)? {
             return Ok(Function {
                 bytes: bytes.to_vec(),
                 relocations: Vec::new(),
                 relocated: Vec::new(),
+                thumb,
             });
         }
     }

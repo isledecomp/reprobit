@@ -37,6 +37,12 @@ tar = "0.4.46"
 toml = "1.2.3"
 toml_edit = "0.25.21"
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+rabbitizer = "1.16.2"
+powerpc = "0.4.1"
+unarm = "2.3.0"
+yaxpeax-superh = "1.0.1"
+yaxpeax-arm = "0.5.0"
+yaxpeax-arch = "0.3.3"
 
 # The Lua add-ons run on: Lua 5.4, or Luau with `RUSTFLAGS="--cfg reprobit_luau"`. mlua links
 # one Lua per build, so the choice is a cfg rather than a feature, which `--all-features`

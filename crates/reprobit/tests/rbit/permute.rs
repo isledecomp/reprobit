@@ -27,6 +27,11 @@ fn adds_two() -> Vec<u8> {
 /// A project whose step compiles `main.c`, holding `source`, against a reference
 /// holding `SAVES_EDI_FIRST`, with the fake permuter in the catalog.
 fn permute_world(source: &[u8]) -> World {
+    permute_world_of(&coff_function(SAVES_EDI_FIRST), &coff_function(source))
+}
+
+/// Like [`permute_world`], with the reference object and the source given whole.
+pub(crate) fn permute_world_of(reference: &[u8], source: &[u8]) -> World {
     let world = World::new();
     let mirror = world.temp.path().join("mirror/permuter.py");
     fs::write(&mirror, PERMUTER).expect("permuter");
@@ -46,19 +51,25 @@ fn permute_world(source: &[u8]) -> World {
         "name = \"demo\"\n\n[toolchain]\ncompiler = \"fake-cc\"\n\n[[step]]\nid = \"compile.main\"\nprogram = \"cc\"\nargs = [\"${SOURCE}/main.c\", \"main.obj\"]\ninputs = [\"source/main.c\"]\noutputs = [\"main.obj\"]\nreference-object = \"reference/main.obj\"\n",
     );
     let project = world.project();
-    fs::write(project.join("main.c"), coff_function(source)).expect("main.c");
-    fs::write(
-        project.join("reference/main.obj"),
-        coff_function(SAVES_EDI_FIRST),
-    )
-    .expect("reference");
+    fs::write(project.join("main.c"), source).expect("main.c");
+    fs::write(project.join("reference/main.obj"), reference).expect("reference");
     succeeds(&world.rbit(&["setup"]));
     world
 }
 
 /// Runs `rbit permute` on `_f` with `extra` arguments, the permuter writing `wins` if given.
 fn permute(world: &World, wins: Option<&[u8]>, extra: &[&str]) -> Run {
-    let base = ["permute", "--step", "compile.main", "--symbol", "_f"];
+    permute_symbol(world, "_f", wins, extra)
+}
+
+/// Like [`permute`], on `symbol`.
+pub(crate) fn permute_symbol(
+    world: &World,
+    symbol: &str,
+    wins: Option<&[u8]>,
+    extra: &[&str],
+) -> Run {
+    let base = ["permute", "--step", "compile.main", "--symbol", symbol];
     let args = [&base[..], extra].concat();
     match wins {
         Some(code) => {
