@@ -28,9 +28,11 @@ description stays within 200 characters.
 
 `fnscore.py` prints `MATCH` (exit 0), `DIFF <symbol> N of M instructions differ` (exit 1),
 an error (exit 2), or, with `--source FILE`, `REPEAT` (exit 3) when that exact source was
-already scored, or `STOP` (exit 4) once the function's log holds `--budget` attempts (25 by
-default) or 8 attempts in a row did not lower `N`. The match skill switches strategy after 3
-attempts without a lower `N`.
+already scored, or `STOP <reason>` (exit 4) once the function's log holds `--budget` attempts
+(25 by default) for `budget`, `--stall` attempts in a row (8) did not lower `N` for `stall`,
+or `--timeout` seconds (3600) passed since its first timed attempt for `timeout`. The lead
+raises the one limit the reason names. The match skill switches strategy after 3 attempts
+without a lower `N`.
 
 ## Plugins
 

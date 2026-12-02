@@ -415,3 +415,34 @@ fn match_2_the_scorer_stops_a_stalled_function() {
     );
     assert_eq!(code, 2, "{out}");
 }
+
+/// MATCH-3: the scorer refuses an attempt once its timeout passed since the first timed one.
+#[test]
+fn match_3_the_scorer_stops_at_its_timeout() {
+    let log = ["DIFF 5\t1000"];
+
+    let (code, out) = fnscore(&log, &[]);
+    assert_eq!(code, 4, "{out}");
+    assert!(out.starts_with("STOP timeout"), "{out}");
+
+    let (code, out) = fnscore(&log, &["--timeout", "100000000000"]);
+    assert_eq!(code, 2, "{out}");
+}
+
+/// MATCH-4: each `STOP` names its reason, and `--stall` raises the stall limit.
+#[test]
+fn match_4_each_stop_names_its_reason() {
+    let budget: Vec<String> = (0..25).map(|at| format!("DIFF {}", 30 - at)).collect();
+    let budget: Vec<&str> = budget.iter().map(String::as_str).collect();
+    let (_, out) = fnscore(&budget, &[]);
+    assert!(out.starts_with("STOP budget _f"), "{out}");
+
+    let stalled = [
+        "DIFF 5", "DIFF 5", "DIFF 6", "DIFF 7", "DIFF 5", "DIFF 9", "DIFF 6", "DIFF 5", "DIFF 8",
+    ];
+    let (_, out) = fnscore(&stalled, &[]);
+    assert!(out.starts_with("STOP stall _f"), "{out}");
+
+    let (code, out) = fnscore(&stalled, &["--stall", "9"]);
+    assert_eq!(code, 2, "{out}");
+}

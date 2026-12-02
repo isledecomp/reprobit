@@ -7,11 +7,14 @@ The count is the number to drive down: keep an edit only when it falls.
 
 With `--source FILE`, each attempt is logged by the source's hash under
 `.reprobit/logs/fnscore/`. A source already scored exits 3 with `REPEAT`, because
-resubmitting the same code cannot change the result. Once the log holds `--budget`
-attempts (25 by default), or 8 attempts in a row failed to lower the best count, it exits
-4 with `STOP` without scoring: finish the function as a draft.
+resubmitting the same code cannot change the result. It exits 4 with `STOP <reason>`
+without scoring once the log holds `--budget` attempts (25 by default) for `budget`,
+`--stall` attempts in a row (8) failed to lower the best count for `stall`, or `--timeout`
+seconds (3600) passed since the first timed attempt for `timeout`: finish the function as a
+draft, or ask the lead to raise that one limit.
 
-Usage: fnscore.py REFERENCE_OBJECT BUILT_OBJECT SYMBOL [--source FILE] [--rows N] [--budget N]
+Usage: fnscore.py REFERENCE_OBJECT BUILT_OBJECT SYMBOL [--source FILE] [--rows N]
+                  [--budget N] [--stall N] [--timeout SECONDS]
 """
 
 import hashlib
@@ -20,12 +23,11 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import NoReturn
 
 LOG_DIR = Path(".reprobit/logs/fnscore")
-# Attempts in a row without a lower count before the scorer stops a function.
-STALE = 8
 
 
 def fail(message: str) -> NoReturn:
@@ -73,7 +75,8 @@ def history(symbol: str) -> tuple[Path, list[list[str]]]:
 def stalled(attempts: list[list[str]]) -> int:
     """Attempts since the last one that lowered the best count."""
     best, since = None, 0
-    for _, score in attempts:
+    for row in attempts:
+        score = row[1]
         count = 0 if score == "MATCH" else int(score.split()[1])
         if best is None or count < best:
             best, since = count, 0
@@ -82,12 +85,32 @@ def stalled(attempts: list[list[str]]) -> int:
     return since
 
 
+def first_time(attempts: list[list[str]]) -> int | None:
+    """When the first timed attempt ran; rows logged before rows carried a time have none."""
+    times = [int(row[2]) for row in attempts if len(row) > 2 and row[2].isdigit()]
+    return min(times, default=None)
+
+
+def stop(attempts: list[list[str]], budget: int, stall: int, timeout: int) -> tuple[str, str] | None:
+    """The limit the log reached and why, or None."""
+    if len(attempts) >= budget:
+        return "budget", f"{len(attempts)} attempts used the budget of {budget}"
+    if stalled(attempts) >= stall:
+        return "stall", f"{stall} attempts in a row did not lower the count"
+    started = first_time(attempts)
+    if started is not None and time.time() - started >= timeout:
+        return "timeout", f"{int(time.time()) - started} seconds passed the timeout of {timeout}"
+    return None
+
+
 def main(argv: list[str]) -> int:
     try:
         rows = int(option(argv, "--rows") or 30)
         budget = int(option(argv, "--budget") or 25)
+        stall = int(option(argv, "--stall") or 8)
+        timeout = int(option(argv, "--timeout") or 3600)
     except ValueError:
-        fail("error: --rows and --budget need a number")
+        fail("error: --rows, --budget, --stall and --timeout need a number")
     source = option(argv, "--source")
     if len(argv) != 3:
         print(__doc__.strip(), file=sys.stderr)
@@ -100,15 +123,14 @@ def main(argv: list[str]) -> int:
             fail(f"error: {source} is not a file")
         digest = hashlib.sha256(Path(source).read_bytes()).hexdigest()[:16]
         log, attempts = history(symbol)
-        for number, (seen, score) in enumerate(attempts, 1):
-            if seen == digest:
-                print(f"REPEAT {symbol}: this source is attempt {number} ({score}); change something")
+        for number, row in enumerate(attempts, 1):
+            if row[0] == digest:
+                print(f"REPEAT {symbol}: this source is attempt {number} ({row[1]}); change something")
                 return 3
-        if len(attempts) >= budget:
-            print(f"STOP {symbol}: {len(attempts)} attempts used the budget of {budget}; finish as a draft")
-            return 4
-        if stalled(attempts) >= STALE:
-            print(f"STOP {symbol}: {STALE} attempts in a row did not lower the count; finish as a draft")
+        reached = stop(attempts, budget, stall, timeout)
+        if reached:
+            reason, why = reached
+            print(f"STOP {reason} {symbol}: {why}; finish as a draft")
             return 4
     result = objdiff(reference, built, symbol)
     left, right = find(result.get("left", {}), symbol), find(result.get("right", {}), symbol)
@@ -126,8 +148,9 @@ def main(argv: list[str]) -> int:
     if log is not None:
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a") as out:
-            out.write(f"{digest}\t{'MATCH' if matched else f'DIFF {len(differing)}'}\n")
-        scores = [int(s.split()[1]) for _, s in attempts if s.startswith("DIFF ")]
+            score = "MATCH" if matched else f"DIFF {len(differing)}"
+            out.write(f"{digest}\t{score}\t{int(time.time())}\n")
+        scores = [int(row[1].split()[1]) for row in attempts if row[1].startswith("DIFF ")]
         if scores and not matched:
             best = min(scores)
             trend = "lower" if len(differing) < best else "not lower"

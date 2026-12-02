@@ -25,3 +25,25 @@ Then it prints `STOP` and exits 4
 Given a function whose log holds `DIFF 5`, then 7 attempts of `DIFF 6`
 When `fnscore.py` scores it with `--source`
 Then it goes on to score, failing with exit 2 on objects that do not exist
+
+## MATCH-3 The Scorer Stops at Its Timeout
+
+`fnscore.py --source` prints `STOP` and exits 4 once `--timeout` seconds, 3600 by default, have passed since the function's first timed attempt; log rows written before rows carried a time never trigger it.
+
+Given a function whose log holds one attempt timed at 1970-01-01T00:16:40Z
+When `fnscore.py` scores it with `--source`
+Then it prints `STOP` and exits 4
+And with `--timeout 100000000000` it goes on to score, failing with exit 2 on objects that do not exist
+
+## MATCH-4 Each Stop Names Its Reason
+
+The `STOP` line's second word is the typed reason, `budget`, `stall` or `timeout`, and `--stall N` raises the stall limit of 8.
+
+Given a function whose log holds 25 attempts
+When `fnscore.py` scores it with `--source`
+Then its output starts with `STOP budget`
+
+Given a function whose log holds `DIFF 5` and then 8 attempts of `DIFF 5` or more
+When `fnscore.py` scores it with `--source`
+Then its output starts with `STOP stall`
+And with `--stall 9` it goes on to score, failing with exit 2 on objects that do not exist

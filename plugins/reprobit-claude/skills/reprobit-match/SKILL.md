@@ -24,8 +24,10 @@ python3 scripts/fnscore.py <reference.o> <built.o> <symbol> --source <file.c>
   left and yours on the right.
 - Exit 2: wrong path or symbol. Fix the arguments; the source is not the cause.
 - `REPEAT`, exit 3: this exact source was already scored. Change something before scoring.
-- `STOP`, exit 4: the function used its budget (25 attempts, or `--budget N` from the lead)
-  or 8 attempts in a row did not lower `N`. Finish it as a draft.
+- `STOP <reason>`, exit 4: `budget`, the function used its 25 attempts; `stall`, 8 attempts
+  in a row did not lower `N`; or `timeout`, an hour passed since its first attempt. Finish it
+  as a draft. Only the lead raises a limit, with `--budget N`, `--stall N` or
+  `--timeout SECONDS`.
 
 With `--source`, the scorer logs each attempt by the source's hash under
 `.reprobit/logs/fnscore/` and prints whether `N` beat the best so far.
