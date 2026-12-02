@@ -107,3 +107,15 @@ A relocated MIPS instruction is masked only in the bits its relocation patches: 
 Given a reference and a built MIPS function that differ only in the opcode of a relocated `jal` or `lw`
 When `rbit score` runs
 Then the function is graded `different`, while the same pair differing only in the relocated field grades `reloc`
+
+## SCORE-12 A Matched Twin Is Named
+
+Each function that does not match carries `twin`, the unit and name of a matched function whose reference has the same bytes outside its relocated fields and relocates the same fields, so the matched source can be copied to it.
+
+Given a reference defining `_done` and `_copy` with the same instructions loading different symbols, and `_one` and `_two` that differ in an immediate
+When `rbit score` grades a build that defines only `_done` and `_one`, both matching
+Then `_copy` carries `twin` naming `_done`, and `_two` carries no `twin`
+
+Given a project whose unit's reference defines `_kept` and `_dup` with the same bytes
+When `rbit score` grades a build of it that defines only `_kept`
+Then `_dup` carries `twin` with the unit `compile.main` and the name `_kept`

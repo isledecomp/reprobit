@@ -45,6 +45,13 @@ pub(super) fn score(request: &Request) -> Result<Outcome> {
             .as_ref()
             .map_or_else(String::new, |unit| format!("{unit}: "));
         let lost = if item.regressed { " [regressed]" } else { "" };
+        let lost = match &item.twin {
+            Some(twin) => match &twin.unit {
+                Some(unit) => format!("{lost} [twin of {unit}: {}]", twin.name),
+                None => format!("{lost} [twin of {}]", twin.name),
+            },
+            None => lost.to_owned(),
+        };
         match item.grade {
             Grade::Exact => {}
             Grade::Reloc => writeln!(text, "reloc      {unit}{}", item.name)?,

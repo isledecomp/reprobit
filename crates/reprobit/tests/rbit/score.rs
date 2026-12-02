@@ -178,7 +178,7 @@ reference-object = "reference/main.obj"
 "#;
 
 /// A project whose one step "compiles" `built` and names `reference` as its original.
-fn unit_world(reference: &[u8], built: &[u8]) -> World {
+pub(crate) fn unit_world(reference: &[u8], built: &[u8]) -> World {
     let world = World::new();
     world.edit("reprobit.toml", UNIT_PROJECT);
     fs::write(world.project().join("main.c"), built).expect("source");

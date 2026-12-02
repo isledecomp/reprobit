@@ -3,6 +3,8 @@
 //! the share of functions that match, so the summary gives that count, and
 //! a grade per function says how far each one is from it.
 
+use std::collections::HashMap;
+
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
@@ -49,6 +51,22 @@ pub(crate) struct Scored {
     /// Matched in an earlier project-wide score and no longer does.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) regressed: bool,
+    /// A matched function whose reference has the same instructions, for a function that
+    /// does not match.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) twin: Option<Twin>,
+    /// The reference's bytes outside its relocated fields, and those fields: equal shapes
+    /// compile from the same source.
+    #[serde(skip)]
+    shape: Vec<u8>,
+}
+
+/// A matched function another one can copy its source from.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct Twin {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) unit: Option<String>,
+    pub(crate) name: String,
 }
 
 /// Every graded function and the totals.
@@ -174,6 +192,47 @@ fn missing(name: String, wanted: &Function, bitness: Option<u32>) -> Scored {
         distance: max_distance,
         max_distance,
         regressed: false,
+        twin: None,
+        shape: shape(wanted),
+    }
+}
+
+/// `function`'s length, its bytes with its relocated fields cleared, then each field's
+/// offset and mask, so two functions share a shape only when both agree.
+fn shape(function: &Function) -> Vec<u8> {
+    let mut shape = function.bytes.len().to_le_bytes().to_vec();
+    shape.extend(masked(function, &function.relocated));
+    for field in &function.relocated {
+        shape.extend(field.offset.to_le_bytes());
+        shape.extend(field.clear.len().to_le_bytes());
+        shape.extend(&field.clear);
+    }
+    shape
+}
+
+/// Names a matched twin for each function of `scored` that does not match.
+fn pair_twins(scored: &mut [Scored]) {
+    let matched = |item: &Scored| matches!(item.grade, Grade::Exact | Grade::Reloc);
+    let mut donors: HashMap<&[u8], Twin> = HashMap::new();
+    for item in scored
+        .iter()
+        .filter(|item| matched(item) && item.reference_size > 0)
+    {
+        donors.entry(&item.shape).or_insert_with(|| Twin {
+            unit: item.unit.clone(),
+            name: item.name.clone(),
+        });
+    }
+    let twins: Vec<Option<Twin>> = scored
+        .iter()
+        .map(|item| {
+            (!matched(item))
+                .then(|| donors.get(item.shape.as_slice()).cloned())
+                .flatten()
+        })
+        .collect();
+    for (item, twin) in scored.iter_mut().zip(twins) {
+        item.twin = twin;
     }
 }
 
@@ -193,7 +252,8 @@ fn bitness(object_bytes: &[u8]) -> Result<Option<u32>> {
 }
 
 /// The totals over `scored`.
-pub(crate) fn total(scored: Vec<Scored>) -> Summary {
+pub(crate) fn total(mut scored: Vec<Scored>) -> Summary {
+    pair_twins(&mut scored);
     let count = |grade: Grade| scored.iter().filter(|item| item.grade == grade).count();
     let (exact, reloc) = (count(Grade::Exact), count(Grade::Reloc));
     Summary {
