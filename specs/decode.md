@@ -28,8 +28,7 @@ Then `assembly` holds a line with `addiu` at offset 0000 and one with `jr` at of
 
 ## DECODE-4 Triage And The Permute Gate Count A RISC Near Miss
 
-A function whose every instruction differs only in an immediate is a near miss on every architecture DECODE-1 names, x86 included, though most of its bytes
-differ, and the permute gate lets it through.
+A function whose every instruction differs only in an immediate is a near miss on every architecture DECODE-1 names, x86 included, though most of its bytes differ, and the permute gate lets it through.
 
 Given a reference of four instructions and a build that changes the immediate of each
 When the project is triaged
