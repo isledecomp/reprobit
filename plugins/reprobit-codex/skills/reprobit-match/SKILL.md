@@ -49,9 +49,9 @@ for x86, `distance`, which falls as the function nears a match.
 4. Keep the change only if `N` dropped. Otherwise undo it.
 5. Before the next attempt, copy the best version to `scratch/<symbol>.best`.
 6. After 3 attempts in a row without a lower `N`, switch strategy: another difference class,
-   an ordering script, grind, or the permuter (`rbit tool run decomp-permuter`).
-   Take permuter output only when it matches: its partial wins add artifacts that mislead
-   the next attempt.
+   an ordering script, grind, `rbit flags`, or the permuter (`rbit permute`), which runs
+   only on a near miss and reports an output only when it rebuilds to the reference. Take
+   no partial permuter win: its artifacts mislead the next attempt.
 7. Stop after 8 attempts in a row without a lower `N`, and finish as a draft. The scorer
    enforces this with `STOP`.
 8. Stop at 25 builds for one function in one job, even while `N` still falls; the scorer

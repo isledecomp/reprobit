@@ -166,7 +166,8 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
                 Some(Stop::Stall) =>
                     "the distance stopped falling; raise --stall or try other families",
                 Some(Stop::Timeout) => "the search timed out; raise --timeout",
-                Some(Stop::Exhausted) | None => "no candidate is left; try other families",
+                Some(Stop::Exhausted | Stop::Gate) | None =>
+                    "no candidate is left; try other families",
             }
         ),
     };
@@ -227,7 +228,8 @@ pub(super) fn flags(args: &FlagArgs) -> Result<Outcome> {
                 Some(Stop::Budget) => "the budget ran out; raise --limit",
                 Some(Stop::Stall) => "the distance stopped falling; raise --stall",
                 Some(Stop::Timeout) => "the sweep timed out; raise --timeout",
-                Some(Stop::Exhausted) | None => "no change is left; pass other --flag values",
+                Some(Stop::Exhausted | Stop::Gate) | None =>
+                    "no change is left; pass other --flag values",
             }
         ),
     };
@@ -236,6 +238,96 @@ pub(super) fn flags(args: &FlagArgs) -> Result<Outcome> {
         json: serde_json::to_value(&outcome)?,
         text,
     })
+}
+
+/// `rbit permute`'s arguments.
+#[derive(Debug, clap::Args)]
+pub(crate) struct PermuteArgs {
+    /// Project directory.
+    #[arg(default_value = ".")]
+    pub(super) dir: PathBuf,
+    /// The compile step whose C source the permuter rewrites.
+    #[arg(long)]
+    step: String,
+    /// The function's symbol, such as _transform.
+    #[arg(long)]
+    symbol: String,
+    /// The reference object holding the original function; default the step's
+    /// reference-object.
+    #[arg(long)]
+    reference_object: Option<PathBuf>,
+    /// Run the permuter even when the function is not a near miss.
+    #[arg(long)]
+    force: bool,
+    #[command(flatten)]
+    limits: super::LimitArgs,
+}
+
+pub(super) fn permute(args: &PermuteArgs) -> Result<Outcome> {
+    let symbol = args.symbol.as_str();
+    let outcome = crate::permute::permute(
+        &Loaded::open(&args.dir)?,
+        &crate::permute::Request {
+            step: &args.step,
+            symbol,
+            reference_object: args.reference_object.as_deref(),
+            force: args.force,
+            limits: args.limits.into(),
+        },
+    )?;
+    let text = match (&outcome.found, outcome.already_matches, outcome.stop) {
+        (_, true, _) => format!("{symbol} already matches; nothing to permute"),
+        (Some(source), _, _) => format!(
+            "{} rebuilds {symbol} to the reference after {} compiles. Copy the function into \
+             the step's source, then run `rbit verify`",
+            source.display(),
+            outcome.tried
+        ),
+        (None, false, stop) => format!(
+            "The permuter did not match {symbol} in {} compiles; {}",
+            outcome.tried,
+            match stop {
+                Some(Stop::Gate) => {
+                    "it is not a near miss; edit the source closer, or pass --force"
+                }
+                Some(Stop::Budget) => "the budget ran out; raise --limit",
+                Some(Stop::Stall) => "its best score stopped falling; raise --stall",
+                Some(Stop::Timeout) => "it timed out; raise --timeout",
+                Some(Stop::Exhausted) | None => {
+                    "the permuter stopped without an output that rebuilds to the reference"
+                }
+            }
+        ),
+    };
+    Ok(Outcome {
+        ok: outcome.found.is_some() || outcome.already_matches,
+        json: serde_json::to_value(&outcome)?,
+        text,
+    })
+}
+
+/// `rbit permute-compile`'s arguments, as the permuter's `compile.sh` passes them.
+#[derive(Debug, clap::Args)]
+pub(crate) struct PermuteCompileArgs {
+    /// Project directory.
+    dir: PathBuf,
+    /// The candidate C source.
+    candidate: PathBuf,
+    /// Where to write the object.
+    out: PathBuf,
+    #[arg(long)]
+    step: String,
+}
+
+pub(super) fn permute_compile(args: &PermuteCompileArgs) -> Result<Outcome> {
+    let loaded = Loaded::open(&args.dir)?;
+    let stage = args.out.with_extension("stage");
+    let object = crate::permute::compile(&loaded, &args.step, Some(&args.candidate), &stage)?;
+    fs::write(&args.out, object).with_context(|| format!("cannot write {}", args.out.display()))?;
+    Ok(done(
+        json!({ "object": args.out }),
+        format!("wrote {}", args.out.display()),
+    ))
 }
 
 pub(super) fn repair(loaded: &Loaded) -> Result<Outcome> {

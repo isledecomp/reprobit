@@ -19,6 +19,8 @@ pub(crate) enum Stop {
     Timeout,
     /// It ran out of things to try before any limit.
     Exhausted,
+    /// The function was too far from its reference to start; `rbit permute` only.
+    Gate,
 }
 
 /// A loop's limits.
@@ -64,6 +66,11 @@ impl Meter {
             }
             _ => self.since += 1,
         }
+        self.limit()
+    }
+
+    /// The limit already reached, if any; the timeout counts while no attempt arrives.
+    pub(crate) fn limit(&self) -> Option<Stop> {
         if self.started.elapsed() >= Duration::from_secs(self.limits.timeout) {
             Some(Stop::Timeout)
         } else if self.used >= self.limits.attempts {

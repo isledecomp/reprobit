@@ -17,7 +17,7 @@ of large functions took 2 to 4.5 hours and matched none, because nothing capped 
 3. A job is one source file and 1 to 4 functions in it.
 4. Functions over 0x400 bytes go to the strongest model you have, or get split into parts.
 5. Drafts that stayed at the same `N` after a job go to the permuter
-   (`rbit tool run decomp-permuter`) instead of another worker.
+   (`rbit permute`) instead of another worker.
 6. Before writing a function, look for a matched one with the same instructions apart from
    addresses (a twin). Copy its source and score; twins are the cheapest matches.
 

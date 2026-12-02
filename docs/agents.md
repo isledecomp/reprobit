@@ -9,7 +9,14 @@ JSON, so an agent's evidence is what a person would see.
 silences it. Exit codes: 0 success, 1 a negative result (a mismatch, a status with work
 left, a grind with no match), 2 an error, whose JSON is `{"error": "…"}`. A grind with no
 match names why it stopped in `stop`: `budget`, `stall`, `timeout` or `exhausted`, and the
-lead raises the matching `--limit`, `--stall` or `--timeout`.
+lead raises the matching `--limit`, `--stall` or `--timeout`. `rbit flags` and `rbit permute`
+stop the same way.
+
+`rbit permute --step S --symbol F` runs decomp-permuter only on a near miss; any other
+function ends with `stop` `gate` until the lead passes `--force`. Each compile the permuter
+runs counts against the limits, since its `compile.sh` builds through `rbit`. An output is
+`found` only when `rbit` rebuilds it to the reference bytes, so a permuter score of 0 alone
+proves nothing.
 
 ## Skills
 

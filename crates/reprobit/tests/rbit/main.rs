@@ -23,6 +23,8 @@ mod locate;
 mod mcp;
 #[cfg(unix)]
 mod paths;
+#[cfg(unix)]
+mod permute;
 mod reliability;
 mod rewrite;
 #[cfg(unix)]

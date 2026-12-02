@@ -117,6 +117,12 @@ pub(crate) enum Command {
     /// Sweep a compile step's flags one change at a time until one function matches its
     /// reference object. Reports the change; saves nothing.
     Flags(project::FlagArgs),
+    /// Run decomp-permuter on one function that is a near miss of its reference, within
+    /// limits. Reports an output source only when it rebuilds to the reference bytes.
+    Permute(project::PermuteArgs),
+    /// Compile a step with a candidate in place of its C source; `compile.sh` for the permuter.
+    #[command(hide = true)]
+    PermuteCompile(project::PermuteCompileArgs),
     /// Grade each function of a built object against its reference object: exact, reloc
     /// (only relocation targets differ), different, or missing. With no objects, grade
     /// every step that names a reference-object.
@@ -361,6 +367,7 @@ impl Command {
             | Self::Objdiff { dir }
             | Self::Import { dir, .. } => Some(dir.clone()),
             Self::Flags(args) => Some(args.dir.clone()),
+            Self::Permute(args) => Some(args.dir.clone()),
             Self::Tool(ToolCommand::Install { .. } | ToolCommand::Run { .. }) => {
                 Some(PathBuf::from("."))
             }
@@ -412,6 +419,8 @@ fn dispatch(command: Command) -> Result<Outcome> {
             project::grind(&dir, &search)
         }
         Command::Flags(args) => project::flags(&args),
+        Command::Permute(args) => project::permute(&args),
+        Command::PermuteCompile(args) => project::permute_compile(&args),
         Command::Score {
             objects,
             dir,
