@@ -63,7 +63,7 @@ Then both members are listed under their full names
 
 ## LOCATE-7 Copies Of One Member Count Once
 
-Archives of several SDK versions hold the same member. Members that define the same functions with the same bytes, relocated fields ignored, are copies of one piece of code; at a place they claim, the copy from the earliest archive is `found` and each later copy is `ambiguous` and lists the first in `shared`, never leaving every copy ambiguous.
+Members that define the same functions with the same bytes, relocated fields ignored, as when archives of several SDK versions hold one member, are copies of one piece of code, so at a place they claim the earliest archive's copy is `found` and each later copy is `ambiguous` and lists it in `shared`.
 
 Given two archives that each hold `a.obj` defining `_one`, and a binary holding that code once
 When `rbit locate` runs on the binary and both archives
@@ -71,7 +71,7 @@ Then `_one` of the first `a.obj` is `found` and its member linked, the second is
 
 ## LOCATE-8 Neighbours Place A Short Function
 
-A member's functions sit side by side in the binary as in its object. A function whose bytes appear at several places is `found` at the one place that lies where a uniquely `found` function of the same member and section puts it.
+A function whose bytes appear at several places is `found` at the one place that lies where a uniquely `found` function of the same member and section puts it.
 
 Given a member defining `_one` and, right after it, `_zero`, whose bytes appear twice in the binary, once right after `_one`'s code
 When `rbit locate` runs
@@ -83,7 +83,7 @@ Then `_zero` is `ambiguous` with 2 places
 
 ## LOCATE-9 The Binary's Symbols Settle A Name
 
-When the binary names functions, a symbol equal to the library function's name at one of its places, and at no other, settles it: the function is `found` there. The same symbol decides a place several members claim, for the claimants whose function it names.
+When the binary names functions, a symbol equal to the library function's name at one of its places, and at no other, settles it and the function is `found` there, and the same symbol decides a place several members claim for the claimants whose function it names.
 
 Given a member defining `_zero` whose bytes appear twice in a binary that names a function `_zero` at the second
 When `rbit locate` runs
