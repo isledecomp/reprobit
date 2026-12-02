@@ -112,18 +112,26 @@ fn linked(run: &Run, member: &str) -> bool {
 type Members<'a> = [(&'a str, &'a [(&'a str, &'a [u8], Option<&'a str>)])];
 
 fn locate_in(code: &[u8], members: &Members<'_>) -> Run {
+    locate_named(&[("_image", code, None)], &[members])
+}
+
+/// Runs `rbit locate` on an image of the named `image` functions, laid out in order, and
+/// one archive per entry of `archives`, given in that order.
+fn locate_named(image: &[(&str, &[u8], Option<&str>)], archives: &[&Members<'_>]) -> Run {
     let world = World::new();
-    fs::write(
-        world.project().join("image.obj"),
-        object(&[("_image", code, None)]),
-    )
-    .expect("image");
-    let members: Vec<(&str, Vec<u8>)> = members
-        .iter()
-        .map(|(name, functions)| (*name, object(functions)))
-        .collect();
-    fs::write(world.project().join("sdk.a"), archive(&members)).expect("library");
-    world.rbit(&["locate", "image.obj", "sdk.a"])
+    fs::write(world.project().join("image.obj"), object(image)).expect("image");
+    let mut args = vec!["locate".to_owned(), "image.obj".to_owned()];
+    for (index, members) in archives.iter().enumerate() {
+        let members: Vec<(&str, Vec<u8>)> = members
+            .iter()
+            .map(|(name, functions)| (*name, object(functions)))
+            .collect();
+        let name = format!("sdk{index}.a");
+        fs::write(world.project().join(&name), archive(&members)).expect("library");
+        args.push(name);
+    }
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    world.rbit(&args)
 }
 
 /// LOCATE-1: a function placed once is found at its address despite its filled relocation.
@@ -258,4 +266,88 @@ fn locate_reads_microsoft_long_member_names() {
         .filter_map(|item| item["member"].as_str())
         .collect();
     assert_eq!(listed, ["first_long_member.obj", "second_long_member.obj"]);
+}
+
+/// `(status, address, linked)` of the first function of each member a run lists.
+fn entries(run: &Run) -> Vec<(String, Option<u64>, bool)> {
+    succeeds(run)["members"]
+        .as_array()
+        .expect("members")
+        .iter()
+        .map(|item| {
+            let first = &item["functions"][0];
+            (
+                first["status"].as_str().expect("status").to_owned(),
+                first["address"].as_u64(),
+                item["linked"] == true,
+            )
+        })
+        .collect()
+}
+
+/// LOCATE-7: the copy of a member from the earliest archive is found, later copies are not.
+#[test]
+fn locate_counts_copies_of_one_member_in_several_archives_once() {
+    let code = [&[0xcc][..], ONE, &[0xcc]].concat();
+    let copy: &Members<'_> = &[("a.obj", &[("_one", ONE, None)])];
+    let run = locate_named(&[("_image", &code, None)], &[copy, copy]);
+    assert_eq!(
+        entries(&run),
+        [
+            ("found".to_owned(), Some(1), true),
+            ("ambiguous".to_owned(), None, false)
+        ]
+    );
+    assert_eq!(run.json["linked"], 1);
+    assert_eq!(
+        run.json["members"][1]["functions"][0]["shared"][0],
+        "a.obj:_one"
+    );
+}
+
+/// LOCATE-8: a function at several places is found where its member's other function puts it.
+#[test]
+fn locate_places_a_short_function_beside_its_members_other_function() {
+    let member: &Members<'_> = &[("m.obj", &[("_one", ONE, None), ("_zero", ZERO, None)])];
+    let beside = [ZERO, &[0xcc], ONE, ZERO, &[0xcc]].concat();
+    let run = locate_named(&[("_image", &beside, None)], &[member]);
+    let zero = &succeeds(&run)["members"][0]["functions"][1];
+    assert_eq!(
+        (&zero["status"], &zero["address"]),
+        (&"found".into(), &10.into())
+    );
+    assert!(linked(&run, "m.obj"));
+
+    let apart = [ZERO, &[0xcc], ONE, &[0xcc], ZERO].concat();
+    let run = locate_named(&[("_image", &apart, None)], &[member]);
+    let zero = &succeeds(&run)["members"][0]["functions"][1];
+    assert_eq!(
+        (&zero["status"], &zero["places"]),
+        (&"ambiguous".into(), &2.into())
+    );
+}
+
+/// LOCATE-9: the binary's symbol of the same name settles which place is the function's.
+#[test]
+fn locate_settles_places_by_the_binarys_symbol_names() {
+    let member: &Members<'_> = &[("t.obj", &[("_zero", ZERO, None)])];
+    let run = locate_named(&[("_pad", ZERO, None), ("_zero", ZERO, None)], &[member]);
+    assert_eq!(entries(&run), [("found".to_owned(), Some(3), true)]);
+
+    let twins: &Members<'_> = &[
+        ("x.obj", &[("_x", ONE, None)]),
+        ("y.obj", &[("_y", ONE, None)]),
+    ];
+    let run = locate_named(&[("_pad", &[0xcc], None), ("_y", ONE, None)], &[twins]);
+    assert_eq!(
+        entries(&run),
+        [
+            ("ambiguous".to_owned(), None, false),
+            ("found".to_owned(), Some(1), true)
+        ]
+    );
+    assert_eq!(
+        run.json["members"][0]["functions"][0]["shared"][0],
+        "y.obj:_y"
+    );
 }
