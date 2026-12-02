@@ -116,6 +116,8 @@ fn step(entry: Entry, root: &Path) -> Result<Step> {
         timeout: crate::project::default_step_timeout(),
         cwd: None,
         reference_object: None,
+        reference_binary: None,
+        reference_symbols: None,
     })
 }
 

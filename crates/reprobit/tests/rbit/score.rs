@@ -436,3 +436,241 @@ fn score_4_distance_weighs_each_instruction_edit() {
         run.json
     );
 }
+
+/// A little-endian MIPS ELF object of `(name, code, jal target)` functions; a target makes
+/// the first word's 26-bit jump field a relocation against that symbol.
+fn mips_object(functions: &[(&str, &[u8], Option<&str>)]) -> Vec<u8> {
+    let mut object = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
+    let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
+    for (name, code, target) in functions {
+        let value = object.append_section_data(text, code, 4);
+        object.add_symbol(write::Symbol {
+            name: name.as_bytes().to_vec(),
+            value,
+            size: code.len() as u64,
+            kind: SymbolKind::Text,
+            scope: SymbolScope::Linkage,
+            weak: false,
+            section: write::SymbolSection::Section(text),
+            flags: SymbolFlags::None,
+        });
+        if let Some(target) = target {
+            let symbol = object.add_symbol(write::Symbol {
+                name: target.as_bytes().to_vec(),
+                value: 0,
+                size: 0,
+                kind: SymbolKind::Text,
+                scope: SymbolScope::Linkage,
+                weak: false,
+                section: write::SymbolSection::Undefined,
+                flags: SymbolFlags::None,
+            });
+            object
+                .add_relocation(
+                    text,
+                    write::Relocation {
+                        offset: value,
+                        symbol,
+                        addend: 0,
+                        flags: RelocationFlags::Elf {
+                            r_type: object::elf::R_MIPS_26,
+                        },
+                    },
+                )
+                .expect("relocation");
+        }
+    }
+    object.write().expect("object")
+}
+
+/// Where the linked image's one loadable segment starts in memory.
+const IMAGE_BASE: u32 = 0x0010_0000;
+
+/// A little-endian MIPS ELF executable: no section headers, one `PT_LOAD` at `IMAGE_BASE`.
+fn linked_image(code: &[u8]) -> Vec<u8> {
+    let length = u32::try_from(code.len()).expect("small code");
+    let mut image = Vec::new();
+    image.extend([0x7f, b'E', b'L', b'F', 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    image.extend(2u16.to_le_bytes()); // ET_EXEC
+    image.extend(8u16.to_le_bytes()); // EM_MIPS
+    image.extend(1u32.to_le_bytes()); // version
+    image.extend(IMAGE_BASE.to_le_bytes()); // entry
+    image.extend(52u32.to_le_bytes()); // phoff
+    image.extend(0u32.to_le_bytes()); // shoff
+    image.extend(0u32.to_le_bytes()); // flags
+    for half in [52u16, 32, 1, 0, 0, 0] {
+        image.extend(half.to_le_bytes()); // ehsize, phentsize, phnum, shentsize, shnum, shstrndx
+    }
+    for word in [1, 0x80, IMAGE_BASE, IMAGE_BASE, length, length, 5, 4] {
+        image.extend(u32::to_le_bytes(word)); // PT_LOAD, offset, vaddr, paddr, filesz, memsz, R+X, align
+    }
+    image.resize(0x80, 0);
+    image.extend(code);
+    image
+}
+
+/// `jr ra; nop`
+const RETURN: &[u8] = &[0x08, 0x00, 0xe0, 0x03, 0, 0, 0, 0];
+/// `jal 0; nop`, the target to be relocated
+const CALL_OBJECT: &[u8] = &[0, 0, 0, 0x0c, 0, 0, 0, 0];
+/// `jal 0x100000; nop`, as the linker patched it
+const CALL_LINKED: &[u8] = &[0, 0x04, 0, 0x0c, 0, 0, 0, 0];
+/// `addiu v0, zero, 1; nop`
+const SET_ONE: &[u8] = &[1, 0, 2, 0x24, 0, 0, 0, 0];
+/// `addiu v0, zero, 2; nop`
+const SET_TWO: &[u8] = &[2, 0, 2, 0x24, 0, 0, 0, 0];
+
+const LINKED_PROJECT: &str = r#"
+name = "linked"
+
+[toolchain]
+compiler = "fake-cc"
+
+[[step]]
+id = "compile.main"
+program = "cc"
+args = ["${SOURCE}/main.c", "obj/main.o"]
+inputs = ["source/main.c"]
+outputs = ["obj/main.o"]
+reference-binary = "reference/game.elf"
+reference-symbols = "reference/symbols.txt"
+"#;
+
+/// The reference image: `_exact`, `_linked`, `_off` laid out at 8-byte steps.
+fn linked_reference() -> Vec<u8> {
+    linked_image(&[RETURN, CALL_LINKED, SET_TWO].concat())
+}
+
+const SPLAT_MAP: &str = "// symbols\n_exact = 0x100000; // size:0x8\n_linked = 0x100008; // type:func size:0x8\n\n_off = 0x100010; // size:0x8\n";
+const PLAIN_MAP: &str = "# symbols\n00100000 8 _exact\n0x100008 0x8 _linked\n100010 8 _off\n";
+
+/// A project whose step "compiles" `built` and names the linked image and `map`.
+fn linked_world(map: &str, built: &[u8]) -> World {
+    let world = World::new();
+    world.edit("reprobit.toml", LINKED_PROJECT);
+    fs::write(world.project().join("main.c"), built).expect("source");
+    fs::write(
+        world.project().join("reference/game.elf"),
+        linked_reference(),
+    )
+    .expect("image");
+    world.edit("reference/symbols.txt", map);
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+    world
+}
+
+fn linked_built() -> Vec<u8> {
+    mips_object(&[
+        ("_exact", RETURN, None),
+        ("_linked", CALL_OBJECT, Some("_callee")),
+        ("_off", SET_ONE, None),
+        ("_unlisted", RETURN, None),
+    ])
+}
+
+fn grade_of(run: &Run, name: &str) -> Option<String> {
+    grades(run)
+        .into_iter()
+        .find(|(function, _)| function == name)
+        .map(|(_, grade)| grade)
+}
+
+/// SCORE-7: functions are carved from the linked image and graded with relocations masked.
+#[test]
+fn score_7_functions_are_carved_from_a_linked_binary() {
+    let world = linked_world(SPLAT_MAP, &linked_built());
+
+    let run = world.rbit(&["score"]);
+
+    assert_eq!(run.code, 1, "{}", run.stderr);
+    assert_eq!(grade_of(&run, "_exact").as_deref(), Some("exact"));
+    assert_eq!(grade_of(&run, "_linked").as_deref(), Some("reloc"));
+    assert_eq!(grade_of(&run, "_off").as_deref(), Some("different"));
+    assert_eq!(
+        grade_of(&run, "_unlisted"),
+        None,
+        "a function the map omits"
+    );
+    assert_eq!(run.json["functions"], 3, "{}", run.json);
+    let off = run.json["symbols"]
+        .as_array()
+        .and_then(|symbols| symbols.iter().find(|item| item["name"] == "_off"))
+        .expect("_off");
+    assert_eq!(off["reference_size"], 8);
+}
+
+/// SCORE-8: both map formats name the same functions.
+#[test]
+fn score_8_both_symbol_map_formats_grade_alike() {
+    let splat = grades(&linked_world(SPLAT_MAP, &linked_built()).rbit(&["score"]));
+    let plain = grades(&linked_world(PLAIN_MAP, &linked_built()).rbit(&["score"]));
+
+    assert_eq!(splat.len(), 3, "{splat:?}");
+    assert_eq!(splat, plain);
+}
+
+/// SCORE-8: a splat line without a size carves the built function's length.
+#[test]
+fn score_8_a_missing_size_carves_the_built_length() {
+    let world = linked_world("_linked = 0x100008;\n", &linked_built());
+
+    let run = world.rbit(&["score"]);
+
+    assert_eq!(
+        grade_of(&run, "_linked").as_deref(),
+        Some("reloc"),
+        "{}",
+        run.stderr
+    );
+}
+
+/// SCORE-9: a linked-binary function that matched and then changed is regressed.
+#[test]
+fn score_9_a_linked_score_feeds_the_regression_gate() {
+    let world = linked_world(SPLAT_MAP, &linked_built());
+    let first = world.rbit(&["score"]);
+    assert_eq!(first.json["regressed"], 0, "{}", first.json);
+    fs::write(
+        world.project().join("main.c"),
+        mips_object(&[
+            ("_exact", SET_ONE, None),
+            ("_linked", CALL_OBJECT, Some("_callee")),
+        ]),
+    )
+    .expect("source");
+    succeeds(&world.rbit(&["build"]));
+
+    let run = world.rbit(&["score", "--regressions"]);
+
+    assert_eq!(run.code, 1, "{}", run.stderr);
+    assert_eq!(regressed(&run), ["_exact"]);
+}
+
+/// SCORE-10: a linked reference needs its map and excludes an object reference.
+#[test]
+fn score_10_a_linked_reference_needs_its_map() {
+    for (name, project) in [
+        (
+            "no map",
+            LINKED_PROJECT.replace("reference-symbols = \"reference/symbols.txt\"\n", ""),
+        ),
+        (
+            "both references",
+            format!("{LINKED_PROJECT}reference-object = \"reference/main.obj\"\n"),
+        ),
+    ] {
+        let world = World::new();
+        world.edit("reprobit.toml", &project);
+
+        let run = world.rbit(&["score"]);
+
+        assert_ne!(run.code, 0, "{name}");
+        assert!(
+            run.stderr.contains("compile.main") || run.json.to_string().contains("compile.main"),
+            "{name}: {} {}",
+            run.stderr,
+            run.json
+        );
+    }
+}

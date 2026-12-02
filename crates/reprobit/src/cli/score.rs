@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail};
 use super::Outcome;
 use super::objdiff::units;
 use super::project::newest_build;
-use crate::project::{Loaded, MATCHED};
+use crate::project::{Loaded, MATCHED, Step};
 use crate::score::{self, Grade, Summary};
 
 fn read(path: &Path) -> Result<Vec<u8>> {
@@ -90,12 +90,21 @@ pub(super) fn score(request: &Request) -> Result<Outcome> {
 fn project(loaded: &Loaded, request: &Request) -> Result<Summary> {
     let symbols = &request.symbols;
     let units = units(loaded)?;
-    if units.is_empty() {
+    let linked: Vec<&Step> = loaded
+        .project
+        .steps
+        .iter()
+        .filter(|step| step.reference_binary.is_some())
+        .collect();
+    if units.is_empty() && linked.is_empty() {
         bail!(
-            "no step names a reference-object; pass two objects, or add `reference-object` to each compile step"
+            "no step names a reference-object or reference-binary; pass two objects, or add `reference-object` to each compile step"
         );
     }
     let mut scored = Vec::new();
+    for step in linked {
+        scored.extend(linked_unit(loaded, step, symbols)?);
+    }
     for unit in units {
         let reference = read(&loaded.root.join(&unit.reference))?;
         // The newer of the `rbit build` and `rbit verify` objects, as `rbit diff` compares.
@@ -126,11 +135,44 @@ fn project(loaded: &Loaded, request: &Request) -> Result<Summary> {
         }
         scored.extend(graded);
     }
+    if scored.is_empty() && symbols.is_empty() {
+        bail!("no function to grade; run `rbit build` so each reference-binary step has an object");
+    }
     if scored.is_empty() {
         bail!("no unit defines {}", symbols.join(", "));
     }
     remember(&loaded.root.join(MATCHED), &mut scored, request.forget)?;
     Ok(score::total(scored))
+}
+
+/// The functions of a step built against a linked reference binary and its symbol map. A step
+/// not built yet has no functions to name, so it grades nothing.
+fn linked_unit(loaded: &Loaded, step: &Step, symbols: &[String]) -> Result<Vec<score::Scored>> {
+    let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) else {
+        return Ok(Vec::new());
+    };
+    let object = step.object()?.replace('\\', "/");
+    let Some(build) = newest_build(loaded, &object) else {
+        return Ok(Vec::new());
+    };
+    let map_path = loaded.root.join(map);
+    let map = score::carve::parse(
+        &fs::read_to_string(&map_path)
+            .with_context(|| format!("cannot read {}", map_path.display()))?,
+    )
+    .with_context(|| format!("in {}", map_path.display()))?;
+    let mut graded = score::score_linked(
+        &read(&loaded.root.join(binary))?,
+        &map,
+        &read(&build.join(&object))?,
+        symbols,
+    )
+    .with_context(|| format!("step {}", step.id))?
+    .symbols;
+    for item in &mut graded {
+        item.unit = Some(step.id.clone());
+    }
+    Ok(graded)
 }
 
 /// Marks each recorded function that no longer matches as regressed, then adds this run's
