@@ -26,6 +26,7 @@ mod space;
 mod tools;
 mod ui;
 mod verify;
+mod work;
 
 use std::process::ExitCode;
 

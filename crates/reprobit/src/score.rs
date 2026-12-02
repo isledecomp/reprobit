@@ -61,6 +61,18 @@ pub(crate) struct Scored {
     shape: Vec<u8>,
 }
 
+impl Scored {
+    /// A function that differs by at most a tenth of its distance from an empty one, or,
+    /// without a distance, whose bytes agree for at least 90%: a worker can finish it cheaply.
+    pub(crate) fn near(&self) -> bool {
+        match (self.grade, self.distance, self.max_distance) {
+            (Grade::Different, Some(distance), Some(max)) => distance * 10 <= max,
+            (Grade::Different, _, _) => self.matching_percent >= 90.0,
+            _ => false,
+        }
+    }
+}
+
 /// A matched function another one can copy its source from.
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct Twin {

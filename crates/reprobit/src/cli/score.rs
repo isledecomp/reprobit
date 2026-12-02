@@ -93,9 +93,16 @@ pub(super) fn score(request: &Request) -> Result<Outcome> {
     })
 }
 
-/// Every unit's functions; a unit whose object is not built yet counts as missing.
+/// Every unit's functions, recorded in `reprobit.matched`.
 fn project(loaded: &Loaded, request: &Request) -> Result<Summary> {
-    let symbols = &request.symbols;
+    let mut scored = graded(loaded, &request.symbols)?;
+    remember(&loaded.root.join(MATCHED), &mut scored, request.forget)?;
+    Ok(score::total(scored))
+}
+
+/// Every unit's functions, or `symbols` of them; a unit whose object is not built yet counts
+/// as missing.
+pub(super) fn graded(loaded: &Loaded, symbols: &[String]) -> Result<Vec<score::Scored>> {
     let units = units(loaded)?;
     let linked: Vec<&Step> = loaded
         .project
@@ -148,8 +155,7 @@ fn project(loaded: &Loaded, request: &Request) -> Result<Summary> {
     if scored.is_empty() {
         bail!("no unit defines {}", symbols.join(", "));
     }
-    remember(&loaded.root.join(MATCHED), &mut scored, request.forget)?;
-    Ok(score::total(scored))
+    Ok(scored)
 }
 
 /// The functions of a step built against a linked reference binary and its symbol map. A step

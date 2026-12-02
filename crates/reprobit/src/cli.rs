@@ -18,6 +18,7 @@ mod scan;
 mod score;
 mod space;
 mod tool;
+mod work;
 pub(crate) use tool::ToolCommand;
 
 /// Rebuild old software byte for byte with its original compiler, and show
@@ -173,6 +174,16 @@ pub(crate) enum Command {
         min: usize,
         /// Most strings to list, first by offset; `strings_total` counts them all.
         #[arg(long, default_value_t = 200)]
+        limit: usize,
+    },
+    /// List the functions worth a worker's time next: twins of matched functions, then near
+    /// misses, then the rest, each with the attempts it has left. Writes nothing.
+    Triage {
+        /// Project directory.
+        #[arg(default_value = ".")]
+        dir: PathBuf,
+        /// Most functions to list; `total` counts them all.
+        #[arg(long, default_value_t = 20)]
         limit: usize,
     },
     /// After a source edit, drop each saved prelude the build no longer needs.
@@ -364,6 +375,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
             all,
         } => locate::locate(&binary, &libraries, all),
         Command::Scan { binary, min, limit } => scan::scan(&binary, min, limit),
+        Command::Triage { dir, limit } => work::triage(&Loaded::open(&dir)?, limit),
         Command::Repair { dir } => project::repair(&Loaded::open(&dir)?),
         Command::Import { database, dir } => project::import(&database, &dir),
         Command::Clean { dir, all } => project::clean(&Loaded::open(&dir)?, all),
