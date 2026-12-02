@@ -187,7 +187,21 @@ pub(super) const TOOLS: &[Spec] = &[
                 Arg::Flag,
                 "integer",
                 false,
-                "Most candidates to compile.",
+                "Most candidates past the current one; default 64.",
+            ),
+            (
+                "stall",
+                Arg::Flag,
+                "integer",
+                false,
+                "Most candidates in a row that do not lower the distance; default 32.",
+            ),
+            (
+                "timeout",
+                Arg::Flag,
+                "integer",
+                false,
+                "Most seconds; default 600.",
             ),
             (
                 "accept",

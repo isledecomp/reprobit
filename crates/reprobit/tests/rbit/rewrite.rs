@@ -7,7 +7,7 @@ use object::{
     Architecture, BinaryFormat, Endianness, Object, ObjectSection, RelocationFlags, SectionKind,
     SymbolFlags, SymbolKind, SymbolScope, write,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::{World, succeeds};
@@ -187,6 +187,76 @@ fn grind_1_the_steps_reference_object_is_the_default() {
         succeeds(&found)["found"]["registers"],
         json!({ "esi": "edi", "edi": "esi" })
     );
+}
+
+/// Runs grind on a step whose `_f` no prelude makes match, with `extra` flags.
+fn grind_unmatched(extra: &[&str]) -> super::Run {
+    let world = object_world(
+        "main.obj",
+        &coff_function(SAVES_ESI_FIRST),
+        &coff_function(SAVES_EDI_FIRST),
+    );
+    succeeds(&world.rbit(&["setup"]));
+    let grind = [
+        "grind",
+        "--step",
+        "compile.main",
+        "--symbol",
+        "_f",
+        "--reference-object",
+        "reference/main.obj",
+    ];
+    world.rbit(&[&grind[..], extra].concat())
+}
+
+/// Asserts grind exited 1 after `tried` candidates with `stop`.
+fn stopped(run: &super::Run, tried: u64, stop: &str) {
+    assert_eq!(run.code, 1, "{}\n{}", run.json, run.stderr);
+    assert_eq!(run.json["tried"], tried, "{}", run.json);
+    assert_eq!(run.json["stop"], stop, "{}", run.json);
+}
+
+/// GRIND-2: grind stops at its budget with a typed reason.
+#[test]
+fn grind_2_stops_at_its_budget() {
+    stopped(
+        &grind_unmatched(&["--family", "forward", "--limit", "3"]),
+        4,
+        "budget",
+    );
+}
+
+/// GRIND-3: grind stops a search whose distance stopped falling, and `--stall` raises it.
+#[test]
+fn grind_3_stops_a_stalled_search() {
+    stopped(
+        &grind_unmatched(&["--family", "forward", "--limit", "10", "--stall", "2"]),
+        3,
+        "stall",
+    );
+    stopped(
+        &grind_unmatched(&["--family", "forward", "--limit", "3", "--stall", "5"]),
+        4,
+        "budget",
+    );
+}
+
+/// GRIND-4: grind stops at its timeout.
+#[test]
+fn grind_4_stops_at_its_timeout() {
+    stopped(
+        &grind_unmatched(&["--family", "forward", "--timeout", "0"]),
+        1,
+        "timeout",
+    );
+}
+
+/// GRIND-5: a search with no candidates left stops as exhausted; a match carries no stop.
+#[test]
+fn grind_5_a_search_with_nothing_left_says_so() {
+    stopped(&grind_unmatched(&["--family", "none"]), 1, "exhausted");
+    let found = grind_unmatched(&["--family", "registers"]);
+    assert_eq!(succeeds(&found)["stop"], Value::Null, "{}", found.json);
 }
 
 /// GRIND-1: a step with no `reference-object` needs the flag.

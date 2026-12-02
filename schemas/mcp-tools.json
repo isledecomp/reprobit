@@ -239,12 +239,16 @@
           "type": "array"
         },
         "limit": {
-          "description": "Most candidates to compile.",
+          "description": "Most candidates past the current one; default 64.",
           "type": "integer"
         },
         "reference_object": {
           "description": "Reference object path; default the step's reference-object.",
           "type": "string"
+        },
+        "stall": {
+          "description": "Most candidates in a row that do not lower the distance; default 32.",
+          "type": "integer"
         },
         "step": {
           "description": "Compile step id.",
@@ -253,6 +257,10 @@
         "symbol": {
           "description": "Function symbol.",
           "type": "string"
+        },
+        "timeout": {
+          "description": "Most seconds; default 600.",
+          "type": "integer"
         }
       },
       "required": [

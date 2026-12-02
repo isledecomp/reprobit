@@ -108,9 +108,15 @@ pub(crate) enum Command {
         /// Families to try: shape, pad, forward, extern, registers, or an add-on id. Default: all.
         #[arg(long = "family")]
         families: Vec<String>,
-        /// Most candidates to compile.
+        /// Most candidates to compile past the current one.
         #[arg(long, default_value_t = 64)]
         limit: usize,
+        /// Most candidates in a row that do not lower the best instruction distance.
+        #[arg(long, default_value_t = 32)]
+        stall: usize,
+        /// Most seconds to search.
+        #[arg(long, default_value_t = 600)]
+        timeout: u64,
         /// Save the match into reprobit.toml.
         #[arg(long)]
         accept: bool,
@@ -371,6 +377,8 @@ fn dispatch(command: Command) -> Result<Outcome> {
             reference_object,
             families,
             limit,
+            stall,
+            timeout,
             accept,
         } => {
             let search = project::Search {
@@ -378,7 +386,11 @@ fn dispatch(command: Command) -> Result<Outcome> {
                 symbol,
                 reference_object,
                 families,
-                limit,
+                limits: crate::limits::Limits {
+                    attempts: limit.saturating_add(1),
+                    stall,
+                    timeout,
+                },
                 accept,
             };
             project::grind(&dir, &search)

@@ -14,10 +14,11 @@ use crate::addon::Addon;
 use crate::build;
 use crate::catalog::Catalog;
 use crate::failure;
+use crate::limits::{Limits, Meter, Stop};
 use crate::project::{Loaded, Prelude, Rewrite, Step};
 use crate::rewrite::{self, Registers};
 use crate::ui;
-use crate::{binary, verify};
+use crate::{binary, score, verify};
 
 /// What a grind found.
 #[derive(Debug, Serialize)]
@@ -32,6 +33,10 @@ pub(crate) struct Outcome {
     pub(crate) found: Option<Match>,
     /// Whether `found` was written to `reprobit.toml`.
     pub(crate) accepted: bool,
+    /// Why the search ended without a match; `None` when it found one.
+    pub(crate) stop: Option<Stop>,
+    /// The limits it ran under.
+    pub(crate) limits: Limits,
 }
 
 /// A prelude and register rename that make a function match.
@@ -69,7 +74,7 @@ pub(crate) fn candidates(families: &[String]) -> Vec<Prelude> {
     all
 }
 
-/// Searches up to `limit` candidates for `step` until `symbol` matches the
+/// Searches candidates for `step`, within `limits`, until `symbol` matches the
 /// same symbol in `reference_object`, by default the step's `reference-object`. With
 /// `accept`, the match is saved.
 pub(crate) fn grind(
@@ -78,7 +83,7 @@ pub(crate) fn grind(
     symbol: &str,
     reference_object: Option<&Path>,
     families: &[String],
-    limit: usize,
+    limits: Limits,
     accept: bool,
 ) -> Result<Outcome> {
     let step = loaded.step(step_id)?.clone();
@@ -102,7 +107,10 @@ pub(crate) fn grind(
         already_matches: false,
         found: None,
         accepted: false,
+        stop: Some(Stop::Exhausted),
+        limits,
     };
+    let mut meter = Meter::new(limits);
     let current = Match {
         prelude: step.prelude.clone(),
         registers: step.registers.get(symbol).cloned().unwrap_or_default(),
@@ -124,7 +132,7 @@ pub(crate) fn grind(
             .filter(|candidate| Some(candidate) != current_prelude.as_ref())
             .map(Some),
     );
-    for candidate in queue.take(limit.saturating_add(1)) {
+    for candidate in queue {
         let mut trial = step.clone();
         trial.prelude.clone_from(&candidate);
         trial.registers.remove(symbol);
@@ -138,21 +146,20 @@ pub(crate) fn grind(
         ));
         build::run_step(loaded, &catalog, &compiler, &stage, &trial, &headers, true)?;
         let built = fs::read(stage.build().join(&object))?;
-        let Ok(function) = binary::function(&built, symbol) else {
-            continue;
-        };
-        let registers = matching_registers(&built, &function, &wanted, renames);
-        let fix = match registers {
-            Some(registers) => Some((registers, Vec::new())),
-            None => propose(
-                &addons,
-                &stage.build().join(&object),
-                &reference_path,
-                &proposal,
-                symbol,
-                &wanted,
-            )?
-            .map(|rewrite| (Registers::new(), vec![rewrite])),
+        let fix = match binary::function(&built, symbol) {
+            Err(_) => None,
+            Ok(function) => match matching_registers(&built, &function, &wanted, renames) {
+                Some(registers) => Some((registers, Vec::new())),
+                None => propose(
+                    &addons,
+                    &stage.build().join(&object),
+                    &reference_path,
+                    &proposal,
+                    symbol,
+                    &wanted,
+                )?
+                .map(|rewrite| (Registers::new(), vec![rewrite])),
+            },
         };
         if let Some((registers, rewrite)) = fix {
             let found = Match {
@@ -165,19 +172,47 @@ pub(crate) fn grind(
             } else {
                 outcome.found = Some(found);
             }
+            outcome.stop = None;
+            break;
+        }
+        if let Some(stop) = meter.record(distance(&reference, &built, symbol)) {
+            outcome.stop = Some(stop);
             break;
         }
     }
     stage.finish();
     if accept && let Some(found) = &outcome.found {
-        loaded.set_prelude(step_id, found.prelude.as_ref())?;
-        loaded.set_registers(step_id, symbol, &found.registers)?;
-        if !found.rewrite.is_empty() {
-            loaded.add_rewrites(step_id, &found.rewrite)?;
-        }
+        save(loaded, step_id, symbol, found)?;
         outcome.accepted = true;
     }
     Ok(outcome)
+}
+
+/// Writes `found` for `symbol` into the step in `reprobit.toml`.
+fn save(loaded: &Loaded, step_id: &str, symbol: &str, found: &Match) -> Result<()> {
+    loaded.set_prelude(step_id, found.prelude.as_ref())?;
+    loaded.set_registers(step_id, symbol, &found.registers)?;
+    if !found.rewrite.is_empty() {
+        loaded.add_rewrites(step_id, &found.rewrite)?;
+    }
+    Ok(())
+}
+
+/// How far `symbol` in `built` is from `reference`: the instruction distance on x86, else the
+/// share of bytes that differ, in hundredths of a percent.
+fn distance(reference: &[u8], built: &[u8], symbol: &str) -> Option<u64> {
+    let summary = score::score(reference, built, &[symbol.to_owned()]).ok()?;
+    let scored = summary.symbols.first()?;
+    scored.distance.or_else(|| {
+        let differing = (100.0 - scored.matching_percent) * 100.0;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a share from 0 to 10000 fits a u64"
+        )]
+        let differing = differing.round() as u64;
+        Some(differing)
+    })
 }
 
 /// The reference object to grind against: the one given, else the step's `reference-object`.

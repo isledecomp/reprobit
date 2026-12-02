@@ -7,7 +7,9 @@ JSON, so an agent's evidence is what a person would see.
 
 `rbit --json <command>` prints one JSON value on stdout; progress goes to stderr, and `-q`
 silences it. Exit codes: 0 success, 1 a negative result (a mismatch, a status with work
-left, a grind with no match), 2 an error, whose JSON is `{"error": "…"}`.
+left, a grind with no match), 2 an error, whose JSON is `{"error": "…"}`. A grind with no
+match names why it stopped in `stop`: `budget`, `stall`, `timeout` or `exhausted`, and the
+lead raises the matching `--limit`, `--stall` or `--timeout`.
 
 ## Skills
 
@@ -175,7 +177,7 @@ lets approve read-only tools alone.
 | Any other | `{"command": "rbit", "args": ["mcp"]}` in its MCP settings |
 
 The plugin starts `rbit mcp --tools status,setup,build,diff,verify,score,grind,locate,tool_list,triage,claim,submit`:
-the project loop and the worker loop in 5,904 bytes of tool list, against 9,230 bytes for all 21 tools. `--tools`
+the project loop and the worker loop in 6,110 bytes of tool list, against 9,436 bytes for all 21 tools. `--tools`
 names any subset; an unknown name stops the server with exit 2 and the list of tools.
 
 `rbit mcp` serves the commands as MCP tools over stdio, one JSON-RPC message per line. It
@@ -189,7 +191,7 @@ line and returns that command's JSON once, as compact text.
 | `repair` | `rbit repair`: drop saved preludes the build no longer needs |
 | `score`, `locate`, `behave`, `objdiff` | Per-function grades, library objects in a binary, behaviour checks, `objdiff.json` |
 | `space`, `gc` | `rbit space` and `rbit gc` with `dir`, `keep_days`, and for `gc` `images` and `dry_run` |
-| `grind` | `rbit grind` with `step`, `symbol`, `reference_object`, `family`, `limit`, `accept` |
+| `grind` | `rbit grind` with `step`, `symbol`, `reference_object`, `family`, `limit`, `stall`, `timeout`, `accept` |
 | `tool_list`, `tool_info`, `tool_install`, `tool_remove` | The catalog commands |
 | `schema` | `rbit schema project` or `catalog` |
 

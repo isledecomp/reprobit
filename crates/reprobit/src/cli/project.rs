@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::{Outcome, done};
 use crate::catalog::Catalog;
+use crate::limits::{Limits, Stop};
 use crate::project::{FILE, LOCK, Loaded, SCRATCH, Step};
 use crate::runner::Mode;
 use crate::{binary, build, grind as search, tools, verify as check};
@@ -19,7 +20,8 @@ pub(super) struct Search {
     pub(super) symbol: String,
     pub(super) reference_object: Option<PathBuf>,
     pub(super) families: Vec<String>,
-    pub(super) limit: usize,
+    /// The current prelude's compile counts as one attempt.
+    pub(super) limits: Limits,
     pub(super) accept: bool,
 }
 
@@ -124,7 +126,7 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
         symbol,
         reference_object,
         families,
-        limit,
+        limits,
         accept,
     } = wanted;
     let outcome = search::grind(
@@ -133,7 +135,7 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
         symbol,
         reference_object.as_deref(),
         families,
-        *limit,
+        *limits,
         *accept,
     )?;
     let text = match (&outcome.found, outcome.already_matches) {
@@ -157,8 +159,15 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
                 ))
         ),
         (None, false) => format!(
-            "Nothing matched {symbol} in {} candidates; raise --limit or try other families",
-            outcome.tried
+            "Nothing matched {symbol} in {} candidates; {}",
+            outcome.tried,
+            match outcome.stop {
+                Some(Stop::Budget) => "the budget ran out; raise --limit",
+                Some(Stop::Stall) =>
+                    "the distance stopped falling; raise --stall or try other families",
+                Some(Stop::Timeout) => "the search timed out; raise --timeout",
+                Some(Stop::Exhausted) | None => "no candidate is left; try other families",
+            }
         ),
     };
     Ok(Outcome {
