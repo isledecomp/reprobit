@@ -330,8 +330,22 @@
           "description": "A command of the compiler or of a listed tool: `cl`, `objdiff-cli:objdiff-cli`,\nor a path inside the compiler such as `Bin/CL.EXE`.",
           "type": "string"
         },
+        "reference-binary": {
+          "description": "A linked original to carve this step's functions from, relative to the\nproject, such as `reference/game.elf`, for a project with no per-object\noriginals. Needs `reference-symbols`; excludes `reference-object`. Only\n`rbit score` reads it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "reference-object": {
           "description": "The original object this step's object should equal, relative to the\nproject, such as `reference/obj/main.obj`. Only `rbit score` and the\nobjdiff configuration `rbit objdiff` writes read it; no step sees it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference-symbols": {
+          "description": "The symbol map of `reference-binary`, relative to the project: one function\nper line, as `name = 0xADDR; // size:0xNN` (splat `symbol_addrs.txt`) or\n`ADDR SIZE NAME` in hex.",
           "type": [
             "string",
             "null"

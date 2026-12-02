@@ -215,6 +215,17 @@ pub(crate) struct Step {
     /// objdiff configuration `rbit objdiff` writes read it; no step sees it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) reference_object: Option<String>,
+    /// A linked original to carve this step's functions from, relative to the
+    /// project, such as `reference/game.elf`, for a project with no per-object
+    /// originals. Needs `reference-symbols`; excludes `reference-object`. Only
+    /// `rbit score` reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) reference_binary: Option<String>,
+    /// The symbol map of `reference-binary`, relative to the project: one function
+    /// per line, as `name = 0xADDR; // size:0xNN` (splat `symbol_addrs.txt`) or
+    /// `ADDR SIZE NAME` in hex.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) reference_symbols: Option<String>,
 }
 
 /// One add-on rewrite: `<addon> rewrite <object> <args>…`.
@@ -309,6 +320,16 @@ impl Loaded {
         )?;
         let mut produced: Vec<&str> = Vec::new();
         for step in &project.steps {
+            ensure!(
+                step.reference_binary.is_some() == step.reference_symbols.is_some(),
+                "step {} needs both reference-binary and reference-symbols, or neither",
+                step.id
+            );
+            ensure!(
+                step.reference_binary.is_none() || step.reference_object.is_none(),
+                "step {} names both reference-object and reference-binary; pick one",
+                step.id
+            );
             for input in &step.inputs {
                 if let Some(built) = input.strip_prefix("build/") {
                     ensure!(

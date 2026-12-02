@@ -114,6 +114,8 @@ fn step(entry: Entry, root: &Path) -> Result<Step> {
         registers: BTreeMap::new(),
         rewrite: Vec::new(),
         reference_object: None,
+        reference_binary: None,
+        reference_symbols: None,
     })
 }
 
