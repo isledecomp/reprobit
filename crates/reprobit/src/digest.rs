@@ -1,6 +1,7 @@
 //! SHA-256 digests in the spellings `sha256sum` prints, so anyone can
 //! recompute a pin without reprobit.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -32,7 +33,21 @@ pub(crate) fn file(path: &Path) -> Result<String> {
 /// Every regular file below `root`, as sorted `/`-separated relative paths.
 /// Entries named in `skip` (at any depth) are left out.
 pub(crate) fn files(root: &Path, skip: &[&str]) -> Result<Vec<String>> {
+    walk(root, skip, false)
+}
+
+/// [`files`], also below symbolic links to directories. A directory reached
+/// again, such as through a link back to an ancestor, is listed once.
+pub(crate) fn files_through_links(root: &Path, skip: &[&str]) -> Result<Vec<String>> {
+    walk(root, skip, true)
+}
+
+fn walk(root: &Path, skip: &[&str], links: bool) -> Result<Vec<String>> {
     let mut found = Vec::new();
+    let mut seen = HashSet::new();
+    if links {
+        seen.insert(fs::canonicalize(root)?);
+    }
     let mut pending = vec![PathBuf::new()];
     while let Some(relative) = pending.pop() {
         let directory = root.join(&relative);
@@ -48,6 +63,10 @@ pub(crate) fn files(root: &Path, skip: &[&str]) -> Result<Vec<String>> {
             let kind = entry.file_type()?;
             if kind.is_dir() {
                 pending.push(path);
+            } else if links && kind.is_symlink() && entry.path().is_dir() {
+                if seen.insert(fs::canonicalize(entry.path())?) {
+                    pending.push(path);
+                }
             } else if kind.is_file() || entry.path().is_file() {
                 found.push(path.to_string_lossy().replace('\\', "/"));
             }

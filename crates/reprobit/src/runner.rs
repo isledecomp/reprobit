@@ -11,19 +11,23 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 
+use crate::project::Step;
 use crate::tools::{self, on_path};
 
+mod child;
 mod container;
 mod prefix;
 mod stage;
 
 pub(crate) use container::WINE_IMAGE;
-use container::daemon_ready;
+use container::{Container, daemon_ready};
 pub(crate) use stage::Stage;
+use stage::below_root;
 
 /// Where the stage is mounted inside a container.
 const MOUNT: &str = "/r";
@@ -134,49 +138,43 @@ impl Stage {
     /// `inside_toolchain` is false) and returns its combined log.
     pub(crate) fn run(
         &self,
-        id: &str,
+        step: &Step,
         program: &Path,
         inside_toolchain: bool,
         args: &[String],
         env: &BTreeMap<String, String>,
     ) -> Result<String> {
+        let id = &step.id;
+        let (root, below) = step.workdir()?;
+        let from = join(&below_root(self.root_spelling(root)), &below, '/');
         // Other catalog tools are host programs, so they get host paths.
         let mode = if inside_toolchain {
             &self.mode
         } else {
             &Mode::Host
         };
-        let args: Vec<String> = args.iter().map(|arg| self.expand(arg, mode)).collect();
+        let args: Vec<String> = args
+            .iter()
+            .map(|arg| self.expand(arg, mode, &from))
+            .collect();
         let mut env: BTreeMap<String, String> = env
             .iter()
-            .map(|(key, value)| (key.clone(), self.expand(value, mode)))
+            .map(|(key, value)| (key.clone(), self.expand(value, mode, &from)))
             .collect();
-        let relative = program
-            .strip_prefix(&self.toolchain)
-            .ok()
-            .filter(|_| inside_toolchain);
-        let program_logical = relative.map_or_else(
-            || program.to_string_lossy().into_owned(),
-            |relative| {
-                let joined = relative.to_string_lossy().replace('\\', "/");
-                let root = self.logical("TOOLCHAIN", mode);
-                if mode.dos() {
-                    format!("{root}\\{}", joined.replace('/', "\\"))
-                } else {
-                    format!("{root}/{joined}")
-                }
-            },
-        );
-        let build = self.build();
+        let program_logical = self.spelling(program, inside_toolchain, mode, &from);
+        let workdir = self.root.join(&from);
+        fs::create_dir_all(&workdir)?;
+        let mut contained = None;
         let mut command = match mode {
             Mode::Host => {
                 let mut command = tools::launch(program);
-                command.args(&args).current_dir(build);
+                command.args(&args).current_dir(&workdir);
                 command
             }
             Mode::Subst => {
                 let mut command = Command::new(&program_logical);
-                command.args(&args).current_dir(&self.paths.build);
+                let start = join(self.root_spelling(root), &below.replace('/', "\\"), '\\');
+                command.args(&args).current_dir(start);
                 command
             }
             Mode::Wine(wine) => {
@@ -194,19 +192,29 @@ impl Stage {
                 command
                     .arg(&program_logical)
                     .args(&args)
-                    .current_dir(&build);
+                    .current_dir(&workdir);
                 command
             }
             Mode::Wibo(wibo) => {
                 let mut command = Command::new(wibo);
-                command.arg(program).args(&args).current_dir(&build);
+                command.arg(program).args(&args).current_dir(&workdir);
                 command
             }
             Mode::Docker {
                 cli,
                 windows,
                 platform,
-            } => self.docker(cli, *windows, platform, &program_logical, &args, &env),
+            } => {
+                let container = Container {
+                    cli,
+                    windows: *windows,
+                    platform,
+                    name: container::name(),
+                };
+                let command = self.docker(&container, &from, &program_logical, &args, &env);
+                contained = Some(container);
+                command
+            }
         };
         if !matches!(mode, Mode::Docker { .. }) {
             command.envs(&env);
@@ -217,12 +225,25 @@ impl Stage {
             None
         };
         fs::create_dir_all(&self.logs)?;
-        let output = if matches!(mode, Mode::Docker { .. }) {
-            self.contained(command)
+        let limit = Duration::from_secs(step.timeout);
+        let finished = if let Some(container) = &contained {
+            self.contained(container, command, limit)
         } else {
-            command.stdin(Stdio::null()).output().map_err(Into::into)
+            child::run(command, None, limit)
         }
         .with_context(|| format!("cannot start {program_logical}"))?;
+        let Some(output) = finished else {
+            bail!(
+                "step {id} ran longer than its timeout of {} seconds under {} and was stopped; raise the step's `timeout` if it needs longer",
+                step.timeout,
+                mode.name()
+            );
+        };
+        self.logged(id, mode, &output)
+    }
+
+    /// Writes the step's log and fails when its program did.
+    fn logged(&self, id: &str, mode: &Mode, output: &std::process::Output) -> Result<String> {
         let log = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
@@ -239,6 +260,36 @@ impl Stage {
             );
         }
         Ok(log)
+    }
+
+    /// How the runner names `program`: below the toolchain root when it is
+    /// inside the toolchain, as its host path otherwise.
+    fn spelling(&self, program: &Path, inside_toolchain: bool, mode: &Mode, from: &str) -> String {
+        let relative = program
+            .strip_prefix(&self.toolchain)
+            .ok()
+            .filter(|_| inside_toolchain);
+        relative.map_or_else(
+            || program.to_string_lossy().into_owned(),
+            |relative| {
+                let joined = relative.to_string_lossy().replace('\\', "/");
+                let root = self.logical("TOOLCHAIN", mode, from);
+                if mode.dos() {
+                    format!("{root}\\{}", joined.replace('/', "\\"))
+                } else {
+                    format!("{root}/{joined}")
+                }
+            },
+        )
+    }
+}
+
+/// `base` and `rest` joined by `separator`, or `base` when `rest` is empty.
+fn join(base: &str, rest: &str, separator: char) -> String {
+    if rest.is_empty() {
+        base.to_owned()
+    } else {
+        format!("{base}{separator}{rest}")
     }
 }
 

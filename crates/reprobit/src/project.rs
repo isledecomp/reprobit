@@ -215,6 +215,17 @@ pub(crate) struct Step {
     /// objdiff configuration `rbit objdiff` writes read it; no step sees it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) reference_object: Option<String>,
+    /// Seconds the program may run before it is stopped and the step fails.
+    #[serde(default = "default_step_timeout")]
+    pub(crate) timeout: u64,
+    /// Where the program starts, as `source/…` or `build/…`; the build root
+    /// by default. Relative paths in `args` resolve from here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cwd: Option<String>,
+}
+
+pub(crate) const fn default_step_timeout() -> u64 {
+    600
 }
 
 /// One add-on rewrite: `<addon> rewrite <object> <args>…`.
@@ -230,6 +241,32 @@ pub(crate) struct Rewrite {
 
 impl Step {
     /// The `.obj` or `.o` file the step writes.
+    /// The logical root (`SOURCE` or `BUILD`) the program starts below, and
+    /// the `/`-separated path under it.
+    pub(crate) fn workdir(&self) -> Result<(&'static str, String)> {
+        let Some(cwd) = &self.cwd else {
+            return Ok(("BUILD", String::new()));
+        };
+        let trimmed = cwd.trim_end_matches('/');
+        let (root, rest) = trimmed.split_once('/').unwrap_or((trimmed, ""));
+        let root = match root {
+            "source" => "SOURCE",
+            "build" => "BUILD",
+            _ => bail!(
+                "step {} has cwd `{cwd}`; use a path below source/ or build/",
+                self.id
+            ),
+        };
+        ensure!(
+            !rest
+                .split('/')
+                .any(|part| part == ".." || part.contains('\\')),
+            "step {} has cwd `{cwd}`, which leaves its root",
+            self.id
+        );
+        Ok((root, rest.to_owned()))
+    }
+
     pub(crate) fn object(&self) -> Result<&str> {
         self.outputs
             .iter()

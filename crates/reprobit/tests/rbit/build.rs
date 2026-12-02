@@ -1,0 +1,222 @@
+//! Running steps: time limits, containers, one build at a time, the cache
+//! key, working directories, and headers behind linked directories.
+
+use std::fs;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::path::Path;
+use std::process::Stdio;
+use std::time::{Duration, Instant};
+
+use super::{World, succeeds};
+
+/// A project with one step, `compile.main`, whose extra settings are `step`
+/// and whose `[toolchain]` has the extra lines `toolchain`.
+fn project(toolchain: &str, step: &str, rest: &str) -> String {
+    format!(
+        r#"
+name = "demo"
+
+[toolchain]
+compiler = "fake-cc"
+{toolchain}
+
+[[step]]
+id = "compile.main"
+program = "cc"
+outputs = ["app.bin"]
+{step}
+
+[[target]]
+id = "app"
+artifact = "app.bin"
+reference = "reference/app.bin"
+{rest}
+"#
+    )
+}
+
+const COPY: &str = r#"args = ["${SOURCE}/main.c", "app.bin"]
+inputs = ["source/main.c"]"#;
+
+/// `world` with its fake compiler installed.
+fn installed(world: World) -> World {
+    succeeds(&world.rbit(&["setup"]));
+    world
+}
+
+fn executable(path: &Path, text: &str) {
+    fs::write(path, text).expect("write script");
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("make it executable");
+}
+
+/// BUILD-1: a program past its `timeout` is stopped and the step fails.
+#[test]
+fn build_1_a_step_that_runs_too_long_is_stopped() {
+    let world = installed(World::with_compiler(b"#!/bin/sh\nexec sleep 30\n", None));
+    world.edit(
+        "reprobit.toml",
+        &project("", &format!("{COPY}\ntimeout = 1"), ""),
+    );
+    let started = Instant::now();
+    let run = world.rbit(&["build"]);
+    assert_eq!(run.code, 2, "{}\n{}", run.json, run.stderr);
+    assert!(
+        started.elapsed() < Duration::from_secs(20),
+        "the step ran {:?}",
+        started.elapsed()
+    );
+    let error = run.json["error"].as_str().expect("error text");
+    assert!(error.contains("compile.main"), "{error}");
+}
+
+/// BUILD-2: a timed-out container step kills its container by name.
+#[test]
+fn build_2_a_contained_steps_container_stops_with_it() {
+    let world = installed(World::new());
+    let bin = world.temp.path().join("bin");
+    fs::create_dir_all(&bin).expect("bin dir");
+    let log = world.temp.path().join("docker.log");
+    executable(
+        &bin.join("docker"),
+        "#!/bin/sh\necho \"$@\" >> \"$DOCKER_LOG\"\ncase \"$1\" in run) exec sleep 30;; esac\nexit 0\n",
+    );
+    world.edit(
+        "reprobit.toml",
+        &project(
+            "runner = \"docker\"\nruns = \"linux-x86_64\"",
+            &format!("{COPY}\ntimeout = 1"),
+            "",
+        ),
+    );
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let run = world.rbit_env(
+        &[("PATH", &path), ("DOCKER_LOG", &log.to_string_lossy())],
+        &["build"],
+    );
+    assert_eq!(run.code, 2, "{}\n{}", run.json, run.stderr);
+    let calls = fs::read_to_string(&log).expect("docker was called");
+    let run_line = calls
+        .lines()
+        .find(|line| line.starts_with("run "))
+        .expect("a run call");
+    let words: Vec<&str> = run_line.split(' ').collect();
+    let name = words
+        .iter()
+        .position(|word| *word == "--name")
+        .map(|at| words[at + 1])
+        .expect("the container has a name");
+    assert!(
+        calls.lines().any(|line| line == format!("kill {name}")),
+        "no kill of {name} in:\n{calls}"
+    );
+}
+
+/// BUILD-3: a second build waits for the first instead of sharing its stage.
+#[test]
+fn build_3_one_build_at_a_time_per_project() {
+    let world = installed(World::with_compiler(
+        b"#!/bin/sh\necho start >> \"$STEP_LOG\"\nsleep 1\necho end >> \"$STEP_LOG\"\nwhile [ $# -gt 2 ]; do shift; done\ncp \"$1\" \"$2\"\n",
+        None,
+    ));
+    let log = world.temp.path().join("steps.log");
+    let spawn = || {
+        world
+            .command()
+            .env("STEP_LOG", &log)
+            .args(["--json", "build"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("rbit starts")
+    };
+    let (mut first, mut second) = (spawn(), spawn());
+    assert!(first.wait().expect("first build").success());
+    assert!(second.wait().expect("second build").success());
+    let lines: Vec<String> = fs::read_to_string(&log)
+        .expect("the step ran")
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    for pair in lines.chunks(2) {
+        assert_eq!(pair, ["start", "end"], "steps overlapped: {lines:?}");
+    }
+}
+
+/// BUILD-4: a `[paths]` change reruns the step.
+#[test]
+fn build_4_the_compilers_paths_key_the_step_cache() {
+    let world = installed(World::new());
+    world.edit("reprobit.toml", &project("", COPY, ""));
+    succeeds(&world.rbit(&["build"]));
+    assert_eq!(
+        succeeds(&world.rbit(&["build"]))["steps"][0]["cached"],
+        true,
+        "an unchanged build comes from the cache"
+    );
+    world.edit(
+        "reprobit.toml",
+        &project(
+            "",
+            COPY,
+            "[paths]\nsource = \"/src\"\nbuild = \"/out\"\ntoolchain = \"/tc\"\ntemp = \"/scratch\"",
+        ),
+    );
+    assert_eq!(
+        succeeds(&world.rbit(&["build"]))["steps"][0]["cached"],
+        false
+    );
+}
+
+/// BUILD-5: relative arguments resolve from the step's `cwd`.
+#[test]
+fn build_5_a_steps_working_directory() {
+    let world = installed(World::new());
+    fs::create_dir_all(world.project().join("sub")).expect("sub dir");
+    world.edit("sub/data.txt", "original program\n");
+    world.edit(
+        "reprobit.toml",
+        &project(
+            "",
+            "args = [\"data.txt\", \"${BUILD}/app.bin\"]\ninputs = [\"source/sub/data.txt\"]\ncwd = \"source/sub\"",
+            "",
+        ),
+    );
+    succeeds(&world.rbit(&["build"]));
+}
+
+/// BUILD-5: a `cwd` outside `source/` and `build/` is refused.
+#[test]
+fn build_5_a_cwd_outside_the_stage_is_refused() {
+    let world = installed(World::new());
+    world.edit(
+        "reprobit.toml",
+        &project("", &format!("{COPY}\ncwd = \"elsewhere\""), ""),
+    );
+    let run = world.rbit(&["build"]);
+    assert_eq!(run.code, 2, "{}\n{}", run.json, run.stderr);
+    let error = run.json["error"].as_str().expect("error text");
+    assert!(
+        error.contains("compile.main") && error.contains("elsewhere"),
+        "{error}"
+    );
+}
+
+/// BUILD-6: headers behind a linked directory are staged; a loop is walked once.
+#[test]
+fn build_6_headers_behind_a_linked_directory_are_staged() {
+    let world = installed(World::new());
+    let shared = world.temp.path().join("shared");
+    fs::create_dir_all(&shared).expect("shared dir");
+    fs::write(shared.join("x.h"), "int x;\n").expect("header");
+    symlink(&shared, world.project().join("inc")).expect("link to headers");
+    symlink(".", world.project().join("again")).expect("link back to the root");
+    world.edit(
+        "reprobit.toml",
+        &project("", "args = [\"${SOURCE}/inc/x.h\", \"app.bin\"]", ""),
+    );
+    succeeds(&world.rbit(&["build"]));
+}

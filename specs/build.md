@@ -1,0 +1,59 @@
+# Build
+
+`rbit build` runs a project's steps in a stage that shows the compiler fixed paths, and reuses
+a step's outputs when nothing it depends on changed. A step that never ends, two builds that
+share one stage, and a cache hit from a different setup each give a build that cannot be trusted.
+
+## BUILD-1 A Step That Runs Too Long Is Stopped
+
+A step whose program runs longer than its `timeout` seconds, 600 by default, is stopped, and the build fails with an error that names the step and the limit.
+
+Given a step whose program never exits and `timeout = 1`
+When `rbit --json build` runs
+Then it exits 2 within a few seconds with an error that names the step and says it ran longer than 1 second
+
+## BUILD-2 A Contained Step's Container Stops With It
+
+A step that runs in a container runs it under a name of its own, and a timed-out step stops that container as well as the container client.
+
+Given a project whose runner is `docker`, a container client that never exits, and `timeout = 1`
+When `rbit --json build` runs
+Then the build fails on the timeout
+And the client was asked to kill the container it was asked to run, by the same name
+
+## BUILD-3 One Build at a Time Per Project
+
+Commands that write a project's stage take a lock on its state directory, so a second build waits for the first instead of sharing its stage.
+
+Given two `rbit build` runs started together in one project
+When both finish
+Then both succeed
+And the step of one ran to its end before the step of the other started
+
+## BUILD-4 The Compiler's Paths Key the Step Cache
+
+A step's cache key includes the `[paths]` the compiler sees, so a changed path reruns the step.
+
+Given a project built once
+When its `[paths]` change and it builds again
+Then the step runs again instead of coming from the cache
+
+## BUILD-5 A Step's Working Directory
+
+A step's `cwd` names the stage directory its program starts in, as a `source/` or `build/` project path; without it, the program starts in the build directory.
+
+Given a step with `cwd = "source/sub"` whose program reads a path relative to that directory
+When `rbit --json build` runs
+Then the step succeeds
+
+Given a step whose `cwd` is outside `source/` and `build/`
+When `rbit --json build` runs
+Then it fails with an error that names the step and its `cwd`
+
+## BUILD-6 Headers Behind a Linked Directory Are Staged
+
+Header files the project reaches through a symbolic link to a directory are staged as if they sat in the project, and a link that loops back is staged once.
+
+Given a project whose header sits in a directory reached through a symbolic link, and a link back to the project root
+When `rbit --json build` runs a step that reads that header
+Then the step succeeds

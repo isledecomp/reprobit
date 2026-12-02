@@ -35,11 +35,17 @@ reference-object = "reference/obj/transform.obj"  # the original object, for rbi
 
 ## Steps
 
-Steps run in order, each in the build directory. `inputs` are `source/<path>` for project
+Steps run in order, each in the build directory unless `cwd` names another stage directory
+as `source/<path>` or `build/<path>`. `inputs` are `source/<path>` for project
 files or `build/<path>` for an earlier step's output; `outputs` are relative to the build
 root. `rbit` copies only declared sources, plus files whose extension is in `headers`
 (default `h`, `hh`, `hpp`, `hxx`, `inc`, `inl`), into the stage, so a step can never read an
-original binary. A step that declares a reference as an input is refused.
+original binary. Headers reached through a symbolic link to a directory are copied too. A step
+that declares a reference as an input is refused.
+
+A step whose program runs longer than `timeout` seconds (default 600) is stopped and fails;
+under `docker`, its container is killed with it. Builds of one project run one at a time: a
+second `rbit build` waits for the first, since both use the same stage and step cache.
 
 `args` and `env` expand four roots: `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}`, and `${TEMP}`,
 plus `${TOOLCHAIN_ROOTED}`, the toolchain path without its drive letter. How they are
@@ -47,7 +53,7 @@ spelled depends on the runner; see [runners](runners.md). Spelling them the same
 every machine is what keeps paths a compiler embeds in its output reproducible.
 
 `rbit build` reuses a step's outputs when its program, compiler content, arguments,
-environment, prelude, register renames, inputs, headers, and runner are unchanged. `rbit verify` never uses that cache.
+environment, prelude, register renames, inputs, headers, runner, `[paths]`, and `cwd` are unchanged. `rbit verify` never uses that cache.
 
 ### Reference Objects and Progress
 

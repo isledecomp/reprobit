@@ -103,34 +103,42 @@ impl Stage {
         self.root.join(below_root(&self.paths.build))
     }
 
+    /// The roots the compiler sees.
+    pub(crate) fn paths(&self) -> &Paths {
+        &self.paths
+    }
+
     /// The runner in use.
     pub(crate) fn mode(&self) -> &Mode {
         &self.mode
     }
 
-    /// The compiler-visible spelling of the root named `name` (`SOURCE`,
-    /// `BUILD`, `TOOLCHAIN`, or `TEMP`).
-    pub(super) fn logical(&self, name: &str, mode: &Mode) -> String {
-        let logical = match name {
+    /// The declared spelling of the root named `name` (`SOURCE`, `BUILD`,
+    /// `TOOLCHAIN`, or `TEMP`).
+    pub(super) fn root_spelling(&self, name: &str) -> &str {
+        match name {
             "SOURCE" => &self.paths.source,
             "BUILD" => &self.paths.build,
             "TOOLCHAIN" => &self.paths.toolchain,
             _ => &self.paths.temp,
-        };
+        }
+    }
+
+    /// The compiler-visible spelling of the root named `name` for a program
+    /// started in `from`, a stage directory below the stage root.
+    pub(super) fn logical(&self, name: &str, mode: &Mode, from: &str) -> String {
+        let logical = self.root_spelling(name);
         if mode.dos() {
-            return logical.clone();
+            return logical.to_owned();
         }
         let below = below_root(logical);
         if matches!(mode, Mode::Docker { .. }) {
             return format!("{MOUNT}/{below}");
         }
-        // Relative to the build directory, the working directory of every
-        // step: identical on every machine, and never mistaken for a `/x`
-        // switch by DOS-style command lines.
-        let depth = below_root(&self.paths.build)
-            .split('/')
-            .filter(|part| !part.is_empty())
-            .count();
+        // Relative to the step's working directory: identical on every
+        // machine, and never mistaken for a `/x` switch by DOS-style command
+        // lines.
+        let depth = from.split('/').filter(|part| !part.is_empty()).count();
         let up = vec![".."; depth].join("/");
         if below.is_empty() {
             up
@@ -142,16 +150,16 @@ impl Stage {
     /// Expands `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}`, `${TEMP}`, and
     /// `${TOOLCHAIN_ROOTED}` (the toolchain root without its drive, the
     /// spelling classic MSVC environments use).
-    pub(crate) fn expand(&self, text: &str, mode: &Mode) -> String {
-        let toolchain = self.logical("TOOLCHAIN", mode);
+    pub(crate) fn expand(&self, text: &str, mode: &Mode, from: &str) -> String {
+        let toolchain = self.logical("TOOLCHAIN", mode, from);
         let rooted = toolchain
             .split_once(':')
             .map_or(toolchain.as_str(), |(_, rest)| rest)
             .to_owned();
         text.replace("${TOOLCHAIN_ROOTED}", &rooted)
-            .replace("${SOURCE}", &self.logical("SOURCE", mode))
-            .replace("${BUILD}", &self.logical("BUILD", mode))
+            .replace("${SOURCE}", &self.logical("SOURCE", mode, from))
+            .replace("${BUILD}", &self.logical("BUILD", mode, from))
             .replace("${TOOLCHAIN}", &toolchain)
-            .replace("${TEMP}", &self.logical("TEMP", mode))
+            .replace("${TEMP}", &self.logical("TEMP", mode, from))
     }
 }

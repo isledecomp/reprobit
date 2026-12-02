@@ -287,6 +287,13 @@
             "type": "string"
           }
         },
+        "cwd": {
+          "description": "Where the program starts, as `source/…` or `build/…`; the build root\nby default. Relative paths in `args` resolve from here.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "env": {
           "description": "Extra environment, with the same placeholders as `args`.",
           "type": "object",
@@ -353,6 +360,13 @@
           "items": {
             "$ref": "#/$defs/Rewrite"
           }
+        },
+        "timeout": {
+          "description": "Seconds the program may run before it is stopped and the step fails.",
+          "type": "integer",
+          "format": "uint64",
+          "default": 600,
+          "minimum": 0
         }
       },
       "additionalProperties": false,

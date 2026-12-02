@@ -61,8 +61,8 @@ pub(crate) struct Tool {
     /// Command names mapped to paths inside the install.
     #[serde(default)]
     pub(crate) bin: BTreeMap<String, String>,
-    /// Environment for the tool's commands. `{toolchain}` and `{temp}` expand
-    /// to the compiler-visible spellings of those roots.
+    /// Environment for the tool's commands, with the placeholders a step's
+    /// `env` takes, such as `${TOOLCHAIN}` and `${TEMP}`.
     #[serde(default)]
     pub(crate) env: BTreeMap<String, String>,
     /// Arguments that force-include a header, with `{}` for its path, such as

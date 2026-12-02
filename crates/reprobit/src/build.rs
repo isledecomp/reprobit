@@ -117,6 +117,7 @@ pub(crate) fn run(loaded: &Loaded, stage_root: &Path, cache: bool) -> Result<Bui
     let catalog = Catalog::load()?;
     let compiler = compiler(loaded, &catalog)?;
     let project = &loaded.project;
+    let _lock = project_lock(loaded)?;
     let (stage, headers) = stage(loaded, &compiler, stage_root)?;
     let mut receipts = Vec::new();
     let total = project.steps.len();
@@ -144,6 +145,31 @@ pub(crate) fn run(loaded: &Loaded, stage_root: &Path, cache: bool) -> Result<Bui
         compiler,
         receipts,
     })
+}
+
+/// Holds the project's state directory for one build. Builds share the step
+/// cache and, for one command, one stage, so a second build waits here.
+fn project_lock(loaded: &Loaded) -> Result<fs::File> {
+    let state = loaded.state();
+    fs::create_dir_all(&state)?;
+    let path = state.join("lock");
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .with_context(|| format!("cannot open {}", path.display()))?;
+    match file.try_lock() {
+        Ok(()) => {}
+        Err(fs::TryLockError::WouldBlock) => {
+            ui::note("Waiting for another rbit build in this project to finish");
+            file.lock()?;
+        }
+        Err(fs::TryLockError::Error(error)) => {
+            return Err(error).with_context(|| format!("cannot lock {}", path.display()));
+        }
+    }
+    Ok(file)
 }
 
 /// Runs one step, optionally with a replacement prelude, into `stage`.
@@ -184,6 +210,7 @@ pub(crate) fn run_step(
             "prelude": step.prelude.as_ref().map(Prelude::render), "registers": step.registers, "rbit": env!("CARGO_PKG_VERSION"),
             "rewrite": step.rewrite, "addons": addons.iter().map(|addon| &addon.tree).collect::<Vec<_>>(),
             "inputs": inputs, "headers": headers, "runner": stage.mode().name(), "outputs": step.outputs,
+            "paths": stage.paths(), "cwd": step.cwd,
         })
         .to_string()
         .as_bytes(),
@@ -212,7 +239,7 @@ pub(crate) fn run_step(
                 fs::create_dir_all(parent)?;
             }
         }
-        stage.run(&step.id, &program, inside, &args, &env)?;
+        stage.run(step, &program, inside, &args, &env)?;
         if !step.registers.is_empty() {
             let path = build.join(step.object()?);
             let renamed = rewrite::rename_object(fs::read(&path)?, &step.registers)
@@ -345,7 +372,7 @@ pub(crate) fn sources(loaded: &Loaded) -> Result<(String, Vec<String>)> {
     let wanted = &loaded.project.headers;
     let mut listing = String::new();
     let mut files: Vec<String> = Vec::new();
-    for relative in digest::files(&loaded.root, &skip)? {
+    for relative in digest::files_through_links(&loaded.root, &skip)? {
         let extension = relative
             .rsplit('.')
             .next()

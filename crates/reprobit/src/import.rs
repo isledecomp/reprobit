@@ -113,6 +113,8 @@ fn step(entry: Entry, root: &Path) -> Result<Step> {
         prelude: None,
         registers: BTreeMap::new(),
         rewrite: Vec::new(),
+        timeout: crate::project::default_step_timeout(),
+        cwd: None,
         reference_object: None,
     })
 }

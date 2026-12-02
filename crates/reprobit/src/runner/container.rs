@@ -2,13 +2,15 @@
 //! tar stream that carries the stage in and the build tree out.
 
 use std::collections::BTreeMap;
-use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 
+use super::child;
+use super::prefix::best_effort;
 use super::stage::{below_root, drive};
 use super::{MOUNT, Stage};
 use crate::ui;
@@ -26,52 +28,69 @@ RUN wineboot --init >/dev/null 2>&1 && wineserver -w && test -f /wine/system.reg
 const LINUX_IMAGE: &str =
     "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e";
 
+/// One container run: the CLI, what it emulates, and the name it runs under.
+pub(super) struct Container<'a> {
+    pub(super) cli: &'a Path,
+    pub(super) windows: bool,
+    pub(super) platform: &'a str,
+    pub(super) name: String,
+}
+
 impl Stage {
     /// Runs a container that reads the stage as a tar on stdin, writes the
     /// build tree back as a tar on stdout, and logs on stderr. VM file
     /// sharing on macOS can show a container a stale view of a
     /// host directory that changed between runs, so the writable stage never
-    /// crosses a bind mount.
-    pub(super) fn contained(&self, mut command: Command) -> Result<Output> {
+    /// crosses a bind mount. Returns `None` when it ran past `limit`; the
+    /// container named `name` is then killed too, since killing the client
+    /// alone leaves it running.
+    pub(super) fn contained(
+        &self,
+        container: &Container<'_>,
+        command: Command,
+        limit: Duration,
+    ) -> Result<Option<Output>> {
         let mut stage = tar::Builder::new(Vec::new());
         stage.append_dir_all(".", &self.root)?;
         let stage = stage.into_inner()?;
-        let mut child = command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        let mut stdin = child.stdin.take().context("container stdin")?;
-        let writer = std::thread::spawn(move || stdin.write_all(&stage));
-        let mut output = child.wait_with_output()?;
-        let written = writer
-            .join()
-            .map_err(|_| anyhow::anyhow!("the stage writer panicked"))?;
-        // A container that failed may stop reading early; its status says why.
-        if output.status.success() {
-            written?;
-        }
+        let Some(mut output) = child::run(command, Some(stage), limit)? else {
+            best_effort(Command::new(container.cli).args(["kill", &container.name]));
+            return Ok(None);
+        };
         if !output.stdout.is_empty() {
             tar::Archive::new(output.stdout.as_slice()).unpack(&self.root)?;
         }
         output.stdout.clear();
-        Ok(output)
+        Ok(Some(output))
     }
 
     pub(super) fn docker(
         &self,
-        cli: &Path,
-        windows: bool,
-        platform: &str,
+        container: &Container<'_>,
+        from: &str,
         program: &str,
         args: &[String],
         env: &BTreeMap<String, String>,
     ) -> Command {
+        let Container {
+            cli,
+            windows,
+            platform,
+            name,
+        } = container;
+        let windows = *windows;
         let mut command = Command::new(cli);
         let mount = |host: &Path, inside: String, mode: &str| {
             format!("{}:{MOUNT}/{inside}:{mode}", host.display())
         };
-        command.args(["run", "--rm", "--platform", platform]);
+        command.args([
+            "run",
+            "--rm",
+            "--name",
+            name.as_str(),
+            "--platform",
+            platform,
+        ]);
         command.arg("-i");
         command.arg("-v").arg(mount(
             &self.toolchain,
@@ -86,8 +105,9 @@ impl Stage {
             };
             command.arg("-e").arg(format!("{key}={value}"));
         }
-        // `$0` is the build tree below the mount; the program's output goes
-        // to stderr because stdout carries the build tree back.
+        // `$0` is the build tree below the mount and `$1` the step's working
+        // directory; the program's output goes to stderr because stdout
+        // carries the build tree back.
         let launch = if windows {
             let letter = drive(&self.paths).unwrap_or('r');
             command.arg(WINE_IMAGE);
@@ -97,13 +117,24 @@ impl Stage {
             String::new()
         };
         command.args(["sh", "-c"]).arg(format!(
-            "tar -x -f - -C {MOUNT} && cd \"{MOUNT}/$0\" && {launch} \"$@\" >&2; status=$?; \
+            "tar -x -f - -C {MOUNT} && cd \"{MOUNT}/$1\" && shift && {launch} \"$@\" >&2; status=$?; \
              cd {MOUNT} && tar -c -f - \"$0\"; exit $status"
         ));
-        command.arg(below_root(&self.paths.build));
+        command.arg(below_root(&self.paths.build)).arg(from);
         command.arg(program).args(args);
         command
     }
+}
+
+/// A container name no other run on this machine uses: this process and a
+/// count of its containers.
+pub(super) fn name() -> String {
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+    format!(
+        "reprobit-{}-{}",
+        std::process::id(),
+        COUNT.fetch_add(1, Ordering::Relaxed)
+    )
 }
 
 /// How long `docker info` may take before the daemon counts as unreachable.

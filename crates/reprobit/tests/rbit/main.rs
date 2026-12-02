@@ -14,6 +14,8 @@ use tempfile::TempDir;
 
 #[cfg(unix)]
 mod behave;
+#[cfg(unix)]
+mod build;
 mod errors;
 mod locate;
 mod mcp;
@@ -62,9 +64,6 @@ impl World {
     /// A world whose catalog pins the fake compiler with `sha256`, or with
     /// its real digest when `None`.
     fn with_pin(sha256: Option<&str>) -> Self {
-        let temp = tempfile::tempdir().expect("temp dir");
-        let mirror = temp.path().join("mirror");
-        fs::create_dir_all(&mirror).expect("mirror dir");
         // Copies its last two arguments, so forced-include flags change nothing.
         let script: &[u8] = if cfg!(windows) {
             concat!(
@@ -76,6 +75,14 @@ impl World {
         } else {
             b"#!/bin/sh\nwhile [ $# -gt 2 ]; do shift; done\ncp \"$1\" \"$2\"\n"
         };
+        Self::with_compiler(script, sha256)
+    }
+
+    /// A world whose fake compiler is `script`, pinned with `sha256` or its real digest.
+    fn with_compiler(script: &[u8], sha256: Option<&str>) -> Self {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let mirror = temp.path().join("mirror");
+        fs::create_dir_all(&mirror).expect("mirror dir");
         fs::write(mirror.join(COMPILER), script).expect("compiler script");
         let pin = sha256.map_or_else(|| hex::encode(Sha256::digest(script)), str::to_owned);
         let catalog = format!(

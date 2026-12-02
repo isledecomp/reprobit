@@ -103,7 +103,7 @@ impl Drop for SubstGuard {
 
 /// Runs a cleanup command whose failure leaves nothing worse than before,
 /// so it is only reported.
-fn best_effort(command: &mut Command) {
+pub(super) fn best_effort(command: &mut Command) {
     if let Err(error) = command.stdout(Stdio::null()).stderr(Stdio::null()).status() {
         ui::note(&format!(
             "cleanup {} did not run: {error}",

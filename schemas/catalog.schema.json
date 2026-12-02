@@ -239,7 +239,7 @@
           "default": {}
         },
         "env": {
-          "description": "Environment for the tool's commands. `{toolchain}` and `{temp}` expand\nto the compiler-visible spellings of those roots.",
+          "description": "Environment for the tool's commands, with the placeholders a step's\n`env` takes, such as `${TOOLCHAIN}` and `${TEMP}`.",
           "type": "object",
           "additionalProperties": {
             "type": "string"
