@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::binary::{self, Function};
 
+pub(crate) mod carve;
 mod distance;
 
 /// How one function compares with its reference.
@@ -80,31 +81,72 @@ pub(crate) fn score(reference: &[u8], built: &[u8], symbols: &[String]) -> Resul
     let mut scored = Vec::with_capacity(names.len());
     for name in names {
         let wanted = binary::function(reference, &name).context("in the reference object")?;
-        scored.push(match binary::function(built, &name) {
-            Ok(got) => {
-                let (left, right) = masked_pair(&wanted, &got);
-                let (grade, matching_percent) = grade(&wanted, &got, &left, &right);
-                let (distance, max_distance) = match (bitness, grade) {
-                    (None, _) => (None, None),
-                    (Some(bits), Grade::Exact | Grade::Reloc) => {
-                        (Some(0), Some(distance::max(bits, &left)))
-                    }
-                    (Some(bits), _) => distance::between(bits, &left, &right)
-                        .map_or((None, None), |(at, max)| (Some(at), Some(max))),
-                };
-                Scored {
-                    size: Some(got.bytes.len()),
-                    matching_percent,
-                    distance,
-                    max_distance,
-                    grade,
-                    ..missing(name, &wanted, bitness)
-                }
-            }
-            Err(_) => missing(name, &wanted, bitness),
-        });
+        let got = binary::function(built, &name).ok();
+        scored.push(compared(name, &wanted, got, bitness, false));
     }
     Ok(total(scored))
+}
+
+/// Grades the functions `built` defines that `map` places in the linked binary
+/// `image`, each against the bytes carved at its address. `symbols` narrows them
+/// when not empty. A function the map omits is not graded.
+pub(crate) fn score_linked(
+    image: &[u8],
+    map: &carve::SymbolMap,
+    built: &[u8],
+    symbols: &[String],
+) -> Result<Summary> {
+    let image = object::File::parse(image).context("in the reference binary")?;
+    let bitness = bitness(built)?;
+    let mut scored = Vec::new();
+    for name in binary::functions(built).context("in the built object")? {
+        let Some(place) = map.get(&name) else {
+            continue;
+        };
+        if !symbols.is_empty() && !symbols.contains(&name) {
+            continue;
+        }
+        let got = binary::function(built, &name).context("in the built object")?;
+        let size = match place.size {
+            Some(size) => size,
+            None => u64::try_from(got.bytes.len())?,
+        };
+        let wanted = carve::carve(&image, place.address, size)
+            .with_context(|| format!("carving {name} from the reference binary"))?;
+        scored.push(compared(name, &wanted, Some(got), bitness, true));
+    }
+    Ok(total(scored))
+}
+
+/// `name` graded: `wanted` against `got`, or missing when the build lacks it. A
+/// `linked` reference carries no relocations, so equal instructions around the
+/// fields the build relocates count as `reloc`.
+fn compared(
+    name: String,
+    wanted: &Function,
+    got: Option<Function>,
+    bitness: Option<u32>,
+    linked: bool,
+) -> Scored {
+    let Some(got) = got else {
+        return missing(name, wanted, bitness);
+    };
+    let (left, right) = masked_pair(wanted, &got);
+    let (grade, matching_percent) = grade(wanted, &got, &left, &right, linked);
+    let (distance, max_distance) = match (bitness, grade) {
+        (None, _) => (None, None),
+        (Some(bits), Grade::Exact | Grade::Reloc) => (Some(0), Some(distance::max(bits, &left))),
+        (Some(bits), _) => distance::between(bits, &left, &right)
+            .map_or((None, None), |(at, max)| (Some(at), Some(max))),
+    };
+    Scored {
+        size: Some(got.bytes.len()),
+        matching_percent,
+        distance,
+        max_distance,
+        grade,
+        ..missing(name, wanted, bitness)
+    }
 }
 
 /// Grades every function of `reference` as missing, for a unit not built yet.
@@ -140,7 +182,7 @@ fn bitness(object_bytes: &[u8]) -> Result<Option<u32>> {
     use object::{Architecture, Object as _};
     Ok(
         match object::File::parse(object_bytes)
-            .context("in the reference object")?
+            .context("in the object")?
             .architecture()
         {
             Architecture::I386 => Some(32),
@@ -199,11 +241,17 @@ fn masked_pair(wanted: &Function, got: &Function) -> (Vec<u8>, Vec<u8>) {
     (masked(wanted, &fields), masked(got, &fields))
 }
 
-fn grade(wanted: &Function, got: &Function, left: &[u8], right: &[u8]) -> (Grade, f64) {
+fn grade(
+    wanted: &Function,
+    got: &Function,
+    left: &[u8],
+    right: &[u8],
+    linked: bool,
+) -> (Grade, f64) {
     if wanted == got {
         return (Grade::Exact, 100.0);
     }
-    if left == right && wanted.relocated == got.relocated {
+    if left == right && (linked || wanted.relocated == got.relocated) {
         return (Grade::Reloc, 100.0);
     }
     let length = left.len().max(right.len());

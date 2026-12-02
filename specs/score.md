@@ -59,3 +59,43 @@ A project-wide score grades each unit's object from the newer of the `rbit build
 Given a unit built once by `rbit build` with a function that differs
 When its source is changed to match and `rbit verify` rebuilds it
 Then `rbit score` grades the function `exact` and exits 0
+
+## SCORE-7 Functions Carved From a Linked Binary
+
+A step that names `reference-binary` and `reference-symbols` is graded against the functions of a linked binary: each function the step's object defines and the symbol map lists is compared with the bytes at the mapped address range, and the fields the object relocates are cleared on both sides, as an object reference's are.
+
+Given a step whose built MIPS object holds `_exact`, `_linked` (a `jal` carrying a relocation) and `_off`, and a linked ELF whose map places each of them
+When `rbit score` runs
+Then `_exact` is `exact`, `_linked` is `reloc` though the linker filled in its jump target, and `_off` is `different` with `reference_size` the mapped size
+
+Given an object function the map does not list
+When `rbit score` runs
+Then that function is not graded
+
+## SCORE-8 Symbol Map Formats
+
+`reference-symbols` reads `name = 0xADDR; // size:0xNN` lines (splat `symbol_addrs.txt`) and `ADDR SIZE NAME` lines in hex; blank lines and `#` or `//` comments are ignored.
+
+Given the same two functions listed once in each format
+When `rbit score` runs on each
+Then both runs grade the same functions the same way
+
+Given a splat line without `size:`
+When `rbit score` runs
+Then the function is carved to the length of the built function
+
+## SCORE-9 Linked Scores Feed the Regression Gate
+
+A linked-binary score records matches in `reprobit.matched` like an object score does.
+
+Given a linked-binary step whose function matched in an earlier score
+When the build changes that function and `rbit score --regressions` runs
+Then the function carries `regressed: true` and the run exits 1
+
+## SCORE-10 A Linked Reference Needs Its Map
+
+A step names both `reference-binary` and `reference-symbols` or neither, and does not also name `reference-object`.
+
+Given a step with `reference-binary` and no `reference-symbols`, or with `reference-object` as well
+When any `rbit` command opens the project
+Then it fails and names the step
