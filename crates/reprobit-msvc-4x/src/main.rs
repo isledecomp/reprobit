@@ -14,27 +14,13 @@
 //! - `rbit-msvc-4x propose <built> <reference> <name>`
 //! - `rbit-msvc-4x equivalent <built> <reference> <name>`
 
-#[cfg(test)]
-mod cases;
-mod coff;
-mod correspond;
-mod equivalent;
-mod exchange;
-mod layout;
-mod region;
-mod rename;
-mod reorder;
-mod schedule;
-mod search;
-
 use std::io::Write as _;
 use std::process::ExitCode;
 use std::{env, fs};
 
 use anyhow::{Context, Result, bail};
+use reprobit_check::REWRITES;
 use reprobit_common::addon::{EQUIVALENT, PROPOSE, REWRITE};
-
-use crate::coff::Coff;
 
 #[expect(
     clippy::print_stderr,
@@ -50,7 +36,7 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: rbit-msvc-4x rewrite <object> <rewrite>… | rbit-msvc-4x propose <built> <reference> <name> | rbit-msvc-4x equivalent <built> <reference> <name>, where each <rewrite> is schedule --symbol <name> --order <i,j,…>, rename --symbol <name> --map <i:from:to,…>, exchange --symbol <name> --at <i[:fields],…>, or region --symbol <name> --rewrite <i,j,…[/i:from:to,…]>";
+const USAGE: &str = "usage: rbit-msvc-4x rewrite <object> <rewrite>… | rbit-msvc-4x propose <built> <reference> <name> | rbit-msvc-4x equivalent <built> <reference> <name>, where each <rewrite> is ";
 
 fn run(args: &[String]) -> Result<()> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -58,18 +44,13 @@ fn run(args: &[String]) -> Result<()> {
         [REWRITE, object, rewrites @ ..] if !rewrites.is_empty() && rewrites.len() % 5 == 0 => {
             let mut bytes = fs::read(object).with_context(|| format!("cannot read {object}"))?;
             for rewrite in rewrites.chunks(5) {
-                apply(&mut bytes, rewrite)?;
+                reprobit_check::rewrite(&mut bytes, rewrite)?;
             }
             fs::write(object, bytes).with_context(|| format!("cannot write {object}"))
         }
         [PROPOSE, built, reference, symbol] => {
             let (built, reference) = (fs::read(built)?, fs::read(reference)?);
-            let wanted = Coff::parse(&reference)?.function(symbol)?.bytes;
-            let proposals = if Coff::parse(&built)?.function(symbol)?.bytes == wanted {
-                Vec::new()
-            } else {
-                search::search(&built, &reference, symbol, search::CHAIN)?
-            };
+            let proposals = reprobit_check::propose(&built, &reference, symbol)?;
             writeln!(std::io::stdout(), "{}", serde_json::to_string(&proposals)?)?;
             Ok(())
         }
@@ -77,53 +58,15 @@ fn run(args: &[String]) -> Result<()> {
             let built = fs::read(built).with_context(|| format!("cannot read {built}"))?;
             let reference =
                 fs::read(reference).with_context(|| format!("cannot read {reference}"))?;
-            let ours = Coff::parse(&built)?.function(symbol)?;
-            let theirs = Coff::parse(&reference)?.function(symbol)?;
             // A refusal is the verdict, with its reason; only unreadable
             // input fails the command.
-            let verdict = match equivalent::check(&ours, &theirs) {
-                Ok(()) => serde_json::json!({ "equivalent": true }),
-                Err(error) => {
-                    serde_json::json!({ "equivalent": false, "reason": format!("{error:#}") })
-                }
+            let verdict = match reprobit_check::equivalent(&built, &reference, symbol)? {
+                None => serde_json::json!({ "equivalent": true }),
+                Some(reason) => serde_json::json!({ "equivalent": false, "reason": reason }),
             };
             writeln!(std::io::stdout(), "{verdict}")?;
             Ok(())
         }
-        _ => bail!(USAGE),
+        _ => bail!("{USAGE}{REWRITES}"),
     }
-}
-
-/// Applies one rewrite, `<name> --symbol <symbol> <flag> <value>`, to the
-/// object in `bytes`.
-fn apply(bytes: &mut Vec<u8>, rewrite: &[&str]) -> Result<()> {
-    let [name, "--symbol", symbol, flag, value] = rewrite else {
-        bail!(USAGE);
-    };
-    let function = Coff::parse(bytes)?.function(symbol)?;
-    let code = match (*name, *flag) {
-        ("schedule", "--order") => {
-            let order = value
-                .split(',')
-                .map(|item| {
-                    item.trim()
-                        .parse::<usize>()
-                        .with_context(|| format!("{item} is not an instruction index"))
-                })
-                .collect::<Result<Vec<_>>>()?;
-            return reorder::reorder(bytes, symbol, &order);
-        }
-        ("rename", "--map") => {
-            *bytes = rename::apply(bytes, &function, &rename::parse(value)?)?;
-            return Ok(());
-        }
-        ("region", "--rewrite") => {
-            *bytes = region::apply(bytes, &function, &region::parse(value)?)?;
-            return Ok(());
-        }
-        ("exchange", "--at") => exchange::apply(&function, &exchange::parse(value)?)?,
-        _ => bail!(USAGE),
-    };
-    bytes[function.file..function.file + code.len()].copy_from_slice(&code);
-    Ok(())
 }

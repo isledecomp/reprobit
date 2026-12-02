@@ -1,0 +1,16 @@
+[package]
+name = "reprobit-check"
+version = "0.5.0"
+description = "ReproBit's checkers for MSVC 4.x objects: reorders, renames and exchanges of instructions that are proved to keep their behaviour, and the translation validation of a build against its reference."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+iced-x86.workspace = true
+reprobit-common.workspace = true

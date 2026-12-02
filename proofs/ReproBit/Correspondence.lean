@@ -9,7 +9,7 @@ graph. At each point, the old instruction reads `reads` and writes
 old one on the values of the writes in `kept`. `σ p` lists pairs `(n, o)`:
 on reaching `p`, the new program's location `n` holds the value of the old
 program's location `o`. The checker in
-`crates/reprobit-msvc-4x/src/correspond.rs` computes `σ` as a fixpoint over
+`crates/reprobit-check/src/correspond.rs` computes `σ` as a fixpoint over
 the graph and checks `Checked`.
 -/
 

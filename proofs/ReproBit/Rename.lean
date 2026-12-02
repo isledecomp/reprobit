@@ -2,7 +2,7 @@ import ReproBit.Check
 
 /-!
 A decidable checker for one renamed instruction, as `rename` in
-`crates/reprobit-msvc-4x/src/rename.rs` grades it before and after encoding.
+`crates/reprobit-check/src/rename.rs` grades it before and after encoding.
 `renameOk` accepts when `esp` is neither renamed nor a target, every renamed
 register is named by an operand, `rho` keeps the locations the instruction
 uses apart, and the new form reads and writes exactly `rho` of the old

@@ -67,7 +67,7 @@ Each instruction has a read list and a write list.
   for every pair `p` before `q` in `π`, `p < q` or `conflictb` is false.
   `reorderOk_sound`: if it returns `true`, the reordered program
   `π.map (P[·]!)` computes the same final state as `P` from every initial
-  state. `schedule::check` in `crates/reprobit-msvc-4x/src/schedule.rs` is this
+  state. `schedule::check` in `crates/reprobit-check/src/schedule.rs` is this
   function over the add-on's footprints. A differential test ties the two
   (PROOF-2): the Rust test grades 400 seeded footprint cases with
   `schedule::check` and requires `proofs/Tests/reorder.cases` to hold its
@@ -126,7 +126,7 @@ program's location `o`.
   program finishes whenever the old one does, with equal observed registers.
   `rename_sound` specialises it to a point with only identity pairs.
 
-`correspond::check` in `crates/reprobit-msvc-4x/src/correspond.rs` computes
+`correspond::check` in `crates/reprobit-check/src/correspond.rs` computes
 `σ` over the general registers and flags as the greatest fixpoint, met by
 intersection at joins, from identity pairs at the function's start and at
 each place another section enters; `run_agrees` covers a run from any of
@@ -187,7 +187,7 @@ Memory and x87 state are never renamed, and every form here writes them
 with the same values. Calls are modelled by the calling convention, as in
 Theorem 1.
 
-## Theorem 4: Translation Validation (`crates/reprobit-msvc-4x/src/equivalent.rs`)
+## Theorem 4: Translation Validation (`crates/reprobit-check/src/equivalent.rs`)
 
 Where a build's bytes cannot match its reference's, `rbit-msvc-4x equivalent`
 checks Theorem 3's premises with the build as the old program and the

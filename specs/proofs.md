@@ -15,7 +15,7 @@ And no `lean-toolchain` sits under `proofs/`
 
 ## PROOF-2 The Reorder Checker Agrees With `reorderOk`
 
-`schedule::check` in `reprobit-msvc-4x` and Lean's `reorderOk` decide the same thing, so the proof covers the Rust checker only while their verdicts agree. A Rust test generates footprint cases from a fixed seed, grades each with `schedule::check`, and requires the result to equal `proofs/Tests/reorder.cases`, which `REPROBIT_BLESS=1` rewrites; `lake test` grades every case in that file with `reorderOk` and fails on any verdict that differs. A Rust edit that changes a verdict fails the Rust test, and blessing it fails `lake test`.
+`schedule::check` in `reprobit-check` and Lean's `reorderOk` decide the same thing, so the proof covers the Rust checker only while their verdicts agree. A Rust test generates footprint cases from a fixed seed, grades each with `schedule::check`, and requires the result to equal `proofs/Tests/reorder.cases`, which `REPROBIT_BLESS=1` rewrites; `lake test` grades every case in that file with `reorderOk` and fails on any verdict that differs. A Rust edit that changes a verdict fails the Rust test, and blessing it fails `lake test`.
 
 Given the generated cases, including orders that repeat or drop an index and orders that invert conflicting pairs
 When the Rust test runs
@@ -27,7 +27,7 @@ Then `reorderOk` gives every case the verdict the file records, and a changed ve
 
 ## PROOF-3 The Correspondence Checker Agrees With `correspondOk`
 
-`correspond::check` in `reprobit-msvc-4x` computes `σ` as a fixpoint and checks reads and exits; Lean's `correspondOk` computes the same fixpoint over the same points and checks them, and `correspondOk_sound` proves that its acceptance gives `Checked`, the hypothesis of `run_agrees`. A Rust test grades seeded point graphs with `correspond::check` and requires `proofs/Tests/correspond.cases` to hold its verdicts, which `REPROBIT_BLESS=1` rewrites; `lake test` grades every case with `correspondOk` and fails on any verdict that differs.
+`correspond::check` in `reprobit-check` computes `σ` as a fixpoint and checks reads and exits; Lean's `correspondOk` computes the same fixpoint over the same points and checks them, and `correspondOk_sound` proves that its acceptance gives `Checked`, the hypothesis of `run_agrees`. A Rust test grades seeded point graphs with `correspond::check` and requires `proofs/Tests/correspond.cases` to hold its verdicts, which `REPROBIT_BLESS=1` rewrites; `lake test` grades every case with `correspondOk` and fails on any verdict that differs.
 
 Given generated graphs with renames, clobbered writes, joins, loops, extra entries and exits
 When the Rust test runs

@@ -1,6 +1,6 @@
 /-!
 The region simulator's normal forms keep a term's value. The simulator in
-`crates/reprobit-msvc-4x/src/region/simulate.rs` compares the terms two
+`crates/reprobit-check/src/region/simulate.rs` compares the terms two
 runs leave in each location; a location whose terms are equal holds equal
 values whatever the start state, since a term's value is a function of the
 term. Two runs reach equal terms through different orders only by the

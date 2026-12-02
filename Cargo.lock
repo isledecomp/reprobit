@@ -801,6 +801,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "reprobit-check"
+version = "0.5.0"
+dependencies = [
+ "anyhow",
+ "iced-x86",
+ "reprobit-common",
+]
+
+[[package]]
 name = "reprobit-common"
 version = "0.5.0"
 
@@ -809,8 +818,8 @@ name = "reprobit-msvc-4x"
 version = "0.5.0"
 dependencies = [
  "anyhow",
- "iced-x86",
  "object",
+ "reprobit-check",
  "reprobit-common",
  "serde_json",
  "tempfile",

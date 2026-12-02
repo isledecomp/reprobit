@@ -5,7 +5,7 @@ use anyhow::Result;
 
 use crate::coff::Coff;
 use crate::reorder::propose;
-use crate::{apply, exchange, region, rename};
+use crate::{exchange, region, rename, rewrite};
 
 /// How many rewrites a proposal chains at most.
 pub(crate) const CHAIN: usize = 3;
@@ -27,7 +27,7 @@ pub(crate) fn search(
     for first in derive(built, reference, symbol, true)? {
         let mut bytes = built.to_vec();
         let args: Vec<&str> = first.iter().map(String::as_str).collect();
-        if apply(&mut bytes, &args).is_err() {
+        if rewrite(&mut bytes, &args).is_err() {
             continue;
         }
         for rest in search(&bytes, reference, symbol, depth - 1)? {
