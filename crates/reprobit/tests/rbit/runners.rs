@@ -225,3 +225,57 @@ fn tools_4_a_staged_run_sees_only_the_files_it_is_given() {
     assert!(!seen.contains("sibling.c"), "{seen}");
     assert!(!seen.contains("app.bin"), "{seen}");
 }
+
+/// TOOLS-5: a path glued to a flag is staged, and refused when it leaves the directory or is a reference.
+#[test]
+fn tools_5_a_path_glued_to_a_flag_is_staged_and_checked() {
+    let world = world();
+    set_up_run(&world);
+    let include = world.project().join("include");
+    fs::create_dir_all(&include).expect("include dir");
+    fs::write(include.join("types.h"), "// types\n").expect("header");
+    let outside = world.temp.path().join("outside");
+    fs::create_dir_all(&outside).expect("outside dir");
+    fs::write(world.temp.path().join("outside.c"), "x").expect("outside");
+    let reference = world.project().join("reference");
+    fs::create_dir_all(&reference).expect("reference dir");
+    fs::write(reference.join("app.bin"), "ref").expect("reference");
+    let absolute = format!("-I{}", outside.display());
+    for glued in [
+        absolute.as_str(),
+        "--out=../outside.c",
+        "-o../outside.c",
+        "--ref=reference/app.bin",
+    ] {
+        let run = rbit(
+            &world,
+            "",
+            &["tool", "run", "fake-cc2:cc2", glued, "main.c"],
+        );
+        assert_eq!(run.code, 2, "{glued}: {}\n{}", run.json, run.stderr);
+        assert!(runs(&world).is_empty(), "a container started for {glued}");
+    }
+    succeeds(&rbit(
+        &world,
+        "",
+        &[
+            "tool",
+            "run",
+            "fake-cc2:cc2",
+            "-O4,p",
+            "-Iinclude",
+            "-c",
+            "main.c",
+        ],
+    ));
+    let seen = staged(&world);
+    assert!(seen.contains("include/types.h"), "{seen}");
+    assert!(!seen.contains("sibling.c"), "{seen}");
+    let runs = runs(&world);
+    assert_eq!(runs.len(), 1, "{runs:?}");
+    assert!(
+        runs[0].contains(" -O4,p -Iinclude -c main.c"),
+        "{}",
+        runs[0]
+    );
+}
