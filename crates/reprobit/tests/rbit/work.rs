@@ -1,0 +1,212 @@
+//! WORK-1 to WORK-5: a worker claims a function, gets its context, and submits source for
+//! a typed verdict.
+
+use std::fs;
+
+use serde_json::{Value, json};
+
+use super::score::{LOAD, ONE, TWO, ZERO, object, unit_world};
+use super::{Run, World, succeeds};
+
+/// `_kept` matches with `_dup` as its twin, `_near` is one immediate off, `_caller` loads
+/// `_near`, and `_gone` loads `_a`.
+fn built_world() -> World {
+    let world = unit_world(
+        &object(&[
+            ("_kept", ZERO, None),
+            ("_dup", ZERO, None),
+            ("_near", ONE, None),
+            ("_caller", LOAD, Some("_near")),
+            ("_gone", LOAD, Some("_a")),
+        ]),
+        &object(&[("_kept", ZERO, None), ("_near", TWO, None)]),
+    );
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+    world
+}
+
+fn claim(world: &World, extra: &[&str]) -> Value {
+    let mut args = vec!["claim"];
+    args.extend(extra);
+    succeeds(&world.rbit(&args)).clone()
+}
+
+fn submit(world: &World, claim: &Value, source: &[u8]) -> Run {
+    let id = claim["claim"].as_str().expect("claim id");
+    fs::write(world.project().join("attempt.c"), source).expect("attempt");
+    world.rbit(&["submit", "--claim", id, "--source", "attempt.c"])
+}
+
+fn verdict(run: &Run) -> Value {
+    succeeds(run)["verdict"].clone()
+}
+
+fn logged(world: &World) -> usize {
+    fs::read_to_string(world.project().join(".reprobit/work/attempts.jsonl"))
+        .map_or(0, |text| text.lines().count())
+}
+
+fn log(world: &World, lines: &[Value]) {
+    let dir = world.project().join(".reprobit/work");
+    fs::create_dir_all(&dir).expect("work dir");
+    let text: String = lines.iter().map(|line| line.to_string() + "\n").collect();
+    fs::write(dir.join("attempts.jsonl"), text).expect("log");
+}
+
+#[test]
+fn work_1_a_claim_carries_the_function_context() {
+    let world = built_world();
+
+    let near = claim(&world, &["--name", "_near"]);
+    let gone = claim(&world, &["--name", "_gone"]);
+    let dup = claim(&world, &["--name", "_dup"]);
+
+    assert_eq!(
+        (&near["unit"], &near["name"]),
+        (&json!("compile.main"), &json!("_near"))
+    );
+    assert_eq!(near["source"], "main.c");
+    assert_eq!(near["callers"], json!(["_caller"]));
+    assert!(
+        near["assembly"].as_array().is_some_and(|lines| lines
+            .iter()
+            .any(|line| line.as_str().is_some_and(|text| text.contains("mov")))),
+        "{near}"
+    );
+    assert_eq!(near["attempts"], json!([]));
+    assert_eq!(near["budget"]["left"], 25);
+    assert_eq!(gone["data"], json!(["_a"]));
+    assert_eq!(
+        dup["twin"],
+        json!({"unit": "compile.main", "name": "_kept", "source": "main.c"})
+    );
+}
+
+#[test]
+fn work_2_parallel_claims_never_collide() {
+    let world = unit_world(
+        &object(&[("_a", ONE, None), ("_b", TWO, None), ("_c", ZERO, None)]),
+        &object(&[("_z", ZERO, None)]),
+    );
+
+    #[expect(
+        clippy::needless_collect,
+        reason = "every worker must start before the first join, or the claims run one by one"
+    )]
+    let claims: Vec<Value> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..6).map(|_| scope.spawn(|| claim(&world, &[]))).collect();
+        workers
+            .into_iter()
+            .map(|worker| worker.join().expect("worker"))
+            .collect()
+    });
+
+    let mut names: Vec<&str> = claims
+        .iter()
+        .filter(|claim| !claim["claim"].is_null())
+        .map(|claim| claim["name"].as_str().expect("name"))
+        .collect();
+    names.sort_unstable();
+    assert_eq!(names, ["_a", "_b", "_c"], "{claims:?}");
+}
+
+#[test]
+fn work_3_a_submission_gets_a_typed_verdict() {
+    let world = built_world();
+    let held = claim(&world, &["--name", "_near"]);
+    let original = fs::read(world.project().join("main.c")).expect("source");
+
+    let off = submit(&world, &held, &object(&[("_near", TWO, None)]));
+    let exact = submit(&world, &held, &object(&[("_near", ONE, None)]));
+
+    assert_eq!(verdict(&off), "near");
+    assert_eq!(off.json["distance"], 1);
+    assert_eq!(off.json["max_distance"], 200);
+    assert_eq!(verdict(&exact), "exact");
+    assert_eq!(logged(&world), 2);
+    assert_eq!(
+        fs::read(world.project().join("main.c")).expect("source"),
+        original
+    );
+}
+
+#[test]
+fn work_3_a_missing_function_and_a_closed_claim() {
+    let world = built_world();
+    let held = claim(&world, &["--name", "_near"]);
+
+    let missing = submit(&world, &held, &object(&[("_other", ONE, None)]));
+    succeeds(&submit(&world, &held, &object(&[("_near", ONE, None)])));
+    let closed = submit(&world, &held, &object(&[("_near", TWO, None)]));
+
+    assert_eq!(verdict(&missing), "missing");
+    assert_eq!(closed.code, 2, "{}", closed.json);
+}
+
+#[test]
+fn work_4_a_spent_budget_stops() {
+    let world = built_world();
+    let line = json!({"unit": "compile.main", "name": "_near"});
+    log(&world, &vec![line; 25]);
+    let held = claim(&world, &["--name", "_near"]);
+
+    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+
+    assert_eq!(verdict(&run), "stop");
+    assert_eq!(run.json["reason"], "budget");
+    assert_eq!(logged(&world), 25);
+}
+
+#[test]
+fn work_4_an_expired_claim_stops() {
+    let world = built_world();
+    let held = claim(&world, &["--name", "_near", "--timeout", "0"]);
+
+    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+
+    assert_eq!(verdict(&run), "stop");
+    assert_eq!(run.json["reason"], "timeout");
+}
+
+#[test]
+fn work_4_a_stalled_function_stops() {
+    let world = built_world();
+    let at = |distance: u64| json!({"unit": "compile.main", "name": "_near", "distance": distance});
+    let mut lines = vec![at(5)];
+    lines.extend([5, 6, 7, 5, 9, 6, 5, 8].map(at));
+    log(&world, &lines);
+    let held = claim(&world, &["--name", "_near"]);
+
+    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+
+    assert_eq!(verdict(&run), "stop");
+    assert_eq!(run.json["reason"], "stall");
+}
+
+#[test]
+fn work_4_seven_stalled_attempts_go_on() {
+    let world = built_world();
+    let at = |distance: u64| json!({"unit": "compile.main", "name": "_near", "distance": distance});
+    let mut lines = vec![at(5)];
+    lines.extend([6; 7].map(at));
+    log(&world, &lines);
+    let held = claim(&world, &["--name", "_near"]);
+
+    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+
+    assert_eq!(verdict(&run), "exact");
+}
+
+#[test]
+fn work_5_a_repeated_source_is_not_rebuilt() {
+    let world = built_world();
+    let held = claim(&world, &["--name", "_near"]);
+    let source = object(&[("_near", TWO, None)]);
+
+    submit(&world, &held, &source);
+    let again = submit(&world, &held, &source);
+
+    assert_eq!(verdict(&again), "repeat");
+    assert_eq!(logged(&world), 1);
+}

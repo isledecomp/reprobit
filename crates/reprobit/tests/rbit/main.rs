@@ -31,6 +31,7 @@ mod sweep;
 mod tools;
 mod triage;
 mod twins;
+mod work;
 
 /// A scratch world: tool home, test catalog, and one project directory.
 pub(crate) struct World {

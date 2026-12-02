@@ -38,3 +38,51 @@ Then `reprobit.matched` still does not exist
 Given four functions that do not match
 When `rbit triage --limit 2` runs
 Then it lists the first two and `total` is 4
+
+## WORK-1 A Claim Carries the Function's Context
+
+`rbit claim` takes the first function triage lists that no live claim holds, or the one `--unit` and `--name` give, and returns its `claim` id with the context a worker needs: the unit's `source` file, the reference `assembly`, the symbols it relocates as `data`, the reference functions that relocate it as `callers`, its `twin` with the twin's `source`, its earlier `attempts`, and its `budget`.
+
+Given a unit whose reference `_caller` loads `_near`, `_gone` loads `_a`, and `_dup` has the matched twin `_kept`
+When `rbit claim --name _near`, `rbit claim --name _gone` and `rbit claim --name _dup` run
+Then `_near` lists `_caller` under `callers` and `assembly` lines, `_gone` lists `_a` under `data`, and `_dup` carries `twin` naming `_kept` with source `main.c`
+
+## WORK-2 Parallel Claims Never Collide
+
+A claim is a file created only if absent, so of workers claiming at once each function goes to one, and a worker that finds none left gets `claim: null`.
+
+Given three functions to claim
+When six `rbit claim` processes run at once
+Then three return claims on three different functions and three return `claim: null`
+
+## WORK-3 A Submission Gets a Typed Verdict
+
+`rbit submit --claim ID --source FILE` compiles FILE as the unit's source in a stage of the claim's own, without touching the project's source, logs the attempt, and returns `verdict`: `exact`, `reloc`, `near` or `different` with `distance` and `max_distance`, `missing` when the object lacks the function, or `error` with the compiler's message; a match closes the claim.
+
+Given a claim on `_near`
+When a source that builds `_near` one immediate off, then one that builds it exactly, is submitted
+Then the first verdict is `near` with `distance` 1, the second is `exact`, the log holds 2 attempts, and the project's source is unchanged
+
+## WORK-4 A Submission Past a Limit Stops
+
+A submission compiles nothing and returns `verdict: stop` with `reason` `budget` once the function has used its attempts, `stall` once 8 attempts in a row did not lower its best distance, or `timeout` once its claim expired, and the claim closes.
+
+Given a function whose log holds 25 attempts
+When a source is submitted for it
+Then the verdict is `stop` with reason `budget`
+
+Given a claim taken with `--timeout 0`
+When a source is submitted for it
+Then the verdict is `stop` with reason `timeout`
+
+Given a function whose log holds distance 5 and then 8 attempts of distance 5 or more
+When a source is submitted for it
+Then the verdict is `stop` with reason `stall`
+
+## WORK-5 A Repeated Source Is Not Rebuilt
+
+A source whose SHA-256 the function's log already holds returns `verdict: repeat` and uses no attempt.
+
+Given a source submitted once for a function
+When it is submitted again
+Then the verdict is `repeat` and the log still holds 1 attempt

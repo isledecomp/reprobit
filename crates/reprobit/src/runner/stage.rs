@@ -182,6 +182,11 @@ impl Stage {
         }
     }
 
+    /// The host directory behind the source root, where the project's sources are copied.
+    pub(crate) fn source(&self) -> PathBuf {
+        self.root.join(below_root(&self.paths.source))
+    }
+
     /// The host directory behind the build root.
     pub(crate) fn build(&self) -> PathBuf {
         self.root.join(below_root(&self.paths.build))

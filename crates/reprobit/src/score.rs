@@ -62,6 +62,24 @@ pub(crate) struct Scored {
 }
 
 impl Scored {
+    /// `name` graded missing when no reference bytes are at hand, as when a linked build
+    /// lacks a function the map places.
+    pub(crate) fn absent(name: &str) -> Self {
+        Self {
+            unit: None,
+            name: name.to_owned(),
+            grade: Grade::Missing,
+            size: None,
+            reference_size: 0,
+            matching_percent: 0.0,
+            distance: None,
+            max_distance: None,
+            regressed: false,
+            twin: None,
+            shape: Vec::new(),
+        }
+    }
+
     /// A function that differs by at most a tenth of its distance from an empty one, or,
     /// without a distance, whose bytes agree for at least 90%: a worker can finish it cheaply.
     pub(crate) fn near(&self) -> bool {
@@ -249,7 +267,7 @@ fn pair_twins(scored: &mut [Scored]) {
 }
 
 /// The decoder width for an object's code, for x86 objects.
-fn bitness(object_bytes: &[u8]) -> Result<Option<u32>> {
+pub(crate) fn bitness(object_bytes: &[u8]) -> Result<Option<u32>> {
     use object::{Architecture, Object as _};
     Ok(
         match object::File::parse(object_bytes)

@@ -168,12 +168,7 @@ fn linked_unit(loaded: &Loaded, step: &Step, symbols: &[String]) -> Result<Vec<s
     let Some(build) = newest_build(loaded, &object) else {
         return Ok(Vec::new());
     };
-    let map_path = loaded.root.join(map);
-    let map = score::carve::parse(
-        &fs::read_to_string(&map_path)
-            .with_context(|| format!("cannot read {}", map_path.display()))?,
-    )
-    .with_context(|| format!("in {}", map_path.display()))?;
+    let map = symbol_map(loaded, map)?;
     let mut graded = score::score_linked(
         &read(&loaded.root.join(binary))?,
         &map,
@@ -186,6 +181,38 @@ fn linked_unit(loaded: &Loaded, step: &Step, symbols: &[String]) -> Result<Vec<s
         item.unit = Some(step.id.clone());
     }
     Ok(graded)
+}
+
+/// `name` of `step` graded from the object at `built`, against the step's reference object
+/// or its linked reference binary; missing when the object does not define it.
+pub(super) fn one(loaded: &Loaded, step: &Step, built: &Path, name: &str) -> Result<score::Scored> {
+    let built = read(built)?;
+    let symbols = [name.to_owned()];
+    let graded = if let Some(reference) = &step.reference_object {
+        score::score(&read(&loaded.root.join(reference))?, &built, &symbols)?
+    } else if let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) {
+        score::score_linked(
+            &read(&loaded.root.join(binary))?,
+            &symbol_map(loaded, map)?,
+            &built,
+            &symbols,
+        )?
+    } else {
+        bail!("step {} names no reference to grade against", step.id);
+    };
+    match graded.symbols.into_iter().next() {
+        Some(scored) => Ok(scored),
+        None => Ok(score::Scored::absent(name)),
+    }
+}
+
+/// The symbol map at `map`, relative to the project.
+pub(super) fn symbol_map(loaded: &Loaded, map: &str) -> Result<score::carve::SymbolMap> {
+    let path = loaded.root.join(map);
+    score::carve::parse(
+        &fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?,
+    )
+    .with_context(|| format!("in {}", path.display()))
 }
 
 /// Marks each recorded function that no longer matches as regressed, then adds this run's

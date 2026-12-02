@@ -1,17 +1,23 @@
-//! `rbit triage`: the functions worth a worker's time next, cheapest first, each with why
-//! and the attempts it has left.
+//! The worker loop. `rbit triage` lists the functions worth a worker's time next, cheapest
+//! first; `rbit claim` hands one to a worker with its context; `rbit submit` compiles the
+//! worker's source and returns a typed verdict.
 
 use std::fmt::Write as _;
+use std::fs;
+use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::Outcome;
-use super::score::graded;
-use crate::project::Loaded;
+use super::score::{graded, one, symbol_map};
+use crate::binary::{self, Function};
+use crate::catalog::Catalog;
+use crate::project::{Loaded, Step};
 use crate::score::{self, Grade, Scored, Twin};
-use crate::work;
+use crate::work::{self, Key};
+use crate::{build, digest};
 
 /// Why a function is worth an attempt, cheapest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -26,7 +32,7 @@ enum Reason {
 }
 
 /// The attempts a function has used and has left.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 struct Budget {
     attempts: usize,
     limit: usize,
@@ -34,7 +40,7 @@ struct Budget {
 }
 
 /// One function to hand to a worker.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 struct Entry {
     unit: Option<String>,
     name: String,
@@ -50,6 +56,15 @@ struct Entry {
     budget: Budget,
 }
 
+impl Entry {
+    fn key(&self) -> Key {
+        Key {
+            unit: self.unit.clone().unwrap_or_default(),
+            name: self.name.clone(),
+        }
+    }
+}
+
 fn reason(item: &Scored) -> Reason {
     if item.twin.is_some() {
         Reason::Twin
@@ -62,7 +77,17 @@ fn reason(item: &Scored) -> Reason {
     }
 }
 
-pub(super) fn triage(loaded: &Loaded, limit: usize) -> Result<Outcome> {
+fn budget(attempts: usize) -> Budget {
+    Budget {
+        attempts,
+        limit: work::ATTEMPTS,
+        left: work::ATTEMPTS.saturating_sub(attempts),
+    }
+}
+
+/// Every function that does not match and has attempts left, cheapest first, and how many
+/// ran out of attempts.
+fn entries(loaded: &Loaded) -> Result<(Vec<Entry>, usize)> {
     let summary = score::total(graded(loaded, &[])?);
     let spent = work::attempts(&loaded.state())?;
     let mut stopped = 0;
@@ -71,13 +96,12 @@ pub(super) fn triage(loaded: &Loaded, limit: usize) -> Result<Outcome> {
         if matches!(item.grade, Grade::Exact | Grade::Reloc) {
             continue;
         }
-        let unit = item.unit.clone().unwrap_or_default();
-        let attempts = spent
-            .get(&(unit, item.name.clone()))
-            .copied()
-            .unwrap_or_default();
-        let left = work::ATTEMPTS.saturating_sub(attempts);
-        if left == 0 {
+        let key = Key {
+            unit: item.unit.clone().unwrap_or_default(),
+            name: item.name.clone(),
+        };
+        let budget = budget(spent.get(&key).map_or(0, Vec::len));
+        if budget.left == 0 {
             stopped += 1;
             continue;
         }
@@ -90,15 +114,16 @@ pub(super) fn triage(loaded: &Loaded, limit: usize) -> Result<Outcome> {
             max_distance: item.max_distance,
             matching_percent: item.matching_percent,
             twin: item.twin,
-            budget: Budget {
-                attempts,
-                limit: work::ATTEMPTS,
-                left,
-            },
+            budget,
         });
     }
     // Stable, so equal keys keep the project's unit and symbol order.
     entries.sort_by_key(|entry| (entry.reason, entry.distance.unwrap_or(u64::MAX)));
+    Ok((entries, stopped))
+}
+
+pub(super) fn triage(loaded: &Loaded, limit: usize) -> Result<Outcome> {
+    let (mut entries, stopped) = entries(loaded)?;
     let total = entries.len();
     entries.truncate(limit);
     let mut text = String::new();
@@ -126,4 +151,328 @@ pub(super) fn triage(loaded: &Loaded, limit: usize) -> Result<Outcome> {
         json: json!({ "functions": entries, "total": total, "stopped": stopped }),
         text,
     })
+}
+
+/// What `rbit claim` asks for.
+pub(super) struct Wanted {
+    pub(super) unit: Option<String>,
+    pub(super) name: Option<String>,
+    pub(super) timeout: u64,
+}
+
+pub(super) fn claim(loaded: &Loaded, wanted: &Wanted) -> Result<Outcome> {
+    let state = loaded.state();
+    let (entries, _) = entries(loaded)?;
+    let picked = match &wanted.name {
+        Some(name) => named(loaded, wanted, name, &entries)?,
+        None => next(&state, wanted, &entries)?,
+    };
+    let Some((id, key, entry)) = picked else {
+        return Ok(Outcome {
+            ok: true,
+            json: json!({ "claim": null }),
+            text: "Nothing to claim: every function is matched, claimed, or out of attempts\n"
+                .into(),
+        });
+    };
+    let context = context(loaded, &key, entry.as_ref())?;
+    let text = format!(
+        "Claimed {}: {} as {id}; submit with `rbit submit --claim {id} --source FILE`\n",
+        key.unit, key.name
+    );
+    let mut json = json!({ "claim": id });
+    if let (Value::Object(json), Value::Object(context)) = (&mut json, context) {
+        json.extend(context);
+    }
+    Ok(Outcome {
+        ok: true,
+        json,
+        text,
+    })
+}
+
+/// A claim on `name`, with its triage entry when it has one.
+fn named(
+    loaded: &Loaded,
+    wanted: &Wanted,
+    name: &str,
+    entries: &[Entry],
+) -> Result<Option<(String, Key, Option<Entry>)>> {
+    let step = match &wanted.unit {
+        Some(unit) => loaded.step(unit)?,
+        None => unit_of(loaded, name)?,
+    };
+    let key = Key {
+        unit: step.id.clone(),
+        name: name.to_owned(),
+    };
+    Ok(
+        work::take(&loaded.state(), &key, wanted.timeout)?.map(|id| {
+            let entry = entries.iter().find(|entry| entry.key() == key).cloned();
+            (id, key, entry)
+        }),
+    )
+}
+
+/// A claim on the first of `entries`, in `wanted.unit` if given, that no claim holds.
+fn next(
+    state: &Path,
+    wanted: &Wanted,
+    entries: &[Entry],
+) -> Result<Option<(String, Key, Option<Entry>)>> {
+    let open = entries.iter().filter(|entry| {
+        wanted
+            .unit
+            .as_ref()
+            .is_none_or(|unit| entry.unit.as_ref() == Some(unit))
+    });
+    for entry in open {
+        let key = entry.key();
+        if work::held(state, &key)? {
+            continue;
+        }
+        // Another worker may take it between the check and the claim; then try the next.
+        if let Some(id) = work::take(state, &key, wanted.timeout)? {
+            return Ok(Some((id, key, Some(entry.clone()))));
+        }
+    }
+    Ok(None)
+}
+
+/// The step whose reference defines `name`.
+fn unit_of<'a>(loaded: &'a Loaded, name: &str) -> Result<&'a Step> {
+    for step in &loaded.project.steps {
+        if let Some(reference) = &step.reference_object {
+            let bytes = read(&loaded.root.join(reference))?;
+            if binary::functions(&bytes)?
+                .iter()
+                .any(|defined| defined == name)
+            {
+                return Ok(step);
+            }
+        } else if let Some(map) = &step.reference_symbols
+            && symbol_map(loaded, map)?.contains_key(name)
+        {
+            return Ok(step);
+        }
+    }
+    Err(anyhow::Error::new(crate::failure::Usage(format!(
+        "no unit's reference defines {name}"
+    ))))
+}
+
+fn read(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path).with_context(|| format!("cannot read {}", path.display()))
+}
+
+/// The source file a step compiles, relative to the project.
+fn source_of(step: &Step) -> Option<&str> {
+    step.inputs
+        .iter()
+        .find_map(|input| input.strip_prefix("source/"))
+}
+
+/// What a worker needs to start on `key`.
+fn context(loaded: &Loaded, key: &Key, entry: Option<&Entry>) -> Result<Value> {
+    let step = loaded.step(&key.unit)?;
+    let (reference, callers, bitness) = reference(loaded, step, &key.name)?;
+    let assembly = reference
+        .as_ref()
+        .map_or_else(Vec::new, |function| assembly(function, bitness));
+    let data: Vec<&str> = reference.as_ref().map_or_else(Vec::new, |function| {
+        let mut names: Vec<&str> = function
+            .relocations
+            .iter()
+            .map(|(_, name)| name.as_str())
+            .collect();
+        names.dedup();
+        names
+    });
+    let twin = entry.and_then(|entry| entry.twin.as_ref()).map(|twin| {
+        let source = twin
+            .unit
+            .as_deref()
+            .and_then(|unit| loaded.step(unit).ok())
+            .and_then(source_of);
+        json!({ "unit": twin.unit, "name": twin.name, "source": source })
+    });
+    let attempts = work::attempts(&loaded.state())?
+        .remove(key)
+        .unwrap_or_default();
+    Ok(json!({
+        "unit": key.unit,
+        "name": key.name,
+        "source": source_of(step),
+        "assembly": assembly,
+        "data": data,
+        "callers": callers,
+        "twin": twin,
+        "budget": budget(attempts.len()),
+        "attempts": attempts,
+        "grade": entry.map(|entry| entry.grade),
+        "distance": entry.and_then(|entry| entry.distance),
+        "max_distance": entry.and_then(|entry| entry.max_distance),
+    }))
+}
+
+/// The reference function, the reference functions that relocate it, and the decoder
+/// width for x86 code. A linked reference whose map gives no size yields no function.
+fn reference(
+    loaded: &Loaded,
+    step: &Step,
+    name: &str,
+) -> Result<(Option<Function>, Vec<String>, Option<u32>)> {
+    if let Some(path) = &step.reference_object {
+        let bytes = read(&loaded.root.join(path))?;
+        let mut callers = Vec::new();
+        for other in binary::functions(&bytes)? {
+            if other != name
+                && binary::function(&bytes, &other)?
+                    .relocations
+                    .iter()
+                    .any(|(_, target)| target == name)
+            {
+                callers.push(other);
+            }
+        }
+        let function = binary::function(&bytes, name).ok();
+        return Ok((function, callers, score::bitness(&bytes)?));
+    }
+    let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) else {
+        return Ok((None, Vec::new(), None));
+    };
+    let map = symbol_map(loaded, map)?;
+    let image = read(&loaded.root.join(binary))?;
+    let bitness = score::bitness(&image)?;
+    let function = match map.get(name) {
+        Some(place) => match place.size {
+            Some(size) => Some(score::carve::carve(
+                &object::File::parse(image.as_slice()).context("in the reference binary")?,
+                place.address,
+                size,
+            )?),
+            None => None,
+        },
+        None => None,
+    };
+    Ok((function, Vec::new(), bitness))
+}
+
+/// The function's instructions, one per line with its offset: Intel syntax for x86, and
+/// 4-byte words otherwise, which every RISC target of the catalog uses.
+fn assembly(function: &Function, bitness: Option<u32>) -> Vec<String> {
+    use iced_x86::{Decoder, DecoderOptions, Formatter as _, IntelFormatter};
+    let Some(bitness) = bitness else {
+        return function
+            .bytes
+            .chunks(4)
+            .enumerate()
+            .map(|(index, word)| format!("{:04x}: {}", index * 4, hex::encode(word)))
+            .collect();
+    };
+    let mut formatter = IntelFormatter::new();
+    let mut decoder = Decoder::with_ip(bitness, &function.bytes, 0, DecoderOptions::NONE);
+    let mut lines = Vec::new();
+    for instruction in &mut decoder {
+        let mut text = String::new();
+        formatter.format(&instruction, &mut text);
+        lines.push(format!("{:04x}: {text}", instruction.ip()));
+    }
+    lines
+}
+
+pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome> {
+    let state = loaded.state();
+    let (claim, open) = work::find(&state, id)?;
+    if !open {
+        return Err(anyhow::Error::new(crate::failure::Usage(format!(
+            "claim {id} is closed; `rbit claim` takes a new one"
+        ))));
+    }
+    let key = claim.key;
+    let step = loaded.step(&key.unit)?.clone();
+    let lines = work::attempts(&state)?.remove(&key).unwrap_or_default();
+    let stop = if work::now() >= claim.expires {
+        Some("timeout")
+    } else if lines.len() >= work::ATTEMPTS {
+        Some("budget")
+    } else if work::stalled(&lines) >= work::STALL {
+        Some("stall")
+    } else {
+        None
+    };
+    if let Some(reason) = stop {
+        work::close(&state, id)?;
+        return Ok(verdict(
+            json!({ "verdict": "stop", "reason": reason, "attempts": lines.len() }),
+            format!("STOP {}: {reason}; finish it as a draft\n", key.name),
+        ));
+    }
+    let text = read(source)?;
+    let hash = digest::bytes(&text);
+    if lines.iter().any(|line| line["source"] == hash.as_str()) {
+        return Ok(verdict(
+            json!({ "verdict": "repeat", "attempts": lines.len() }),
+            format!("REPEAT {}: this source was already scored\n", key.name),
+        ));
+    }
+    let file = source_of(&step).with_context(|| format!("step {} reads no source", step.id))?;
+    let object = step.object()?.to_owned();
+    let catalog = Catalog::load()?;
+    let compiler = build::compiler(loaded, &catalog)?;
+    // A stage of the claim's own, so parallel workers never share an object.
+    let (stage, headers) = build::stage(
+        loaded,
+        &compiler,
+        &state.join("work").join("stage").join(id),
+    )?;
+    fs::write(stage.source().join(file), &text)?;
+    let compiled = build::run_step(loaded, &catalog, &compiler, &stage, &step, &headers, false);
+    stage.finish();
+    let mut line = json!({ "unit": key.unit, "name": key.name, "claim": id, "source": hash, "at": work::now() });
+    let result = if let Err(error) = compiled {
+        json!({ "verdict": "error", "message": format!("{error:#}") })
+    } else {
+        let graded = one(loaded, &step, &stage.build().join(&object), &key.name)?;
+        let verdict = match graded.grade {
+            Grade::Exact => "exact",
+            Grade::Reloc => "reloc",
+            Grade::Missing => "missing",
+            Grade::Different if graded.near() => "near",
+            Grade::Different => "different",
+        };
+        json!({
+            "verdict": verdict,
+            "distance": graded.distance,
+            "max_distance": graded.max_distance,
+            "matching_percent": graded.matching_percent,
+        })
+    };
+    if let (Value::Object(line), Value::Object(result)) = (&mut line, &result) {
+        line.extend(result.clone());
+    }
+    work::append(&state, &line)?;
+    let matched = matches!(result["verdict"].as_str(), Some("exact" | "reloc"));
+    if matched {
+        work::close(&state, id)?;
+    }
+    let mut json = result;
+    json["attempts"] = json!(lines.len() + 1);
+    let text = format!(
+        "{} {}{}\n",
+        json["verdict"].as_str().unwrap_or_default().to_uppercase(),
+        key.name,
+        json["distance"]
+            .as_u64()
+            .map_or_else(String::new, |distance| format!(", distance {distance}"))
+    );
+    Ok(verdict(json, text))
+}
+
+fn verdict(json: Value, text: String) -> Outcome {
+    Outcome {
+        ok: true,
+        json,
+        text,
+    }
 }
