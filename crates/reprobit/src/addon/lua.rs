@@ -67,6 +67,27 @@ impl FromLua for Proposals {
     }
 }
 
+/// Words in one rewrite: `<name> --symbol <symbol> <flag> <value>`.
+const REWRITE_WORDS: usize = 5;
+
+/// `built` with every rewrite of `args` applied in order, a chain being several
+/// rewrites in a row. Nothing is returned unless the checker accepts each.
+fn apply(built: &[u8], args: &[String]) -> Result<Vec<u8>> {
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let mut object = built.to_vec();
+    // A length that is not a whole number of rewrites goes to the checker as one
+    // piece, so that it names what a rewrite is.
+    let chunk = if words.len().is_multiple_of(REWRITE_WORDS) && !words.is_empty() {
+        REWRITE_WORDS
+    } else {
+        words.len().max(1)
+    };
+    for rewrite in words.chunks(chunk) {
+        reprobit_check::rewrite(&mut object, rewrite)?;
+    }
+    Ok(object)
+}
+
 /// Calls `script`'s `propose` for `symbol` and checks what it proposes.
 ///
 /// # Errors
@@ -91,10 +112,8 @@ pub(crate) fn propose(
     let mut applied = Vec::new();
     let mut refused = Vec::new();
     for args in proposals {
-        let mut object = built.to_vec();
-        let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        match reprobit_check::rewrite(&mut object, &words) {
-            Ok(()) => applied.push(Applied { args, object }),
+        match apply(built, &args) {
+            Ok(object) => applied.push(Applied { args, object }),
             Err(error) => refused.push(Refused {
                 args,
                 reason: format!("{error:#}"),

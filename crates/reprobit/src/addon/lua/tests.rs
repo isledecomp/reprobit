@@ -3,6 +3,61 @@ use crate::binary::function;
 use crate::script::fixtures::coff;
 use crate::script::{Limits, Script};
 
+/// One recorded call of the msvc-4x binary's `propose`, and what it printed.
+#[derive(serde::Deserialize)]
+struct Recorded {
+    built: String,
+    reference: String,
+    symbol: String,
+    proposals: Vec<Vec<String>>,
+}
+
+fn recorded() -> Vec<Recorded> {
+    serde_json::from_str(include_str!("old_proposals.json")).expect("the recording parses")
+}
+
+fn msvc_4x() -> Script {
+    let source = include_bytes!("../../../../../catalog/addons/msvc-4x/init.lua");
+    Script::load(source, "init.lua", Limits::default()).expect("init.lua loads")
+}
+
+#[test]
+fn addon_11_init_lua_proposes_what_the_binary_proposed() {
+    let script = msvc_4x();
+    let recorded = recorded();
+    assert!(
+        recorded.len() >= 8,
+        "the recording holds the binary's calls"
+    );
+
+    for (index, call) in recorded.iter().enumerate() {
+        let built = hex::decode(&call.built).expect("built is hex");
+        let reference = hex::decode(&call.reference).expect("reference is hex");
+
+        let report = propose(&script, &built, &reference, &call.symbol).expect("proposes");
+
+        let applied: Vec<_> = report
+            .applied
+            .iter()
+            .map(|each| each.args.clone())
+            .collect();
+        assert_eq!(applied, call.proposals, "call {index}");
+        assert!(
+            report.refused.is_empty(),
+            "call {index}: {:?}",
+            report.refused
+        );
+        for each in &report.applied {
+            assert_eq!(
+                code(&each.object),
+                code(&reference),
+                "call {index}: {:?} rebuilds the reference",
+                each.args
+            );
+        }
+    }
+}
+
 const MOV_EAX_1: [u8; 5] = [0xb8, 1, 0, 0, 0];
 const MOV_EAX_2: [u8; 5] = [0xb8, 2, 0, 0, 0];
 const MOV_ECX_2: [u8; 5] = [0xb9, 2, 0, 0, 0];

@@ -71,7 +71,7 @@ Then the call fails naming the set
 
 ## ADDON-6 No Path or `io` Reaches a File
 
-The global `rbit` holds only `decode` and `rewrite`, and neither takes a path; a script that passes one is refused.
+The global `rbit` holds only `decode`, `rewrite` and `propose`, and none takes a path; a script that passes one is refused.
 
 Given a script that tries `io.open`, `require`, and a path in place of a handle
 When it runs
@@ -100,6 +100,26 @@ Then the proposal is applied and the result has the reference's bytes
 Given a move and an add that reads its result
 When the script proposes swapping them
 Then the proposal is refused with the checker's reason and nothing is applied
+
+## ADDON-10 `rbit.propose` Searches for Rewrites the Script Then Offers
+
+`rbit.propose(built, reference, symbol)` runs `reprobit_check`'s proposal search on two handles and returns the chains it finds, each a list of argument strings. It returns `nil` and the reason for a symbol an object lacks. A chain is only a candidate: the host still certifies each one (ADDON-8), and a chain of several rewrites is applied in order.
+
+Given a function whose two independent moves the reference holds in the other order
+When a script returns what `rbit.propose` gives
+Then the proposals hold the schedule that swaps them, and the host applies it
+
+Given a symbol neither object has
+When a script calls `rbit.propose`
+Then it gets `nil` and a reason
+
+## ADDON-11 The msvc-4x Script Proposes What the msvc-4x Binary Did
+
+The catalog's `msvc-4x` add-on is the script `catalog/addons/msvc-4x/init.lua`. On the objects the binary's tests build, its proposals equal the ones the binary printed before it was removed, recorded in `crates/reprobit/src/addon/lua/old_proposals.json`.
+
+Given each recorded pair of built and reference objects
+When `init.lua` proposes for the recorded symbol
+Then its chains equal the recorded ones, and the host applies every one
 
 ## ADDON-9 A Script Cannot Grade Its Own Work
 

@@ -13,6 +13,10 @@
 //! - `rbit.rewrite(handle, args)` returns a new handle when the checker
 //!   accepts the rewrite `args`, such as `{"schedule", "--symbol", "_f",
 //!   "--order", "1,0,2"}`, or `nil, reason` when it refuses. It writes no file.
+//! - `rbit.propose(built, reference, symbol)` returns the rewrite chains the
+//!   checker's search finds that rebuild `reference`'s function from `built`'s,
+//!   each a list of arguments, or `nil, reason`. A chain is a candidate only:
+//!   the host certifies it before applying it.
 //! - `handle:symbols()` lists `{name, address, size, kind}`, and
 //!   `handle:sections()` lists `{name, address, size, kind}`.
 //! - `handle:bytes(symbol)` returns the function's bytes as a string, and
@@ -247,6 +251,18 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
         lua.create_function(|_, (handle, args): (UserDataRef<Handle>, Vec<String>)| {
             Ok(rewrite(&handle, &args))
         })?,
+    )?;
+    rbit.set(
+        "propose",
+        lua.create_function(
+            |_, (built, reference, symbol): (UserDataRef<Handle>, UserDataRef<Handle>, String)| {
+                Ok(found(reprobit_check::propose(
+                    built.bytes(),
+                    reference.bytes(),
+                    &symbol,
+                )))
+            },
+        )?,
     )?;
     lua.globals().set("rbit", rbit)
 }
