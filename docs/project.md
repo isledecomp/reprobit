@@ -64,6 +64,21 @@ the progress figure decompilation projects publish. A function graded `reloc` ca
 leave the linked binary different, so `rbit verify` stays the only certificate.
 `rbit score <reference> <built>` grades two objects outside a project.
 
+A project with only a linked original names it on the step instead:
+
+```toml
+reference-binary  = "reference/game.elf"      # linked original; ELF is read through its program headers
+reference-symbols = "reference/symbols.txt"   # `name = 0xADDR; // size:0xNN` or `ADDR SIZE NAME` (hex)
+```
+
+`rbit score` then takes each function the step's built object defines, looks its name up in
+the map, and compares the object's bytes with the bytes at that address range of the binary.
+The fields the object relocates are cleared on both sides, so a function whose only
+difference is a patched jump or address is `reloc` (a relocation clears the whole word, so
+on MIPS the opcode of a relocated instruction is not compared). A function the map omits is
+not graded, a splat line with no `size:` takes the built function's length, and a step with
+no built object grades nothing. A step names `reference-object` or the pair, not both.
+
 A project-wide score records each `exact` or `reloc` function in `reprobit.matched`, one
 `step<TAB>symbol` per line. A recorded function that no longer matches is marked
 `regressed`, and the summary counts them. A header edit or a neighbouring change breaks a
