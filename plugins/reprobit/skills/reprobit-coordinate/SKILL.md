@@ -12,8 +12,12 @@ of large functions took 2 to 4.5 hours and matched none, because nothing capped 
 
 ## Queue
 
-1. List unmatched functions with their size and, for drafts, their last `DIFF N`.
+1. `rbit --json triage` lists unmatched functions in that order: twins, near misses, then
+   the rest by `distance`, each with `budget.left`. Without reference objects, list them by
+   size and, for drafts, their last `DIFF N`.
 2. Fill the queue with drafts that have the lowest `N` first, then small free functions.
+   Give each worker the id from `rbit --json claim --name F` and the `reprobit-match`
+   skill; claims never collide, and a claim that runs past `--timeout` frees its function.
 3. A job is one source file and 1 to 4 functions in it.
 4. Functions over 0x400 bytes go to the strongest model you have, or get split into parts.
 5. Drafts that stayed at the same `N` after a job go to the permuter

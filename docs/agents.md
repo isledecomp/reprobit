@@ -31,6 +31,21 @@ a near miss, and `escalate`, a hand-off to a stronger model, otherwise. `best` g
 attempt's `distance` and its kept `source`, so the next worker starts from it. The lead
 raises a claim's limits with `rbit claim --attempts N --stall M --timeout SECONDS`.
 
+A new project starts from the binary. `rbit scan BINARY` reads its format, debug records,
+symbols, compiler names and source file names from ELF, PE, COFF, Mach-O, PS2 IRX, DOL/REL,
+N64 and DS images; `--draft` adds a `reprobit.toml` naming the catalog compiler that matches.
+`rbit onboard BINARY --dir D` writes that draft, the binary as the reference, a splat symbol
+map, an m2ctx-style context file and the splat or dtk config the platform needs, and lists
+what is left in `next`; `--split` runs the splitter under `--timeout`.
+
+Only `rbit verify` certifies a match. Its `progress` counts `verified` functions and
+`verified_bytes`, and `matches.json` records each one's proof: unit, size, SHA-256 and step
+`args`, beside the report's `rbit` version, `compiler` and `tools`. Where the bytes cannot
+match, an add-on whose catalog entry sets `equivalent = true` may prove a `different`
+function computes what its reference does, a check proved sound in Lean
+(`proofs/ReproBit/Equivalence.lean`). The report lists it under `equivalent` and `progress`
+counts it in `equivalent` and `equivalent_bytes`, never in `verified`.
+
 ## Skills
 
 The skills live in [`plugins/reprobit/skills/`](../plugins/reprobit/skills) and use only
@@ -39,8 +54,8 @@ description stays within 200 characters.
 
 | Skill | Job |
 | --- | --- |
-| `reprobit` | The loop: `status`, `setup`, `build`, `diff`, `grind`, `verify`, and the tool catalog |
-| `reprobit-match` | One function to a match: score with `scripts/fnscore.py`, one change per attempt, budgets |
+| `reprobit` | The loop: `scan`, `onboard`, `status`, `setup`, `build`, `diff`, `triage`, `claim`, `submit`, `grind`, `flags`, `permute`, `verify`, and the tool catalog |
+| `reprobit-match` | One function to a match: score with `scripts/fnscore.py` or `rbit submit`, one change per attempt, budgets |
 | `reprobit-decompile` | First source for an unclaimed function from an m2c or Ghidra draft |
 | `reprobit-coordinate` | A lead with workers: queue, briefs, caps, hand-back checks, AI-contribution rules |
 | `reprobit-disk` | `rbit space` and `rbit gc` on small disks |

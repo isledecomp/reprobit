@@ -28,8 +28,9 @@ global one.
 
 Skip this for a global-only setup.
 
-1. Run `rbit --json status`. With no `reprobit.toml`, run `rbit init`, then follow the
-   `reprobit` skill to describe the targets.
+1. Run `rbit --json status`. With no `reprobit.toml`, run `rbit --json onboard <binary>`
+   when the user has the binary, or `rbit init` otherwise, then follow the `reprobit` skill
+   to describe the targets.
 2. Run `rbit --json setup`, which installs the compiler and tools and pins them in
    `reprobit.lock`.
 3. Use the CLI. Install the opt-in MCP plugin only when this harness cannot run a shell, since

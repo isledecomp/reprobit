@@ -32,6 +32,12 @@ python3 scripts/fnscore.py <reference.o> <built.o> <symbol> --source <file.c>
 With `--source`, the scorer logs each attempt by the source's hash under
 `.reprobit/logs/fnscore/` and prints whether `N` beat the best so far.
 
+When the lead hands you a claim id instead of a scorer command, submit each attempt with
+`rbit --json submit --claim ID --source <file.c>` and read `verdict`: `exact` or `reloc` is
+done, `near` or `different` carries `distance` (the `N` to drive down), `repeat` means
+change something first, and `stop` ends the job as a draft. `rbit claim` already gave you
+the assembly, data, callers, a matched twin and earlier attempts.
+
 The built object is under the build directory, such as `.reprobit/stage/build/obj/<file>.o`
 after `build` and `.reprobit/verify/build/obj/<file>.o` after `verify`.
 

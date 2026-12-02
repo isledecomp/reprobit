@@ -64,6 +64,25 @@ true when the exit code and output match. Report that as behaviour on those inpu
 To match one function, use the `reprobit-match` skill. To write a function no source has
 yet, use `reprobit-decompile`. To run several workers, use `reprobit-coordinate`.
 
+The worker loop needs no scorer of its own:
+
+1. `rbit --json triage` lists the functions worth an attempt: `twin` (a matched function
+   has the same shape; copy its source), then `near`, `different` and `missing`, each with
+   `budget.left` attempts.
+2. `rbit --json claim` takes the first unclaimed one, or `--name F`, and returns `claim`, an
+   id, with the function's `source`, `assembly`, `data`, `callers`, `twin` and earlier
+   `attempts`. Parallel claims never take the same function.
+3. `rbit --json submit --claim ID --source FILE` compiles that file in a stage of the
+   claim's own and returns `verdict`: `exact`, `reloc`, `near` or `different` with
+   `distance`, `missing`, `error`, `repeat`, or `stop` once the claim's attempts, stall or
+   time run out. A `stop` names `next`: `permute` after a near miss, `escalate` (a stronger
+   model) otherwise, and `best.source` is the draft to start from.
+
+A function that stays a near miss goes to `rbit --json permute --step S --symbol F`, which
+runs decomp-permuter only on a near miss; `rbit --json flags --step S --symbol F` tries one
+compiler flag change per compile. Every search, grind included, ends with `stop` `budget`,
+`stall` or `timeout`; only the lead raises `--limit`, `--stall` or `--timeout`.
+
 When the source is right but the bytes differ, the compiler's internal numbering often
 moved. Search declaration-only preludes:
 
@@ -83,6 +102,12 @@ header, `rbit --json repair` drops each saved prelude the build no longer needs.
 
 ## Start a Project
 
+- `rbit --json scan <binary>` reads its debug records, symbols, compiler names, source file
+  names, imports and strings without a disassembler; `--draft` adds a `reprobit.toml` with
+  the catalog compiler the file names.
+- `rbit --json onboard <binary> --dir <new dir>` writes that draft, the binary as the
+  reference, a symbol map, an m2ctx-style context file, and the splat or dtk config its
+  platform needs; `--split` then runs the splitter. Its `next` lists what is left to write.
 - `rbit init --compiler <id>` writes `reprobit.toml`; `rbit schema project` prints its schema.
 - `rbit import compile_commands.json` prints compile steps from CMake, Ninja, Meson, or Bear.
 
