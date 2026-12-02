@@ -17,6 +17,7 @@ mod project;
 mod scan;
 mod score;
 mod space;
+mod status;
 mod tool;
 mod work;
 pub(crate) use tool::ToolCommand;
@@ -382,7 +383,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
             name,
         } => project::init(&dir, &compiler, name),
         Command::Setup { dir } => project::setup(&Loaded::open(&dir)?),
-        Command::Status { dir } => project::status(&dir),
+        Command::Status { dir } => status::status(&dir),
         Command::Build { dir, object } => project::build(&Loaded::open(&dir)?, object.as_deref()),
         Command::Verify { dir } => project::verify(&Loaded::open(&dir)?),
         Command::Diff { dir } => project::diff(&Loaded::open(&dir)?),
