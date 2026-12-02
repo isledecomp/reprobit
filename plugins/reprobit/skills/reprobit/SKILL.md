@@ -62,7 +62,10 @@ moved. Search declaration-only preludes:
 rbit --json grind --step compile.main --symbol _transform --reference-object ref/main.obj
 ```
 
-Add `--accept` to save a match into `reprobit.toml`, then run `verify`. A prelude emits no
+Add `--accept` to save a match into `reprobit.toml`, then run `verify`. The accept rebuilds
+the whole unit first and saves nothing when another function there stops matching; the
+reply names those functions in `regressed`. `rbit flags --accept` saves a flag change the
+same way. A prelude emits no
 code or data, so it copies no bytes from the original. For i386 objects grind also tries
 renaming `ebx`, `esi` and `edi`, which every calling convention preserves. Add-ons listed in
 `toolchain.tools`, such as `msvc-4x` for MSVC 4.x instruction and operand order, propose

@@ -224,7 +224,7 @@
       "additionalProperties": false,
       "properties": {
         "accept": {
-          "description": "Save the match into reprobit.toml.",
+          "description": "Save the match into reprobit.toml unless another function stops matching.",
           "type": "boolean"
         },
         "dir": {
@@ -275,10 +275,14 @@
     "annotations": {
       "readOnlyHint": false
     },
-    "description": "Sweep a compile step's flags one change at a time until one function matches; reports the change, saves nothing.",
+    "description": "Sweep a compile step's flags one change at a time until one function matches; with accept, saves the change if the unit keeps its matches.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "accept": {
+          "description": "Save the change into reprobit.toml unless another function stops matching.",
+          "type": "boolean"
+        },
         "dir": {
           "description": "Absolute project path; default: the server's working directory.",
           "type": "string"

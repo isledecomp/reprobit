@@ -3,8 +3,8 @@
 `rbit flags` sweeps a compile step's flags one change at a time: it drops each flag the step
 passes, then adds each candidate flag, and reports the single change that makes one function
 match. One change per trial keeps the cause of a match known, as agents tuning several flags
-at once cannot tell which flag helped. It only reports: a flag changes every function the
-step compiles, so saving one waits on a check of the whole unit.
+at once cannot tell which flag helped. A flag changes every function the step compiles, so
+it is saved only with `--accept`, after the whole unit is checked (`specs/accept.md`).
 
 ## FLAGS-1 One Flag at a Time
 
@@ -29,7 +29,7 @@ And with `--stall 1` it exits 1 after 2 trials with `stop` `stall`, and with `--
 
 ## FLAGS-3 Every Trial Is Reported, None Is Saved
 
-Each trial is listed with its change and its distance, a trial the compiler rejects carries its error and the sweep goes on, and `reprobit.toml` is left as it was.
+Each trial is listed with its change and its distance, a trial the compiler rejects carries its error and the sweep goes on, and without `--accept` `reprobit.toml` is left as it was.
 
 Given a step whose compiler fails on `-bad`, and whose function matches only with `-O2`
 When `rbit flags --flag -bad --flag -O2` runs

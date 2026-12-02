@@ -140,6 +140,11 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
     )?;
     let text = match (&outcome.found, outcome.already_matches) {
         (_, true) => format!("{symbol} already matches; nothing to change"),
+        (Some(found), _) if !outcome.regressed.is_empty() => format!(
+            "Found {}, but it would stop {} matching; nothing was saved",
+            search::describe_match(found),
+            outcome.regressed.join(", ")
+        ),
         (Some(found), _) if outcome.accepted => {
             format!(
                 "Saved {} to step {step}; run `rbit verify`",
@@ -172,7 +177,7 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
         ),
     };
     Ok(Outcome {
-        ok: outcome.found.is_some() || outcome.already_matches,
+        ok: (outcome.found.is_some() && outcome.regressed.is_empty()) || outcome.already_matches,
         json: serde_json::to_value(&outcome)?,
         text,
     })
@@ -199,6 +204,9 @@ pub(crate) struct FlagArgs {
     candidates: Vec<String>,
     #[command(flatten)]
     limits: super::LimitArgs,
+    /// Save the change to the step's args when no other function in the unit stops matching.
+    #[arg(long)]
+    accept: bool,
 }
 
 pub(super) fn flags(args: &FlagArgs) -> Result<Outcome> {
@@ -211,13 +219,24 @@ pub(super) fn flags(args: &FlagArgs) -> Result<Outcome> {
             reference_object: args.reference_object.as_deref(),
             candidates: &args.candidates,
             limits: args.limits.into(),
+            accept: args.accept,
         },
     )?;
     let text = match (&outcome.found, outcome.already_matches, outcome.stop) {
         (_, true, _) => format!("{symbol} already matches; nothing to change"),
+        (Some(change), _, _) if !outcome.regressed.is_empty() => format!(
+            "{symbol} matches {}, but {} would stop matching; nothing was saved",
+            crate::flags::describe(Some(change)),
+            outcome.regressed.join(", ")
+        ),
+        (Some(change), _, _) if outcome.accepted => format!(
+            "Saved {} to step {}; run `rbit verify`",
+            crate::flags::describe(Some(change)),
+            args.step
+        ),
         (Some(change), _, _) => format!(
-            "{symbol} matches {} after {} compiles. A flag changes the whole unit: \
-             edit the step, then run `rbit verify`",
+            "{symbol} matches {} after {} compiles. Save it, once the unit keeps its \
+             matches, with --accept",
             crate::flags::describe(Some(change)),
             outcome.tried
         ),
@@ -234,7 +253,7 @@ pub(super) fn flags(args: &FlagArgs) -> Result<Outcome> {
         ),
     };
     Ok(Outcome {
-        ok: outcome.found.is_some() || outcome.already_matches,
+        ok: (outcome.found.is_some() && outcome.regressed.is_empty()) || outcome.already_matches,
         json: serde_json::to_value(&outcome)?,
         text,
     })

@@ -13,6 +13,8 @@ use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 #[cfg(unix)]
+mod accept;
+#[cfg(unix)]
 mod behave;
 #[cfg(unix)]
 mod build;

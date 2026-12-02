@@ -67,6 +67,18 @@ impl Loaded {
         })
     }
 
+    /// Replaces a step's `args`.
+    pub(crate) fn set_args(&self, id: &str, args: &[String]) -> Result<()> {
+        self.edit_step(id, |step| {
+            step["args"] = toml_edit::value(
+                args.iter()
+                    .map(String::as_str)
+                    .collect::<toml_edit::Array>(),
+            );
+            Ok(())
+        })
+    }
+
     /// Appends add-on rewrites to a step.
     pub(crate) fn add_rewrites(&self, id: &str, rewrites: &[Rewrite]) -> Result<()> {
         self.edit_step(id, |step| {

@@ -1,8 +1,8 @@
 //! `rbit flags`: a sweep of one compile step's flags, one change per trial. It
 //! drops each flag the step passes, then adds each candidate, and reports the
-//! first change that makes one function match. It never saves a change: new
-//! flags recompile every function in the unit, so a save waits on a check of
-//! the whole unit.
+//! first change that makes one function match. New flags recompile every
+//! function in the unit, so `--accept` saves the change only when the whole
+//! unit keeps its matches.
 
 use std::fs;
 use std::path::Path;
@@ -14,7 +14,7 @@ use crate::catalog::Catalog;
 use crate::grind::reference_of;
 use crate::limits::{Limits, Meter, Stop};
 use crate::project::Loaded;
-use crate::{binary, build, score, ui};
+use crate::{accept, binary, build, score, ui};
 
 /// Candidates for compilers that spell flags with `-`, such as GCC and its descendants.
 const DASH: &[&str] = &[
@@ -74,6 +74,11 @@ pub(crate) struct Outcome {
     /// The first change that makes the function match.
     pub(crate) found: Option<Change>,
     pub(crate) trials: Vec<Trial>,
+    /// Whether `found` was written to the step's `args` in `reprobit.toml`.
+    pub(crate) accepted: bool,
+    /// Functions of the unit that matched before and would not with `found`, which
+    /// refuse an accept.
+    pub(crate) regressed: Vec<String>,
     /// Why the sweep ended without a match; `None` when it found one.
     pub(crate) stop: Option<Stop>,
     pub(crate) limits: Limits,
@@ -88,6 +93,8 @@ pub(crate) struct Sweep<'a> {
     /// Flags to try adding; empty for the built-in list for the step's flag style.
     pub(crate) candidates: &'a [String],
     pub(crate) limits: Limits,
+    /// Save a found change when the unit keeps its matches.
+    pub(crate) accept: bool,
 }
 
 /// The changes to try on `args`: each removable flag dropped, then each candidate
@@ -159,6 +166,8 @@ pub(crate) fn sweep(loaded: &Loaded, wanted: &Sweep<'_>) -> Result<Outcome> {
         already_matches: false,
         found: None,
         trials: Vec::new(),
+        accepted: false,
+        regressed: Vec::new(),
         stop: Some(Stop::Exhausted),
         limits: wanted.limits,
     };
@@ -205,6 +214,17 @@ pub(crate) fn sweep(loaded: &Loaded, wanted: &Sweep<'_>) -> Result<Outcome> {
         }
     }
     stage.finish();
+    if wanted.accept
+        && let Some(change) = &outcome.found
+    {
+        let mut changed = step;
+        changed.args = applied(&changed.args, change);
+        outcome.regressed = accept::regressions(loaded, &changed, &reference)?;
+        if outcome.regressed.is_empty() {
+            loaded.set_args(wanted.step, &changed.args)?;
+            outcome.accepted = true;
+        }
+    }
     Ok(outcome)
 }
 

@@ -67,7 +67,8 @@ When the source looks right but registers or order still differ, run grind:
 rbit --json grind --step <step> --symbol <symbol> --reference-object <reference.o>
 ```
 
-Add `--accept` only when grind reports a match.
+Add `--accept` only when grind reports a match. An accept that would stop another function
+in the unit from matching is refused with `regressed`; leave that change unsaved.
 
 ## Finish
 

@@ -11,13 +11,13 @@ use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
 use crate::addon::Addon;
-use crate::build;
 use crate::catalog::Catalog;
 use crate::failure;
 use crate::limits::{Limits, Meter, Stop};
 use crate::project::{Loaded, Prelude, Rewrite, Step};
 use crate::rewrite::{self, Registers};
 use crate::ui;
+use crate::{accept, build};
 use crate::{binary, score, verify};
 
 /// What a grind found.
@@ -33,6 +33,9 @@ pub(crate) struct Outcome {
     pub(crate) found: Option<Match>,
     /// Whether `found` was written to `reprobit.toml`.
     pub(crate) accepted: bool,
+    /// Functions of the unit that matched before and would not with `found`, which
+    /// refuse an accept.
+    pub(crate) regressed: Vec<String>,
     /// Why the search ended without a match; `None` when it found one.
     pub(crate) stop: Option<Stop>,
     /// The limits it ran under.
@@ -107,6 +110,7 @@ pub(crate) fn grind(
         already_matches: false,
         found: None,
         accepted: false,
+        regressed: Vec::new(),
         stop: Some(Stop::Exhausted),
         limits,
     };
@@ -182,8 +186,21 @@ pub(crate) fn grind(
     }
     stage.finish();
     if accept && let Some(found) = &outcome.found {
-        save(loaded, step_id, symbol, found)?;
-        outcome.accepted = true;
+        let mut changed = step;
+        changed.prelude.clone_from(&found.prelude);
+        if found.registers.is_empty() {
+            changed.registers.remove(symbol);
+        } else {
+            changed
+                .registers
+                .insert(symbol.to_owned(), found.registers.clone());
+        }
+        changed.rewrite.extend(found.rewrite.iter().cloned());
+        outcome.regressed = accept::regressions(loaded, &changed, &reference)?;
+        if outcome.regressed.is_empty() {
+            save(loaded, step_id, symbol, found)?;
+            outcome.accepted = true;
+        }
     }
     Ok(outcome)
 }
