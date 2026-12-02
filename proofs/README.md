@@ -189,7 +189,7 @@ Theorem 1.
 
 ## Theorem 4: Translation Validation (`crates/reprobit-check/src/equivalent.rs`)
 
-Where a build's bytes cannot match its reference's, `rbit-msvc-4x equivalent`
+Where a build's bytes cannot match its reference's, `reprobit_check::equivalent`
 checks Theorem 3's premises with the build as the old program and the
 reference as the new one: each reference instruction is the build's,
 renamed as `rename` admits, with the same immediates, memory operands,

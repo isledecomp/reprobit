@@ -34,7 +34,7 @@ pub(crate) struct Catalog {
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub(crate) struct Tool {
     /// `compiler`, `tool`, `runtime` (something other tools run on, like Wine),
-    /// or `addon` (a program that rewrites objects; see `docs/addons.md`).
+    /// or `addon` (a Lua script that proposes object rewrites; see `docs/addons.md`).
     #[serde(default = "default_kind")]
     pub(crate) kind: String,
     /// One line on what it is for.
@@ -65,8 +65,8 @@ pub(crate) struct Tool {
     /// `verify` entry pins the script's SHA-256.
     #[serde(default)]
     pub(crate) entry: Option<String>,
-    /// An add-on that answers `equivalent`, which `rbit verify` then asks about each
-    /// function that does not match; add-ons released before the command leave it unset.
+    /// An add-on for which the host proves equivalence: `rbit verify` then checks each
+    /// function that does not match, and lists the ones the checker proves equivalent.
     #[serde(default)]
     pub(crate) equivalent: bool,
     /// Environment for the tool's commands, with the placeholders a step's

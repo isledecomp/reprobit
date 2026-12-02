@@ -255,7 +255,7 @@
           "default": {}
         },
         "equivalent": {
-          "description": "An add-on that answers `equivalent`, which `rbit verify` then asks about each\nfunction that does not match; add-ons released before the command leave it unset.",
+          "description": "An add-on for which the host proves equivalence: `rbit verify` then checks each\nfunction that does not match, and lists the ones the checker proves equivalent.",
           "type": "boolean",
           "default": false
         },
@@ -281,7 +281,7 @@
           "default": ""
         },
         "kind": {
-          "description": "`compiler`, `tool`, `runtime` (something other tools run on, like Wine),\nor `addon` (a program that rewrites objects; see `docs/addons.md`).",
+          "description": "`compiler`, `tool`, `runtime` (something other tools run on, like Wine),\nor `addon` (a Lua script that proposes object rewrites; see `docs/addons.md`).",
           "type": "string",
           "default": "tool"
         },

@@ -51,20 +51,20 @@ Then `renameOk` gives every case the recorded verdict, and a changed verdict exi
 
 ## PROOF-5 An Equivalence the Correspondence Proves
 
-Where a built function's bytes cannot match its reference's, as when the compiler picked another encoding of the same instruction, `rbit-msvc-4x equivalent <built> <reference> <symbol>` decides whether the build computes what the reference does. It pairs the two functions' instructions by index after trailing padding and requires each pair to be one operation on registers that `rename`'s check lets the build's form rename into the reference's, with the same immediates, memory operands, prefixes and relocation targets, branches to the same instruction, and the same instructions entered from outside; then `correspond::check` must accept those points. It prints `{"equivalent":true}`, or `{"equivalent":false,"reason":…}`, and exits 0 either way; it exits nonzero only when it cannot read an object or find the symbol. Lean's `equivalent_sound` proves that when `correspondOk` accepts such points, every run of the build from a state that finishes is matched by a run of the reference from the same state, finishing with each observed register equal.
+Where a built function's bytes cannot match its reference's, as when the compiler picked another encoding of the same instruction, the host's `equivalent` (`reprobit_check::equivalent`, which `rbit verify` asks for each add-on whose catalog entry sets `equivalent = true`) decides whether the build computes what the reference does. It pairs the two functions' instructions by index after trailing padding and requires each pair to be one operation on registers that `rename`'s check lets the build's form rename into the reference's, with the same immediates, memory operands, prefixes and relocation targets, branches to the same instruction, and the same instructions entered from outside; then `correspond::check` must accept those points. It returns no reason when it proves the build equivalent and the reason when it does not; it fails only when it cannot read an object or find the symbol. Lean's `equivalent_sound` proves that when `correspondOk` accepts such points, every run of the build from a state that finishes is matched by a run of the reference from the same state, finishing with each observed register equal.
 
 Given a build that encodes `add eax, 0x100` in six bytes and a reference that encodes it in five, and a build whose `jz` takes a 32-bit offset where the reference's takes 8 bits
 When `equivalent` runs on each
-Then it prints `{"equivalent":true}`
+Then it proves both equivalent
 
 Given a build that renames `edx` to `ecx` throughout the reference
 When `equivalent` runs
-Then it prints `{"equivalent":true}`
+Then it proves them equivalent
 
 Given a build whose immediate differs, a build whose branch reaches another instruction, a build whose load is relocated where the reference's is not, and a build that renames a register an unrenamed instruction then reads
 When `equivalent` runs on each
-Then it prints `{"equivalent":false}` with a reason, and exits 0
+Then it returns a reason and proves nothing
 
 Given a symbol the build does not define
 When `equivalent` runs
-Then it exits nonzero
+Then it fails

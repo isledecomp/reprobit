@@ -213,10 +213,11 @@ debugger may show a renamed value in its old register.
 
 ### Chains
 
-`rewrite` takes several rewrites in a row and writes the object only when all of them succeed:
+A proposal holds several rewrites in a row, and the host writes the object only when the
+checker accepts all of them:
 
-```text
-rbit-msvc-4x rewrite f.obj exchange --symbol _f --at 2 rename --symbol _f --map 1:ecx:edx,2:ecx:edx
+```lua
+return { { "exchange", "--symbol", "_f", "--at", "2", "rename", "--symbol", "_f", "--map", "1:ecx:edx,2:ecx:edx" } }
 ```
 
 When no single rewrite rebuilds the reference, `propose` searches chains of up to three. Each

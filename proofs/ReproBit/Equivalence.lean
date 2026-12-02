@@ -2,7 +2,7 @@ import ReproBit.Check
 import ReproBit.Correspondence
 
 /-!
-Theorem 4: translation validation. `rbit-msvc-4x equivalent` pairs a built
+Theorem 4: translation validation. `reprobit_check::equivalent` pairs a built
 function's instructions with its reference's by index, checks that each
 reference instruction is the built one renamed, and runs
 `correspond::check`, which is `correspondOk`. The old program here is the

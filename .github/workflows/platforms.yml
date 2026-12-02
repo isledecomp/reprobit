@@ -51,10 +51,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes || true
-          # `rbit` and the `msvc-4x` add-on, which the catalog fetches from here.
-          for name in rbit rbit-msvc-4x; do
-            exe=target/release/$name; [ -f "$exe.exe" ] && exe="$exe.exe"
-            archive="$name-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz"
-            tar -czf "$archive" -C "$(dirname "$exe")" "$(basename "$exe")"
-            gh release upload "$GITHUB_REF_NAME" "$archive" --clobber
-          done
+          name=rbit
+          exe=target/release/$name; [ -f "$exe.exe" ] && exe="$exe.exe"
+          archive="$name-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz"
+          tar -czf "$archive" -C "$(dirname "$exe")" "$(basename "$exe")"
+          gh release upload "$GITHUB_REF_NAME" "$archive" --clobber
