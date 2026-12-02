@@ -50,3 +50,11 @@ When `rbit --json tool run second:cc -Iinclude main.c` runs
 Then the container was given `include/types.h` and the program got `-Iinclude`
 When `rbit --json tool run second:cc -I<outside dir>`, `--out=../outside.c` or `--ref=reference/app.bin` runs
 Then it exits 2 and no container started
+
+## TOOLS-6 A Command Unpacked Without File Modes Runs
+
+On a Unix host, every command a tool's `bin` map names is executable after install, though the archive it came in stores no file modes.
+
+Given a zip archive written with no Unix modes whose `bin/cc` is a shell script, and a catalog entry with `bin = { cc = "bin/cc" }`
+When the tool is installed and `rbit tool run <tool>:cc` runs
+Then the script runs and exits 0

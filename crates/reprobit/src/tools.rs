@@ -220,6 +220,9 @@ fn populate(tool: &Tool, fetches: &[&Get], into: &Path) -> Result<Vec<String>> {
         window.copy_from_slice(&to);
         fs::write(&path, bytes)?;
     }
+    for relative in tool.bin.values() {
+        executable(&into.join(relative))?;
+    }
     for (relative, expected) in &tool.verify {
         let actual = digest::file(&into.join(relative))?;
         ensure!(
@@ -228,6 +231,25 @@ fn populate(tool: &Tool, fetches: &[&Get], into: &Path) -> Result<Vec<String>> {
         );
     }
     Ok(pins)
+}
+
+/// Lets `path` run: a zip written on Windows stores no Unix modes, so its commands unpack
+/// as 0644. A `bin` entry the install lacks is left for the run to report.
+fn executable(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let Ok(metadata) = fs::metadata(path) else {
+            return Ok(());
+        };
+        let mut permissions = metadata.permissions();
+        permissions.set_mode(permissions.mode() | 0o111);
+        fs::set_permissions(path, permissions)
+            .with_context(|| format!("cannot make {} executable", path.display()))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
 }
 
 /// Copies a file, or a directory's files, creating each destination folder.
