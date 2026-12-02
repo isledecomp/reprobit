@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
+use crate::addon::Addon;
 use crate::binary::{self, Difference};
 use crate::build::{self, StepReceipt};
 use crate::catalog::Catalog;
@@ -42,6 +43,20 @@ pub(crate) struct Report {
     pub(crate) matches: PathBuf,
     /// Graded functions and bytes, and the verified share of each.
     pub(crate) progress: Progress,
+    /// Functions that do not match but an add-on proves compute what their reference does;
+    /// never verified.
+    pub(crate) equivalent: Vec<Equivalent>,
+}
+
+/// A function an add-on proves equivalent to its reference.
+#[derive(Debug, Serialize)]
+pub(crate) struct Equivalent {
+    pub(crate) unit: String,
+    pub(crate) name: String,
+    /// The reference's size in bytes.
+    pub(crate) size: usize,
+    /// The add-on that proved it.
+    pub(crate) addon: String,
 }
 
 /// Every function the cold build graded, and those this verification confirmed.
@@ -52,6 +67,9 @@ pub(crate) struct Progress {
     /// Reference bytes over every graded function.
     pub(crate) bytes: usize,
     pub(crate) verified_bytes: usize,
+    /// Functions an add-on proves equivalent, counted apart from `verified`.
+    pub(crate) equivalent: usize,
+    pub(crate) equivalent_bytes: usize,
 }
 
 /// One verified function and what built it.
@@ -122,13 +140,16 @@ pub(crate) fn verify(
     let identical = !targets.is_empty() && targets.iter().all(|target| target.identical);
     let graded = grade(&directory)?;
     let matches = proofs(loaded, &directory, &graded, identical)?;
+    let catalog = Catalog::load()?;
+    let equivalent = equivalents(loaded, &catalog, &directory, &graded)?;
     let progress = Progress {
         functions: graded.len(),
         verified: matches.len(),
         bytes: graded.iter().map(|item| item.reference_size).sum(),
         verified_bytes: matches.iter().map(|item| item.size).sum(),
+        equivalent: equivalent.len(),
+        equivalent_bytes: equivalent.iter().map(|item| item.size).sum(),
     };
-    let catalog = Catalog::load()?;
     let tools = loaded
         .project
         .toolchain
@@ -151,6 +172,7 @@ pub(crate) fn verify(
         targets,
         matches: report_dir(loaded).join("matches.json"),
         progress,
+        equivalent,
     };
     save(loaded, &report, &matches)?;
     Ok(report)
@@ -210,6 +232,53 @@ fn proofs(
         });
     }
     Ok(matches)
+}
+
+/// The functions of `graded` that do not match, in steps with a reference object, that an
+/// add-on answering `equivalent` proves compute what their reference does.
+fn equivalents(
+    loaded: &Loaded,
+    catalog: &Catalog,
+    directory: &Path,
+    graded: &[Scored],
+) -> Result<Vec<Equivalent>> {
+    let addons: Vec<Addon> = Addon::all(catalog, loaded)?
+        .into_iter()
+        .filter(|addon| addon.proves)
+        .collect();
+    let mut found = Vec::new();
+    if addons.is_empty() {
+        return Ok(found);
+    }
+    for item in graded.iter().filter(|item| item.grade == Grade::Different) {
+        let Some(step) = loaded
+            .project
+            .steps
+            .iter()
+            .find(|step| item.unit.as_deref() == Some(step.id.as_str()))
+        else {
+            continue;
+        };
+        let Some(reference) = &step.reference_object else {
+            continue;
+        };
+        let (built, reference) = (directory.join(step.object()?), loaded.root.join(reference));
+        for addon in &addons {
+            if addon
+                .equivalent(&built, &reference, &item.name)
+                .with_context(|| format!("{} in step {}", item.name, step.id))?
+            {
+                found.push(Equivalent {
+                    unit: step.id.clone(),
+                    name: item.name.clone(),
+                    size: item.reference_size,
+                    addon: addon.id().to_owned(),
+                });
+                break;
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Compares each target in `build` with its reference.

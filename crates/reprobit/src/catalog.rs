@@ -61,6 +61,10 @@ pub(crate) struct Tool {
     /// Command names mapped to paths inside the install.
     #[serde(default)]
     pub(crate) bin: BTreeMap<String, String>,
+    /// An add-on that answers `equivalent`, which `rbit verify` then asks about each
+    /// function that does not match; add-ons released before the command leave it unset.
+    #[serde(default)]
+    pub(crate) equivalent: bool,
     /// Environment for the tool's commands, with the placeholders a step's
     /// `env` takes, such as `${TOOLCHAIN}` and `${TEMP}`.
     #[serde(default)]

@@ -9,12 +9,16 @@
 //! - `<addon> propose <built> <reference> <symbol>` prints a JSON array of
 //!   argument lists, each a rewrite that may make `symbol` in the built
 //!   object match the reference.
+//! - `<addon> equivalent <built> <reference> <symbol>`, for an add-on whose
+//!   catalog entry sets `equivalent`, prints whether it proves `symbol` in
+//!   the built object computes what the reference's does.
 
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
 use anyhow::{Context, Result, ensure};
-use reprobit_common::addon::{PROPOSE, REWRITE};
+use reprobit_common::addon::{EQUIVALENT, PROPOSE, REWRITE};
+use serde::Deserialize;
 
 use crate::catalog::Catalog;
 use crate::project::Loaded;
@@ -27,6 +31,14 @@ pub(crate) struct Addon {
     root: PathBuf,
     /// The install's content digest, so a changed add-on invalidates the cache.
     pub(crate) tree: String,
+    /// The add-on answers `equivalent`.
+    pub(crate) proves: bool,
+}
+
+/// The add-on's answer to `equivalent`; a refusal's reason is not needed here.
+#[derive(Deserialize)]
+struct Verdict {
+    equivalent: bool,
 }
 
 impl Addon {
@@ -49,6 +61,7 @@ impl Addon {
             command: tools::command(&installed, name)?,
             root: loaded.root.clone(),
             tree: installed.receipt.tree,
+            proves: installed.tool.equivalent,
         })
     }
 
@@ -100,6 +113,23 @@ impl Addon {
                 self.id
             )
         })
+    }
+
+    /// Whether the add-on proves `symbol` in `built` computes what it does in `reference`.
+    pub(crate) fn equivalent(&self, built: &Path, reference: &Path, symbol: &str) -> Result<bool> {
+        let output = self.run(&[
+            EQUIVALENT.as_ref(),
+            built.as_os_str(),
+            reference.as_os_str(),
+            symbol.as_ref(),
+        ])?;
+        let verdict: Verdict = serde_json::from_slice(&output.stdout).with_context(|| {
+            format!(
+                "add-on {} answered equivalent with something other than {{\"equivalent\": bool}}",
+                self.id
+            )
+        })?;
+        Ok(verdict.equivalent)
     }
 
     fn run(&self, args: &[&std::ffi::OsStr]) -> Result<Output> {

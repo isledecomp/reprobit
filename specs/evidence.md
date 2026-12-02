@@ -29,3 +29,19 @@ Then its `progress` is null
 Given a project whose step builds `_f` and `_g` exactly and `_h` with another relocation target, and whose target is identical
 When `rbit verify` runs
 Then it exits 0 with `progress` `{functions: 3, verified: 3, bytes: 15, verified_bytes: 15}`
+
+## EVIDENCE-3 An Equivalent Function Is Reported Apart
+
+An add-on whose catalog entry sets `equivalent = true` answers `<addon> equivalent <built> <reference> <symbol>` (PROOF-5). `rbit verify` asks each such add-on in `toolchain.tools` about each function graded `different` in a step with a `reference-object`, against the step's object from the cold build; a function one proves is listed in the report's `equivalent` with its `unit`, `name`, `size` and the `addon` that proved it, and counted in `progress.equivalent` and `progress.equivalent_bytes`, never in `verified`, `verified_bytes` or `matches.json`. An add-on without `equivalent = true` is not asked, and an add-on that fails or prints something other than the verdict fails the verification.
+
+Given the project of EVIDENCE-1 with an add-on, `equivalent = true`, that proves every function it is asked about
+When `rbit verify` runs
+Then it exits 1, `matches.json` holds only `_f`, `equivalent` is `[{unit: compile.main, name: _g, size: 3, addon: fake-addon}]`, and `progress` is `{functions: 3, verified: 1, bytes: 15, verified_bytes: 6, equivalent: 1, equivalent_bytes: 3}`
+
+Given the same add-on without `equivalent = true`
+When `rbit verify` runs
+Then `equivalent` is empty and `progress.equivalent` is 0
+
+Given an identical target and an add-on, `equivalent = true`, that exits 3
+When `rbit verify` runs
+Then it fails

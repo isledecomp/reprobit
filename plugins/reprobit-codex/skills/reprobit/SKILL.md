@@ -46,6 +46,10 @@ target is identical, and `rbit status` repeats the last one. Each verified funct
 its unit, size, SHA-256 and step `args`, is in the `matches.json` the report names, beside
 the report's `rbit` version, `compiler` and `tools`.
 
+Where bytes cannot match, an add-on whose catalog entry sets `equivalent = true` may prove a
+`different` function computes what its reference does; the report lists it under `equivalent`
+and `progress` counts it in `equivalent` and `equivalent_bytes`, never in `verified`.
+
 ## Recompilation
 
 A target rebuilt with another compiler or for another platform cannot be byte-identical.

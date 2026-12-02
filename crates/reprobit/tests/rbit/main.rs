@@ -139,6 +139,38 @@ impl World {
         self.temp.path().join("home")
     }
 
+    /// Adds the add-on `fake-addon` to the catalog, running `unix`, or `windows` on Windows,
+    /// with `extra` lines in its entry, and lists it in the project's `toolchain.tools`.
+    fn addon(&self, unix: &[u8], windows: &[u8], extra: &str) {
+        let (name, script) = if cfg!(windows) {
+            ("addon.cmd", windows)
+        } else {
+            ("addon", unix)
+        };
+        let mirror = self.temp.path().join("mirror").join(name);
+        fs::write(&mirror, script).expect("add-on");
+        let catalog = self.temp.path().join("catalog.toml");
+        let entry = format!(
+            "[tools.fake-addon]\nkind = \"addon\"\nversion = \"1\"\nruns = \"host\"\nbin = {{ fake-addon = \"{name}\" }}\n{extra}\
+             [[tools.fake-addon.get]]\nurl = {url:?}\nsha256 = \"{sha}\"\nas = \"{name}\"\n",
+            url = mirror.display().to_string(),
+            sha = hex::encode(Sha256::digest(script)),
+        );
+        fs::write(
+            &catalog,
+            fs::read_to_string(&catalog).expect("catalog") + &entry,
+        )
+        .expect("catalog");
+        let project = fs::read_to_string(self.project().join("reprobit.toml")).expect("project");
+        self.edit(
+            "reprobit.toml",
+            &project.replace(
+                "compiler = \"fake-cc\"",
+                "compiler = \"fake-cc\"\ntools = [\"fake-addon\"]",
+            ),
+        );
+    }
+
     fn command(&self) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_rbit"));
         command
