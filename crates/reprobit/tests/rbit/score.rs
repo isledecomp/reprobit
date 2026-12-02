@@ -462,12 +462,17 @@ pub(crate) type MipsFunction<'a> = (
 
 /// Like [`mips_object`], with the relocation type of each target given.
 pub(crate) fn mips_object_with(functions: &[MipsFunction<'_>]) -> Vec<u8> {
-    mips_object_in(Endianness::Little, functions)
+    mips_object_in(Architecture::Mips, Endianness::Little, functions)
 }
 
-/// Like [`mips_object_with`], in the given byte order; `code` is already in that order.
-fn mips_object_in(endian: Endianness, functions: &[MipsFunction<'_>]) -> Vec<u8> {
-    let mut object = write::Object::new(BinaryFormat::Elf, Architecture::Mips, endian);
+/// Like [`mips_object_with`], for the given MIPS architecture and byte order; `code` is
+/// already in that order.
+fn mips_object_in(
+    architecture: Architecture,
+    endian: Endianness,
+    functions: &[MipsFunction<'_>],
+) -> Vec<u8> {
+    let mut object = write::Object::new(BinaryFormat::Elf, architecture, endian);
     let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
     for (name, code, target) in functions {
         let value = object.append_section_data(text, code, 4);
@@ -695,27 +700,61 @@ fn score_11_a_big_endian_mips_opcode_difference_is_a_mismatch() {
         swap(STORE_WORD),
         swap(LOAD_WORD_LINKED),
     );
-    let object = |jumped: &[u8], word: &[u8], field: &[u8]| {
-        mips_object_in(
-            Endianness::Big,
-            &[
-                ("_jump", jumped, Some(("_callee", object::elf::R_MIPS_26))),
-                ("_word", word, Some(("_data", object::elf::R_MIPS_LO16))),
-                ("_field", field, Some(("_data", object::elf::R_MIPS_LO16))),
-            ],
-        )
-    };
-
     let run = score(
         &world,
-        &object(&call, &load, &load),
-        &object(&jump, &store, &linked),
+        &relocated_trio(Architecture::Mips, Endianness::Big, &call, &load, &load),
+        &relocated_trio(Architecture::Mips, Endianness::Big, &jump, &store, &linked),
         &[],
     );
 
     assert_eq!(grade_of(&run, "_jump").as_deref(), Some("different"));
     assert_eq!(grade_of(&run, "_word").as_deref(), Some("different"));
     assert_eq!(grade_of(&run, "_field").as_deref(), Some("reloc"));
+}
+
+/// SCORE-11: a 64-bit MIPS object is masked in its relocated field too.
+#[test]
+fn score_11_a_mips64_opcode_difference_is_a_mismatch() {
+    let world = World::new();
+    let object = |jumped, word, field| {
+        relocated_trio(
+            Architecture::Mips64,
+            Endianness::Little,
+            jumped,
+            word,
+            field,
+        )
+    };
+
+    let run = score(
+        &world,
+        &object(CALL_OBJECT, LOAD_WORD, LOAD_WORD),
+        &object(JUMP_OBJECT, STORE_WORD, LOAD_WORD_LINKED),
+        &[],
+    );
+
+    assert_eq!(grade_of(&run, "_jump").as_deref(), Some("different"));
+    assert_eq!(grade_of(&run, "_word").as_deref(), Some("different"));
+    assert_eq!(grade_of(&run, "_field").as_deref(), Some("reloc"));
+}
+
+/// `_jump` with a `R_MIPS_26` call, and `_word` and `_field` with `R_MIPS_LO16` loads.
+fn relocated_trio(
+    architecture: Architecture,
+    endian: Endianness,
+    jumped: &[u8],
+    word: &[u8],
+    field: &[u8],
+) -> Vec<u8> {
+    mips_object_in(
+        architecture,
+        endian,
+        &[
+            ("_jump", jumped, Some(("_callee", object::elf::R_MIPS_26))),
+            ("_word", word, Some(("_data", object::elf::R_MIPS_LO16))),
+            ("_field", field, Some(("_data", object::elf::R_MIPS_LO16))),
+        ],
+    )
 }
 
 /// SCORE-8: both map formats name the same functions.
