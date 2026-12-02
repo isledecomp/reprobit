@@ -52,11 +52,11 @@ Each FIXUPP fixup of a function's bytes is a relocation at its offset, as wide a
 
 Given two OMF objects whose function calls `_g` through a near `call`, and the call's 2-byte field holds different values
 When the function is scored
-Then its grade is `reloc`, and when the call targets another symbol its grade is `different`
+Then its grade is `reloc`, and when the `call` opcode becomes a `jmp` its grade is `different`
 
 ## DECODE-7 A Malformed OMF Object Is Refused
 
-An OMF object with a record cut short, a name index past its list, or a fixup before any data record fails with a typed error, never a panic.
+An OMF object with a record cut short, a name index past its list, or a fixup before any data record fails with an error that names the OMF object, never a panic.
 
 Given a file that starts as an OMF object and ends inside a record
 When it is scored
