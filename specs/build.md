@@ -57,3 +57,13 @@ Header files the project reaches through a symbolic link to a directory are stag
 Given a project whose header sits in a directory reached through a symbolic link, and a link back to the project root
 When `rbit --json build` runs a step that reads that header
 Then the step succeeds
+
+## BUILD-7 A Step Runs Through the Runner Its Tool Needs
+
+A step whose `program` is `tool-id:command` of a listed tool that does not run on the host runs through the runner that tool's `runs` needs, with that tool's install as the stage's toolchain, so `${TOOLCHAIN}` in the step names that tool's root; a tool that runs on the host runs natively.
+
+Given a project whose compiler runs on the host and whose `[toolchain] tools` lists a second tool with `runs = "linux-x86_64"`, and `runner = "docker"`
+When `rbit --json build` runs a step of the first compiler and then a step `program = "second:cc"` with `${TOOLCHAIN}` in its arguments
+Then the first step runs natively and no container starts for it
+And the second step runs in a container that mounts the second tool's install as the toolchain
+And its arguments name `${TOOLCHAIN}` as that mount

@@ -123,10 +123,9 @@ pub(crate) struct Paths {
     pub(crate) temp: String,
 }
 
-impl Project {
-    /// The declared paths, or the defaults for a compiler that sees DOS
-    /// paths (`dos`) or POSIX ones.
-    pub(crate) fn paths(&self, dos: bool) -> Paths {
+impl Paths {
+    /// The defaults for a compiler that sees DOS paths (`dos`) or POSIX ones.
+    pub(crate) fn standard(dos: bool) -> Self {
         let (source, build, toolchain, temp) = if dos {
             (
                 r"R:\source",
@@ -137,12 +136,20 @@ impl Project {
         } else {
             ("/source", "/build", "/toolchain", "/tmp")
         };
-        self.paths.clone().unwrap_or_else(|| Paths {
+        Self {
             source: source.into(),
             build: build.into(),
             toolchain: toolchain.into(),
             temp: temp.into(),
-        })
+        }
+    }
+}
+
+impl Project {
+    /// The declared paths, or the defaults for a compiler that sees DOS
+    /// paths (`dos`) or POSIX ones.
+    pub(crate) fn paths(&self, dos: bool) -> Paths {
+        self.paths.clone().unwrap_or_else(|| Paths::standard(dos))
     }
 }
 

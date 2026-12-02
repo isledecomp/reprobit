@@ -21,6 +21,8 @@ mod locate;
 mod mcp;
 mod reliability;
 mod rewrite;
+#[cfg(unix)]
+mod runners;
 mod scan;
 mod score;
 mod sweep;

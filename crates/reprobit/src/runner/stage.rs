@@ -71,14 +71,6 @@ impl Stage {
             fs::copy(project.join(relative), &to)
                 .with_context(|| format!("cannot stage {relative}"))?;
         }
-        let attached = root.join(below_root(&paths.toolchain));
-        if matches!(mode, Mode::Docker { .. }) {
-            // The container mounts the toolchain there; a link or mount point
-            // left by an earlier run must not join the streamed stage.
-            unlink(&attached)?;
-        } else {
-            link(toolchain, &attached)?;
-        }
         let stage = Self {
             root: root.to_path_buf(),
             toolchain: toolchain.to_path_buf(),
@@ -86,16 +78,47 @@ impl Stage {
             mode,
             logs: state.join("logs"),
         };
-        if let Mode::Wine(_) = &stage.mode {
-            stage.wine_prefix(state)?;
+        stage.attach()?;
+        Ok(stage)
+    }
+
+    /// Makes the stage ready to run `toolchain` under `mode`: links the
+    /// toolchain in (a container mounts it instead), and sets up what the
+    /// runner needs, such as the Wine prefix or the Wine image.
+    pub(super) fn attach(&self) -> Result<()> {
+        let attached = self.root.join(below_root(&self.paths.toolchain));
+        if matches!(self.mode, Mode::Docker { .. }) {
+            // The container mounts the toolchain there; a link or mount point
+            // left by an earlier run must not join the streamed stage.
+            unlink(&attached)?;
+        } else {
+            link(&self.toolchain, &attached)?;
+        }
+        if let Mode::Wine(_) = &self.mode {
+            let state = self
+                .logs
+                .parent()
+                .context("the stage has no state directory")?;
+            self.wine_prefix(state)?;
         }
         if let Mode::Docker {
             cli, windows: true, ..
-        } = &stage.mode
+        } = &self.mode
         {
             ensure_image(cli)?;
         }
-        Ok(stage)
+        Ok(())
+    }
+
+    /// The same stage seen through another toolchain and runner.
+    pub(super) fn viewed(&self, toolchain: &Path, mode: Mode) -> Self {
+        Self {
+            root: self.root.clone(),
+            toolchain: toolchain.to_path_buf(),
+            paths: self.paths.clone(),
+            mode,
+            logs: self.logs.clone(),
+        }
     }
 
     /// The host directory behind the build root.
