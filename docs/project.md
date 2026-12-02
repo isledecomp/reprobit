@@ -47,6 +47,12 @@ A step whose program runs longer than `timeout` seconds (default 600) is stopped
 under `docker`, its container is killed with it. Builds of one project run one at a time: a
 second `rbit build` waits for the first, since both use the same stage and step cache.
 
+A step whose `program` is `tool-id:command` of a tool listed in `[toolchain] tools` runs natively
+when that tool's catalog `runs` is `host` (`objdiff-cli`). Any other tool is a compiler too: it
+runs through the runner its `runs` needs, picked as for the main compiler, with its own install
+as the toolchain, so a project can mix compilers, such as a Win32 one beside a Linux one. `${TOOLCHAIN}` in that step's `args` and `env` names that tool's root, and the tool's
+`env` applies instead of the main compiler's.
+
 `args` and `env` expand four roots: `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}`, and `${TEMP}`,
 plus `${TOOLCHAIN_ROOTED}`, the toolchain path without its drive letter. How they are
 spelled depends on the runner; see [runners](runners.md). Spelling them the same way on

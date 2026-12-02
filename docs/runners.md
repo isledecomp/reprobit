@@ -12,6 +12,29 @@ A compiler's catalog entry says where its executables run (`runs`), and the proj
 `rbit status` names the runner it chose; `runner = "native"`, `"wine"`, `"wibo"`, or
 `"docker"` forces one. `[toolchain] runs` overrides the catalog for one project.
 
+A step that names another tool, `tool-id:command`, picks its runner from that tool's `runs` in
+the same way, so one project can build with a Win32 compiler under Docker and a host
+compiler natively. Only tools that `runs` on the `host` skip the runner.
+
+## `rbit tool run`
+
+`rbit tool run <tool> [args...]` uses the runner a step of that tool would use: the `runner` of
+the `reprobit.toml` in the current directory, else `auto`. A tool that runs on the host runs
+natively in the real current directory. Any other tool (Wine, wibo, Docker, `subst`) is staged
+like a step, with the tool as the toolchain and the current directory as the build directory:
+
+- The run is given the files and directories that arguments name inside the current
+  directory (an argument is only recognized when it is a whole argument, so `-I include`
+  stages `include/` but `-Iinclude` does not), and the project's header files when the
+  directory holds a `reprobit.toml`. Nothing else is staged, so it cannot read a reference.
+- An argument that names an existing path outside the current directory (absolute, through
+  `..`, or through a link), or a target's reference, is refused before anything starts. An
+  argument naming nothing, such as an output name or a `/Fo` switch, is passed through, but
+  an output path that climbs out of the directory with `..` is refused.
+- Files the run creates or changes are written back to the current directory; `--json` lists
+  them as `written`. Output of the run is returned as `log` and printed; `status` is its exit
+  code.
+
 ## Paths the Compiler Sees
 
 Each runner shows the compiler the same stage: the declared sources, the build directory,
