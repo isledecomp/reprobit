@@ -13,6 +13,29 @@ pub(super) fn scan(binary: &Path, min: usize, limit: usize) -> Result<Outcome> {
     let bytes = fs::read(binary).with_context(|| format!("cannot read {}", binary.display()))?;
     let scan = crate::scan::scan(&bytes, min, limit);
     let mut text = String::new();
+    if let Some(format) = &scan.format {
+        let platform = format
+            .platform
+            .map_or_else(String::new, |name| format!(" for {name}"));
+        let entry = format
+            .entry
+            .map_or_else(String::new, |entry| format!(", entry {entry:#x}"));
+        writeln!(
+            text,
+            "format  {} {} {}-endian{platform}{entry}",
+            format.kind, format.arch, format.endian
+        )?;
+        for segment in &format.segments {
+            let address = segment
+                .address
+                .map_or_else(String::new, |address| format!(" at {address:#x}"));
+            writeln!(
+                text,
+                "segment {} {:#x}+{:#x}{address}",
+                segment.name, segment.offset, segment.size
+            )?;
+        }
+    }
     for found in &scan.crypto {
         writeln!(
             text,

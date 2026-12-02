@@ -33,6 +33,7 @@ mod rewrite;
 #[cfg(unix)]
 mod runners;
 mod scan;
+mod scan_format;
 mod score;
 mod sweep;
 mod tools;

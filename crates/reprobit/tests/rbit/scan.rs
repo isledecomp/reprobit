@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::{World, succeeds};
 
 /// Runs `rbit scan <file> <extra>` on `bytes`.
-fn scan(bytes: &[u8], extra: &[&str]) -> Value {
+pub(crate) fn scan(bytes: &[u8], extra: &[&str]) -> Value {
     let world = World::new();
     fs::write(world.project().join("target.bin"), bytes).expect("target");
     let mut args = vec!["scan", "target.bin"];
@@ -19,7 +19,7 @@ const AES_SBOX: [u8; 16] = [
     0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
 ];
 
-fn put(file: &mut [u8], at: usize, bytes: &[u8]) {
+pub(crate) fn put(file: &mut [u8], at: usize, bytes: &[u8]) {
     file[at..at + bytes.len()].copy_from_slice(bytes);
 }
 
@@ -53,7 +53,7 @@ fn scan_1_crypto_constants_are_found_with_their_byte_order() {
 }
 
 /// A 32-bit PE whose `.idata` imports `names` from `KERNEL32.dll`.
-fn pe_importing(names: &[&str]) -> Vec<u8> {
+pub(crate) fn pe_importing(names: &[&str]) -> Vec<u8> {
     let mut file = vec![0; 0x400];
     let u16_at = |file: &mut Vec<u8>, at: usize, value: u16| put(file, at, &value.to_le_bytes());
     let u32_at = |file: &mut Vec<u8>, at: usize, value: u32| put(file, at, &value.to_le_bytes());

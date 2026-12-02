@@ -66,3 +66,39 @@ Each distinct source file name in the file's strings, such as the `__FILE__` of 
 Given a file holding `Assertion failed: p, file src\player.c, line 9`, `game/world.cpp` twice, and `readme.txt`
 When `rbit scan --limit 0` runs on it
 Then `sources` is `src\player.c` then `game/world.cpp`
+
+## SCAN-7 Container Format
+
+`format` names the file's container, `elf`, `irx`, `pe`, `coff`, `macho`, `dol`, `rel`, `n64` or `nds`, with its architecture, byte order, entry point, the catalog platform it implies where the bytes show one, and its loadable pieces under `segments` by name, file offset, load address and size. A file in none of them has no `format`, and the scan still succeeds.
+
+Given a little-endian MIPS ELF whose flags name the R5900
+When `rbit scan` runs on it
+Then `format` is `elf` for `mips`, little-endian, with platform `ps2`
+
+Given that ELF with its type set to `0xff80`
+When `rbit scan` runs on it
+Then `format` is `irx` with platform `ps2`
+
+Given a GameCube DOL with one text section at offset `0x100` loaded at `0x80003100`, and entry `0x80003100`
+When `rbit scan` runs on it
+Then `format` is `dol` for `powerpc`, big-endian, with platform `gc_wii`, that entry, and a `text0` segment at offset `0x100`, address `0x80003100`
+
+Given a REL module with id 7 and two sections, one of them empty
+When `rbit scan` runs on it
+Then `format` is `rel` with platform `gc_wii` and a segment for the section that has bytes
+
+Given an N64 ROM in `z64` order and the same ROM byte-swapped to `v64`
+When `rbit scan` runs on each
+Then both give `format` `n64` for `mips`, platform `n64`, the header's entry point and title, and name their byte order
+
+Given a DS ROM whose header holds a valid CRC, an ARM9 binary, an ARM7 binary and one ARM9 overlay
+When `rbit scan` runs on it
+Then `format` is `nds` with platform `nds_arm9`, the ARM9 entry, and segments `arm9`, `arm7` and `overlay0` at the offsets and load addresses the header, the overlay table and the FAT give
+
+Given a 32-bit x86 PE, an x86 COFF object, and an x86-64 Mach-O
+When `rbit scan` runs on each
+Then `format` is `pe` with platform `win32`, `coff` with no platform, and `macho` with platform `macosx`
+
+Given a file of zeros
+When `rbit scan` runs on it
+Then it succeeds without `format`

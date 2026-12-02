@@ -5,6 +5,8 @@
 use object::{NameOrOrdinal, Object, ObjectSection};
 use serde::Serialize;
 
+mod format;
+
 /// A known table or initial value, as raw bytes or as 32-bit words in either byte order.
 enum Constant {
     Bytes(&'static [u8]),
@@ -311,6 +313,9 @@ pub(crate) struct Debug {
 /// Everything `rbit scan` reports.
 #[derive(Debug, Serialize)]
 pub(crate) struct Scan {
+    /// The container, when the file is in a format `format` reads.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) format: Option<format::Format>,
     pub(crate) crypto: Vec<Found>,
     pub(crate) imports: Vec<Import>,
     pub(crate) debug: Vec<Debug>,
@@ -324,6 +329,7 @@ pub(crate) struct Scan {
 pub(crate) fn scan(bytes: &[u8], min: usize, limit: usize) -> Scan {
     let runs = runs(bytes, min.max(1));
     Scan {
+        format: format::format(bytes),
         crypto: crypto(bytes),
         imports: imports(bytes),
         debug: debug(bytes),
