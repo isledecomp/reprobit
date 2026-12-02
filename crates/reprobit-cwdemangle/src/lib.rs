@@ -1,13 +1,17 @@
-//! A CodeWarrior C++ symbol demangler.
+//! A `CodeWarrior` C++ symbol demangler.
 //!
 //! # Usage
 //! ```
-//! use cwdemangle::{demangle, DemangleOptions};
+//! use reprobit_cwdemangle::{DemangleOptions, demangle};
 //!
 //! let result = demangle("BuildLight__9CGuiLightCFv", &DemangleOptions::default());
 //! assert_eq!(result, Some("CGuiLight::BuildLight() const".to_string()));
 //! ```
 #![no_std]
+#![expect(
+    clippy::too_many_lines,
+    reason = "upstream cwdemangle's parser functions, kept whole so the fork diffs cleanly against 1.0.0"
+)]
 
 extern crate alloc;
 
@@ -18,6 +22,7 @@ use alloc::{
 };
 
 /// Options for [demangle].
+#[derive(Debug)]
 pub struct DemangleOptions {
     /// Replace `(void)` function parameters with `()`
     pub omit_empty_parameters: bool,
@@ -30,7 +35,7 @@ pub struct DemangleOptions {
 
 impl Default for DemangleOptions {
     fn default() -> Self {
-        DemangleOptions {
+        Self {
             omit_empty_parameters: true,
             mw_extensions: false,
         }
@@ -63,7 +68,7 @@ fn parse_qualifiers(mut str: &str) -> (String, String, &str) {
             'U' => pre.push_str("unsigned "),
             'S' => pre.push_str("signed "),
             _ => break,
-        };
+        }
         str = &str[1..];
     }
     post.truncate(post.trim_end().len());
@@ -97,9 +102,8 @@ fn demangle_template_args<'a>(
             tmpl_args += arg_post.as_str();
             if rest.is_empty() {
                 break;
-            } else {
-                tmpl_args += ", ";
             }
+            tmpl_args += ", ";
             args = &rest[1..];
         }
         tmpl_args += ">";
@@ -166,17 +170,17 @@ fn demangle_arg<'a>(
         // If the number is followed by a comma or the end of the string, it's a template argument
         if rest.is_empty() || rest.starts_with(',') {
             // ...or a Metrowerks extension type
-            if options.mw_extensions {
-                if let Some(t) = match num {
+            if options.mw_extensions
+                && let Some(t) = match num {
                     1 => Some("__int128"),
                     2 => Some("__vec2x32float__"),
                     _ => None,
-                } {
-                    result += t;
-                    return Some((result, post, rest));
                 }
+            {
+                result += t;
+                return Some((result, post, rest));
             }
-            result += &format!("{num}");
+            result += &num.to_string();
             result += post.as_str();
             return Some((result, String::new(), rest));
         }
@@ -274,7 +278,7 @@ fn demangle_function_args<'a>(
     Some((params.join(", "), rest))
 }
 
-/// The same walk as [demangle_function_args], keeping each parameter apart.
+/// The same walk as [`demangle_function_args`], keeping each parameter apart.
 fn demangle_function_params<'a>(
     mut str: &'a str,
     options: &DemangleOptions,
@@ -533,7 +537,7 @@ fn find_split(s: &str, special: bool, options: &DemangleOptions) -> Option<usize
         match bytes[i] {
             b'<' => depth += 1,
             b'>' => depth -= 1,
-            b'_' if bytes.get(i + 1).cloned() == Some(b'_') && depth == 0 => return Some(i),
+            b'_' if bytes.get(i + 1).copied() == Some(b'_') && depth == 0 => return Some(i),
             _ => {}
         }
     }
@@ -610,7 +614,7 @@ mod tests {
                     .to_string(),
                 ""
             ))
-        )
+        );
     }
 
     #[test]
@@ -618,23 +622,19 @@ mod tests {
         let options = DemangleOptions::default();
         assert_eq!(
             demangle_arg("v", &options),
-            Some(("void".to_string(), "".to_string(), ""))
+            Some(("void".to_string(), String::new(), ""))
         );
         assert_eq!(
             demangle_arg("b", &options),
-            Some(("bool".to_string(), "".to_string(), ""))
+            Some(("bool".to_string(), String::new(), ""))
         );
         assert_eq!(
             demangle_arg("RC9CVector3fUc", &options),
-            Some(("const CVector3f&".to_string(), "".to_string(), "Uc"))
+            Some(("const CVector3f&".to_string(), String::new(), "Uc"))
         );
         assert_eq!(
             demangle_arg("Q24rstl14char_traits<w>,", &options),
-            Some((
-                "rstl::char_traits<wchar_t>".to_string(),
-                "".to_string(),
-                ","
-            ))
+            Some(("rstl::char_traits<wchar_t>".to_string(), String::new(), ","))
         );
         assert_eq!(
             demangle_arg("PFPCcPCc_v", &options),
@@ -648,7 +648,7 @@ mod tests {
             demangle_arg("RCPCVPCVUi", &options),
             Some((
                 "const volatile unsigned int* const volatile* const&".to_string(),
-                "".to_string(),
+                String::new(),
                 ""
             ))
         );
