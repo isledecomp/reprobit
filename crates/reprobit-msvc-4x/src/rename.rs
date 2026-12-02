@@ -79,17 +79,7 @@ pub(crate) fn derive(
     built: &Function,
     reference: &[u8],
 ) -> Option<Map> {
-    let code = |bytes: &[u8]| -> Option<Vec<Instruction>> {
-        let mut decoded = correspond::decode(bytes).ok()?;
-        while decoded
-            .last()
-            .is_some_and(|last| matches!(last.code(), Code::Int3 | Code::Nopd))
-        {
-            decoded.pop();
-        }
-        Some(decoded)
-    };
-    let (ours, theirs) = (code(&built.bytes)?, code(reference)?);
+    let (ours, theirs) = (body(&built.bytes).ok()?, body(reference).ok()?);
     if ours.len() != theirs.len() {
         return None;
     }
@@ -103,6 +93,18 @@ pub(crate) fn derive(
     let renamed = apply(object, built, &map).ok()?;
     let renamed = Coff::parse(&renamed).ok()?.function(symbol).ok()?.bytes;
     (!map.is_empty() && renamed == reference).then_some(map)
+}
+
+/// The instructions of `bytes` without the padding after them.
+pub(crate) fn body(bytes: &[u8]) -> Result<Vec<Instruction>> {
+    let mut decoded = correspond::decode(bytes)?;
+    while decoded
+        .last()
+        .is_some_and(|last| matches!(last.code(), Code::Int3 | Code::Nopd))
+    {
+        decoded.pop();
+    }
+    Ok(decoded)
 }
 
 /// The rename of `our`'s operand registers that gives `their`'s, when both
@@ -207,7 +209,7 @@ pub(crate) fn apply(object: &[u8], function: &Function, map: &Map) -> Result<Vec
 /// point's `rho`, and checks that its footprint is exactly `rho` of the
 /// original's, so it is the same operation on renamed registers (Lean
 /// `Renamed.Sound`).
-fn encode(
+pub(crate) fn encode(
     instruction: &Instruction,
     point: &Point,
     info: &mut InstructionInfoFactory,

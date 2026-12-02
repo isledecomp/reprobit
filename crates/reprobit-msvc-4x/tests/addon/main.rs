@@ -1,6 +1,7 @@
 #![cfg(test)]
 //! Behaviour of the add-on's rewrites and proposals, through its binary.
 
+mod equivalent;
 mod exchange;
 mod region;
 mod rename;

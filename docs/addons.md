@@ -9,12 +9,13 @@ release. `rbit` itself keeps only rewrites that hold for every compiler, such as
 ## Protocol
 
 An add-on is a program in any language. Its command is the `bin` named after its id, and
-`rbit` runs it in the project directory with one of two commands:
+`rbit` runs it in the project directory with one of these commands:
 
 | Command | Does | Output |
 | --- | --- | --- |
 | `<addon> rewrite <object> <args>…` | Edits the object in place | Exit 0, or non-zero with the reason on stderr |
 | `<addon> propose <built> <reference> <symbol>` | Suggests rewrites for one function | A JSON array of argument lists, `[]` for none |
+| `<addon> equivalent <built> <reference> <symbol>` | Proves a function that does not match computes what its reference does | `{"equivalent":true}`, or `{"equivalent":false,"reason":…}`; exit 0 either way |
 
 A step names its rewrites, which run in order after any register renames:
 

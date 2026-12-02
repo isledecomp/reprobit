@@ -19,6 +19,7 @@ catalog's Lean.
 | `ReproBit/Reorder.lean` | `swap_nonconflicting`, `reorder_sound`, `reorderOk_sound` |
 | `ReproBit/Correspondence.lean` | `post_holds`, `run_agrees`, `rename_sound` |
 | `ReproBit/Check.lean` | `correspondOk`, `checks_sound`, `correspondOk_sound` |
+| `ReproBit/Equivalence.lean` | `equivalent_sound` |
 | `ReproBit/Rename.lean` | `renameOk`, `renameOk_esp`, `renameOk_injective`, `renameOk_frame` |
 | `ReproBit/Simulation.lean` | `sum_perm`, `sum_flatten`, `op_swap` |
 
@@ -185,3 +186,18 @@ Theorem 2:
 Memory and x87 state are never renamed, and every form here writes them
 with the same values. Calls are modelled by the calling convention, as in
 Theorem 1.
+
+## Theorem 4: Translation Validation (`crates/reprobit-msvc-4x/src/equivalent.rs`)
+
+Where a build's bytes cannot match its reference's, `rbit-msvc-4x equivalent`
+checks Theorem 3's premises with the build as the old program and the
+reference as the new one: each reference instruction is the build's,
+renamed as `rename` admits, with the same immediates, memory operands,
+prefixes and relocated fields, branching to the same instruction; code
+outside enters both at the same instructions; and `correspondOk` accepts.
+`equivalent_sound` then gives that every run of the build from the start
+that finishes is matched by a run of the reference from the same state,
+with each observed register equal. Encodings of one operation may differ,
+which is why the bytes may differ: `add eax, imm32` has a five-byte and a
+six-byte form, and a `jz` an 8-bit and a 32-bit offset. The verdict rests on
+`iced-x86`'s operand tables as Theorem 3's does.

@@ -12,11 +12,13 @@
 //! - `rbit-msvc-4x rewrite <object> exchange --symbol <name> --at <i[:fields],…>`
 //! - `rbit-msvc-4x rewrite <object> region --symbol <name> --rewrite <i,j,…[/i:from:to,…]>`
 //! - `rbit-msvc-4x propose <built> <reference> <name>`
+//! - `rbit-msvc-4x equivalent <built> <reference> <name>`
 
 #[cfg(test)]
 mod cases;
 mod coff;
 mod correspond;
+mod equivalent;
 mod exchange;
 mod layout;
 mod region;
@@ -30,7 +32,7 @@ use std::process::ExitCode;
 use std::{env, fs};
 
 use anyhow::{Context, Result, bail};
-use reprobit_common::addon::{PROPOSE, REWRITE};
+use reprobit_common::addon::{EQUIVALENT, PROPOSE, REWRITE};
 
 use crate::coff::Coff;
 
@@ -48,7 +50,7 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: rbit-msvc-4x rewrite <object> <rewrite>… | rbit-msvc-4x propose <built> <reference> <name>, where each <rewrite> is schedule --symbol <name> --order <i,j,…>, rename --symbol <name> --map <i:from:to,…>, exchange --symbol <name> --at <i[:fields],…>, or region --symbol <name> --rewrite <i,j,…[/i:from:to,…]>";
+const USAGE: &str = "usage: rbit-msvc-4x rewrite <object> <rewrite>… | rbit-msvc-4x propose <built> <reference> <name> | rbit-msvc-4x equivalent <built> <reference> <name>, where each <rewrite> is schedule --symbol <name> --order <i,j,…>, rename --symbol <name> --map <i:from:to,…>, exchange --symbol <name> --at <i[:fields],…>, or region --symbol <name> --rewrite <i,j,…[/i:from:to,…]>";
 
 fn run(args: &[String]) -> Result<()> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -69,6 +71,23 @@ fn run(args: &[String]) -> Result<()> {
                 search::search(&built, &reference, symbol, search::CHAIN)?
             };
             writeln!(std::io::stdout(), "{}", serde_json::to_string(&proposals)?)?;
+            Ok(())
+        }
+        [EQUIVALENT, built, reference, symbol] => {
+            let built = fs::read(built).with_context(|| format!("cannot read {built}"))?;
+            let reference =
+                fs::read(reference).with_context(|| format!("cannot read {reference}"))?;
+            let ours = Coff::parse(&built)?.function(symbol)?;
+            let theirs = Coff::parse(&reference)?.function(symbol)?;
+            // A refusal is the verdict, with its reason; only unreadable
+            // input fails the command.
+            let verdict = match equivalent::check(&ours, &theirs) {
+                Ok(()) => serde_json::json!({ "equivalent": true }),
+                Err(error) => {
+                    serde_json::json!({ "equivalent": false, "reason": format!("{error:#}") })
+                }
+            };
+            writeln!(std::io::stdout(), "{verdict}")?;
             Ok(())
         }
         _ => bail!(USAGE),
