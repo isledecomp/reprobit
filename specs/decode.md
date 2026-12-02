@@ -20,7 +20,7 @@ Then its `reference_size` is its whole length and its `distance` is 1
 
 ## DECODE-3 A Claim Shows Each Architecture's Assembly
 
-A claim's `assembly` lists each reference instruction as text from that architecture's decoder, one line per instruction with its offset.
+A claim's `assembly` lists each reference instruction as text from that architecture's decoder, one line per instruction with its offset, on every architecture DECODE-1 names, x86 included.
 
 Given a project whose reference is a MIPS object holding `addiu $2,$4,1` and `jr $ra`
 When a worker claims that function
@@ -28,7 +28,8 @@ Then `assembly` holds a line with `addiu` at offset 0000 and one with `jr` at of
 
 ## DECODE-4 Triage And The Permute Gate Count A RISC Near Miss
 
-A function whose every instruction differs only in an immediate is a near miss on every architecture, though most of its bytes differ.
+A function whose every instruction differs only in an immediate is a near miss on every architecture DECODE-1 names, x86 included, though most of its bytes
+differ, and the permute gate lets it through.
 
 Given a reference of four instructions and a build that changes the immediate of each
 When the project is triaged

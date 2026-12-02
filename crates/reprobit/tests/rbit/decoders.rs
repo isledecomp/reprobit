@@ -28,9 +28,12 @@ struct Target {
     /// `base` writing another register.
     register: &'static [u8],
     ret: &'static [u8],
+    /// The words of `base` and `ret` as the decoder spells them; SH has no text API, so its
+    /// lines are the variant names.
+    mnemonics: [&'static str; 2],
 }
 
-const TARGETS: [Target; 8] = [
+const TARGETS: [Target; 10] = [
     Target {
         name: "mipsel",
         architecture: Architecture::Mips,
@@ -41,6 +44,7 @@ const TARGETS: [Target; 8] = [
         immediate: &[0x02, 0x00, 0x82, 0x24],
         register: &[0x01, 0x00, 0x83, 0x24],
         ret: &[0x08, 0x00, 0xe0, 0x03],
+        mnemonics: ["addiu", "jr"],
     },
     Target {
         name: "mips",
@@ -52,6 +56,7 @@ const TARGETS: [Target; 8] = [
         immediate: &[0x24, 0x82, 0x00, 0x02],
         register: &[0x24, 0x83, 0x00, 0x01],
         ret: &[0x03, 0xe0, 0x00, 0x08],
+        mnemonics: ["addiu", "jr"],
     },
     Target {
         name: "powerpc",
@@ -63,6 +68,7 @@ const TARGETS: [Target; 8] = [
         immediate: &[0x38, 0x63, 0x00, 0x02],
         register: &[0x38, 0x83, 0x00, 0x01],
         ret: &[0x4e, 0x80, 0x00, 0x20],
+        mnemonics: ["addi", "blr"],
     },
     Target {
         name: "arm",
@@ -74,6 +80,7 @@ const TARGETS: [Target; 8] = [
         immediate: &[0x02, 0x00, 0x80, 0xe2],
         register: &[0x01, 0x10, 0x80, 0xe2],
         ret: &[0x1e, 0xff, 0x2f, 0xe1],
+        mnemonics: ["add", "bx"],
     },
     Target {
         name: "thumb",
@@ -85,6 +92,7 @@ const TARGETS: [Target; 8] = [
         immediate: &[0x02, 0x30],
         register: &[0x01, 0x31],
         ret: &[0x70, 0x47],
+        mnemonics: ["adds", "bx"],
     },
     Target {
         name: "aarch64",
@@ -96,6 +104,7 @@ const TARGETS: [Target; 8] = [
         immediate: &[0x00, 0x08, 0x00, 0x91],
         register: &[0x01, 0x04, 0x00, 0x91],
         ret: &[0xc0, 0x03, 0x5f, 0xd6],
+        mnemonics: ["add", "ret"],
     },
     // `mov #1,r4`, `mov #2,r4`, `mov #1,r5` and `rts`, little-endian as on the Dreamcast.
     Target {
@@ -108,6 +117,7 @@ const TARGETS: [Target; 8] = [
         immediate: &[0x02, 0xe4],
         register: &[0x01, 0xe5],
         ret: &[0x0b, 0x00],
+        mnemonics: ["MovImm", "Rts"],
     },
     // The same, big-endian as on the Saturn.
     Target {
@@ -120,6 +130,34 @@ const TARGETS: [Target; 8] = [
         immediate: &[0xe4, 0x02],
         register: &[0xe5, 0x01],
         ret: &[0x00, 0x0b],
+        mnemonics: ["MovImm", "Rts"],
+    },
+    // `addl $1,%eax`, `addl $2,%eax`, `addl $1,%ecx` and `ret`, assembled by clang for each
+    // bitness (`clang -target i386-linux-gnu` and `x86_64-linux-gnu`) and read back with
+    // `objdump -d`; both give the same bytes.
+    Target {
+        name: "x86",
+        architecture: Architecture::I386,
+        endian: Endianness::Little,
+        e_flags: 0,
+        thumb: false,
+        base: &[0x83, 0xc0, 0x01],
+        immediate: &[0x83, 0xc0, 0x02],
+        register: &[0x83, 0xc1, 0x01],
+        ret: &[0xc3],
+        mnemonics: ["add", "ret"],
+    },
+    Target {
+        name: "x86_64",
+        architecture: Architecture::X86_64,
+        endian: Endianness::Little,
+        e_flags: 0,
+        thumb: false,
+        base: &[0x83, 0xc0, 0x01],
+        immediate: &[0x83, 0xc0, 0x02],
+        register: &[0x83, 0xc1, 0x01],
+        ret: &[0xc3],
+        mnemonics: ["add", "ret"],
     },
 ];
 
@@ -226,24 +264,28 @@ fn decode_2_a_thumb_function_starts_at_its_even_address() {
 
 /// DECODE-3
 #[test]
-fn decode_3_a_claim_shows_mips_assembly() {
-    let mipsel = &TARGETS[0];
-    let reference = elf_object(mipsel, &[("f", &[mipsel.base, mipsel.ret])]);
-    let world = unit_world(&reference, &elf_object(mipsel, &[("f", &[mipsel.ret])]));
-    succeeds(&world.rbit(&["setup"]));
-    succeeds(&world.rbit(&["build"]));
+fn decode_3_a_claim_shows_each_architectures_assembly() {
+    for target in &TARGETS {
+        let reference = elf_object(target, &[("f", &[target.base, target.ret])]);
+        let world = unit_world(&reference, &elf_object(target, &[("f", &[target.ret])]));
+        succeeds(&world.rbit(&["setup"]));
+        succeeds(&world.rbit(&["build"]));
 
-    let claim = succeeds(&world.rbit(&["claim", "--name", "f"])).clone();
+        let claim = succeeds(&world.rbit(&["claim", "--name", "f"])).clone();
 
-    let lines: Vec<&str> = claim["assembly"]
-        .as_array()
-        .expect("assembly")
-        .iter()
-        .filter_map(Value::as_str)
-        .collect();
-    assert_eq!(lines.len(), 2, "{claim}");
-    assert!(lines[0].starts_with("0000: addiu"), "{claim}");
-    assert!(lines[1].starts_with("0004: jr"), "{claim}");
+        let lines: Vec<&str> = claim["assembly"]
+            .as_array()
+            .expect("assembly")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        let [base, ret] = target.mnemonics;
+        let first = format!("0000: {base}");
+        let second = format!("{:04x}: {ret}", target.base.len());
+        assert_eq!(lines.len(), 2, "{}: {claim}", target.name);
+        assert!(lines[0].starts_with(&first), "{}: {claim}", target.name);
+        assert!(lines[1].starts_with(&second), "{}: {claim}", target.name);
+    }
 }
 
 /// Four instructions, and the same with the immediate of the first three changed.
@@ -281,12 +323,18 @@ fn decode_4_triage_counts_a_near_miss_on_every_architecture() {
 }
 
 #[test]
-fn decode_4_the_permute_gate_passes_a_mips_near_miss() {
-    let (reference, built) = near_pair(&TARGETS[0]);
-    let world = permute_world_of(&reference, &built);
+fn decode_4_the_permute_gate_passes_a_near_miss_on_every_architecture() {
+    for target in &TARGETS {
+        let (reference, built) = near_pair(target);
+        let world = permute_world_of(&reference, &built);
 
-    let run = permute_symbol(&world, "f", None, &["--limit", "1", "--timeout", "30"]);
+        let run = permute_symbol(&world, "f", None, &["--limit", "1", "--timeout", "30"]);
 
-    assert_eq!(run.json["near"], true, "{}\n{}", run.json, run.stderr);
-    assert_ne!(run.json["stop"], "gate", "{}", run.json);
+        assert_eq!(
+            run.json["near"], true,
+            "{}: {}\n{}",
+            target.name, run.json, run.stderr
+        );
+        assert_ne!(run.json["stop"], "gate", "{}: {}", target.name, run.json);
+    }
 }
