@@ -462,7 +462,12 @@ pub(crate) type MipsFunction<'a> = (
 
 /// Like [`mips_object`], with the relocation type of each target given.
 pub(crate) fn mips_object_with(functions: &[MipsFunction<'_>]) -> Vec<u8> {
-    let mut object = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
+    mips_object_in(Endianness::Little, functions)
+}
+
+/// Like [`mips_object_with`], in the given byte order; `code` is already in that order.
+fn mips_object_in(endian: Endianness, functions: &[MipsFunction<'_>]) -> Vec<u8> {
+    let mut object = write::Object::new(BinaryFormat::Elf, Architecture::Mips, endian);
     let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
     for (name, code, target) in functions {
         let value = object.append_section_data(text, code, 4);
@@ -668,6 +673,45 @@ fn score_11_a_mips_opcode_difference_is_a_mismatch() {
     ]);
 
     let run = score(&world, &reference, &built, &[]);
+
+    assert_eq!(grade_of(&run, "_jump").as_deref(), Some("different"));
+    assert_eq!(grade_of(&run, "_word").as_deref(), Some("different"));
+    assert_eq!(grade_of(&run, "_field").as_deref(), Some("reloc"));
+}
+
+/// SCORE-11: a big-endian MIPS instruction is masked in its relocated field too.
+#[test]
+fn score_11_a_big_endian_mips_opcode_difference_is_a_mismatch() {
+    let world = World::new();
+    let swap = |code: &[u8]| -> Vec<u8> {
+        code.chunks(4)
+            .flat_map(|w| w.iter().rev().copied())
+            .collect()
+    };
+    let (call, jump, load, store, linked) = (
+        swap(CALL_OBJECT),
+        swap(JUMP_OBJECT),
+        swap(LOAD_WORD),
+        swap(STORE_WORD),
+        swap(LOAD_WORD_LINKED),
+    );
+    let object = |jumped: &[u8], word: &[u8], field: &[u8]| {
+        mips_object_in(
+            Endianness::Big,
+            &[
+                ("_jump", jumped, Some(("_callee", object::elf::R_MIPS_26))),
+                ("_word", word, Some(("_data", object::elf::R_MIPS_LO16))),
+                ("_field", field, Some(("_data", object::elf::R_MIPS_LO16))),
+            ],
+        )
+    };
+
+    let run = score(
+        &world,
+        &object(&call, &load, &load),
+        &object(&jump, &store, &linked),
+        &[],
+    );
 
     assert_eq!(grade_of(&run, "_jump").as_deref(), Some("different"));
     assert_eq!(grade_of(&run, "_word").as_deref(), Some("different"));
