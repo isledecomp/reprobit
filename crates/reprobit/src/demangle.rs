@@ -14,7 +14,7 @@ use serde::Serialize;
 
 /// One symbol, read. Every field but `symbol` and `mangled` is `None` for a name that no
 /// scheme reads, and a flag the scheme leaves out is `None` rather than false.
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Reading {
     pub(crate) symbol: String,
     pub(crate) mangled: bool,

@@ -38,6 +38,7 @@ mod score;
 )]
 mod script;
 mod space;
+mod tidy;
 mod tools;
 mod ui;
 mod verify;

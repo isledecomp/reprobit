@@ -20,6 +20,7 @@ mod scan;
 mod score;
 mod space;
 mod status;
+mod tidy;
 mod tool;
 mod work;
 pub(crate) use tool::ToolCommand;
@@ -155,6 +156,17 @@ pub(crate) enum Command {
         /// Checks to run; default all.
         #[arg(long = "check")]
         checks: Vec<String>,
+    },
+    /// List the project's mangled `extern "C"` declarations with the class and method each
+    /// stands for, and with --accept rewrite their calls into C++ where every function's
+    /// verdict stays the same.
+    Tidy {
+        /// Project directory.
+        #[arg(default_value = ".")]
+        dir: PathBuf,
+        /// Rewrite the calls, and remove the declarations nothing uses.
+        #[arg(long)]
+        accept: bool,
     },
     /// Write objdiff.json for objdiff and `objdiff-cli report`, from each step's
     /// reference-object.
@@ -387,6 +399,7 @@ impl Command {
             | Self::Score { dir, .. }
             | Self::Behave { dir, .. }
             | Self::Objdiff { dir }
+            | Self::Tidy { dir, .. }
             | Self::Import { dir, .. } => Some(dir.clone()),
             Self::Flags(args) => Some(args.dir.clone()),
             Self::Permute(args) => Some(args.dir.clone()),
@@ -457,6 +470,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
             forget,
         }),
         Command::Behave { dir, checks } => behave::behave(&Loaded::open(&dir)?, &checks),
+        Command::Tidy { dir, accept } => tidy::tidy(&dir, accept),
         Command::Objdiff { dir } => objdiff::objdiff(&Loaded::open(&dir)?),
         Command::Locate {
             binary,

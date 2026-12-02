@@ -42,6 +42,7 @@ mod scan_format;
 mod scan_ids;
 mod score;
 mod sweep;
+mod tidy;
 mod tools;
 mod triage;
 mod twins;
