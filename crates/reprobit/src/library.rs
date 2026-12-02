@@ -5,7 +5,7 @@
 
 use anyhow::{Context, Result};
 use object::read::archive::ArchiveFile;
-use object::{Object, ObjectSection, SectionKind};
+use object::{Object, ObjectSection, ObjectSymbol, SectionKind, SymbolKind};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -91,6 +91,50 @@ pub(crate) fn objects(name: &str, bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>
         .collect()
 }
 
+/// Finds the function `name` of the object `bytes` in `code`, or `None` for one that is
+/// empty or cannot be read out.
+fn search(code: &[(u64, &[u8])], bytes: &[u8], name: String) -> Option<(Placed, Trace)> {
+    let function = binary::function(bytes, &name).ok()?;
+    if function.bytes.is_empty() {
+        return None;
+    }
+    let (section, offset) = binary::placement(bytes, &name).ok()?;
+    let mut kept = vec![true; function.bytes.len()];
+    for &(offset, width) in &function.relocated {
+        kept.iter_mut()
+            .skip(offset)
+            .take(width)
+            .for_each(|keep| *keep = false);
+    }
+    let at = places(code, &function.bytes, &kept);
+    let status = match at.len() {
+        0 => Status::Absent,
+        1 => Status::Found,
+        _ => Status::Ambiguous,
+    };
+    let placed = Placed {
+        size: function.bytes.len(),
+        address: at.first().copied().filter(|_| at.len() == 1),
+        places: (at.len() > 1).then_some(at.len()),
+        shared: Vec::new(),
+        status,
+        name,
+    };
+    let print = function
+        .bytes
+        .iter()
+        .zip(&kept)
+        .map(|(byte, keep)| keep.then_some(*byte))
+        .collect();
+    let trace = Trace {
+        at,
+        section,
+        offset,
+        print,
+    };
+    Some((placed, trace))
+}
+
 /// Finds each function of `objects` in the code sections of `binary`. A member that is
 /// not an object, such as an import stub, or defines no function, is left out. Unless
 /// `all`, so is a member with nothing `found` or `ambiguous`: a vendor archive holds
@@ -103,39 +147,18 @@ pub(crate) fn locate(binary: &[u8], objects: &[(String, Vec<u8>)], all: bool) ->
         .map(|section| Ok((section.address(), section.data()?)))
         .collect::<Result<Vec<_>>>()?;
     let mut members = Vec::new();
+    let mut member_traces: Vec<Vec<Trace>> = Vec::new();
+    let mut traces = Vec::new();
     for (member, bytes) in objects {
         let Ok(names) = binary::functions(bytes) else {
             continue;
         };
         let mut functions = Vec::new();
         for name in names {
-            let Ok(function) = binary::function(bytes, &name) else {
-                continue;
-            };
-            if function.bytes.is_empty() {
-                continue;
+            if let Some((placed, trace)) = search(&code, bytes, name) {
+                functions.push(placed);
+                traces.push(trace);
             }
-            let mut kept = vec![true; function.bytes.len()];
-            for &(offset, width) in &function.relocated {
-                kept.iter_mut()
-                    .skip(offset)
-                    .take(width)
-                    .for_each(|keep| *keep = false);
-            }
-            let (count, first) = places(&code, &function.bytes, &kept);
-            let status = match count {
-                0 => Status::Absent,
-                1 => Status::Found,
-                _ => Status::Ambiguous,
-            };
-            functions.push(Placed {
-                name,
-                status,
-                size: function.bytes.len(),
-                address: first.filter(|_| count == 1),
-                places: (count > 1).then_some(count),
-                shared: Vec::new(),
-            });
         }
         if functions.is_empty() {
             continue;
@@ -146,8 +169,14 @@ pub(crate) fn locate(binary: &[u8], objects: &[(String, Vec<u8>)], all: bool) ->
             functions,
             absent: 0,
         });
+        member_traces.push(std::mem::take(&mut traces));
     }
-    share(&mut members);
+    let names = symbol_names(&file);
+    for (member, traces) in members.iter_mut().zip(&member_traces) {
+        anchor(member, traces);
+        name_places(member, traces, &names);
+    }
+    share(&mut members, &member_traces, &names);
     for member in &mut members {
         member.linked = member
             .functions
@@ -188,7 +217,9 @@ pub(crate) fn locate(binary: &[u8], objects: &[(String, Vec<u8>)], all: bool) ->
 /// and variant builds of one source (`printf` and `wprintf` once relocations are masked)
 /// share bytes, so the place stays `found` only for a claimant whose member has every
 /// other function found, when exactly one has; every other claimant is `ambiguous`.
-fn share(members: &mut [Member]) {
+/// Copies of one member count as one claimant, the earliest winning, and the binary's
+/// symbols, when they name the place after some claimants only, pick among those.
+fn share(members: &mut [Member], traces: &[Vec<Trace>], names: &Names) {
     let complete: Vec<bool> = members
         .iter()
         .map(|member| {
@@ -198,6 +229,7 @@ fn share(members: &mut [Member]) {
                 .all(|item| item.status == Status::Found)
         })
         .collect();
+    let copies = copies(traces, members);
     let mut claims: BTreeMap<u64, Vec<(usize, usize)>> = BTreeMap::new();
     for (member, entry) in members.iter().enumerate() {
         for (function, item) in entry.functions.iter().enumerate() {
@@ -206,16 +238,36 @@ fn share(members: &mut [Member]) {
             }
         }
     }
-    for claimants in claims.into_values().filter(|claimants| claimants.len() > 1) {
-        let whole: Vec<(usize, usize)> = claimants
+    for (address, claimants) in claims
+        .into_iter()
+        .filter(|(_, claimants)| claimants.len() > 1)
+    {
+        let named: Vec<(usize, usize)> = claimants
             .iter()
             .copied()
-            .filter(|&(member, _)| complete[member])
+            .filter(|&(member, function)| {
+                names_at(names, address, &members[member].functions[function].name)
+            })
             .collect();
-        let keep = match whole.as_slice() {
-            [only] => Some(*only),
+        let pool = if named.is_empty() { &claimants } else { &named };
+        let mut groups: Vec<usize> = pool.iter().map(|&(member, _)| copies[member]).collect();
+        groups.sort_unstable();
+        groups.dedup();
+        let mut whole = pool
+            .iter()
+            .filter(|&&(member, _)| complete[member])
+            .map(|&(member, _)| copies[member])
+            .collect::<Vec<_>>();
+        whole.sort_unstable();
+        whole.dedup();
+        let winner = match (groups.as_slice(), whole.as_slice()) {
+            ([only], _) | (_, [only]) => Some(*only),
             _ => None,
         };
+        let keep = pool
+            .iter()
+            .copied()
+            .find(|&(member, _)| Some(copies[member]) == winner);
         let names: Vec<String> = claimants
             .iter()
             .map(|&(member, function)| {
@@ -243,10 +295,124 @@ fn share(members: &mut [Member]) {
     }
 }
 
-/// How many places in `code` equal `bytes` at every position `kept` marks, and the
-/// address of the first. The longest kept run is compared first, because it rejects most
+/// For each member, the first member defining the same functions with the same bytes,
+/// relocated fields aside: archives of several SDK versions hold copies of one member.
+fn copies(traces: &[Vec<Trace>], members: &[Member]) -> Vec<usize> {
+    type Key<'a> = Vec<(&'a str, &'a [Option<u8>])>;
+    let mut first: BTreeMap<Key<'_>, usize> = BTreeMap::new();
+    members
+        .iter()
+        .zip(traces)
+        .enumerate()
+        .map(|(index, (member, traces))| {
+            let key = member
+                .functions
+                .iter()
+                .zip(traces)
+                .map(|(item, trace)| (item.name.as_str(), trace.print.as_slice()))
+                .collect();
+            *first.entry(key).or_insert(index)
+        })
+        .collect()
+}
+
+/// What the search for one function left, beyond its status.
+struct Trace {
+    /// Every address whose code equals the function's.
+    at: Vec<u64>,
+    /// The object's section holding the function, and its offset there.
+    section: usize,
+    offset: u64,
+    /// The function's bytes, `None` where a relocation patches them.
+    print: Vec<Option<u8>>,
+}
+
+/// The function names the binary's symbol table gives, by address.
+type Names = BTreeMap<u64, Vec<String>>;
+
+fn symbol_names(file: &object::File<'_>) -> Names {
+    let mut names = Names::new();
+    for symbol in file.symbols() {
+        if symbol.kind() != SymbolKind::Text {
+            continue;
+        }
+        if let Ok(name) = symbol.name().map(str::to_owned) {
+            names.entry(symbol.address()).or_default().push(name);
+        }
+    }
+    names
+}
+
+/// Whether the binary names a function `name` at `address`.
+fn names_at(names: &Names, address: u64, name: &str) -> bool {
+    names
+        .get(&address)
+        .is_some_and(|here| here.iter().any(|item| item == name))
+}
+
+/// Settles a function with several places by the binary's symbols: the one place the
+/// binary names after the function is its place.
+fn name_places(member: &mut Member, traces: &[Trace], names: &Names) {
+    for (item, trace) in member.functions.iter_mut().zip(traces) {
+        if item.status != Status::Ambiguous {
+            continue;
+        }
+        let named: Vec<u64> = trace
+            .at
+            .iter()
+            .copied()
+            .filter(|&address| names_at(names, address, &item.name))
+            .collect();
+        if let [place] = named.as_slice() {
+            item.status = Status::Found;
+            item.address = Some(*place);
+            item.places = None;
+        }
+    }
+}
+
+/// Settles a function with several places by a function of the same member that has one:
+/// a member's functions sit in the binary as they do in the object, so the place a found
+/// neighbour of the same section puts the function at is its place.
+fn anchor(member: &mut Member, traces: &[Trace]) {
+    let anchors: Vec<(u64, &Trace)> = member
+        .functions
+        .iter()
+        .zip(traces)
+        .filter_map(|(item, trace)| Some((item.address?, trace)))
+        .collect();
+    let mut settled = Vec::new();
+    for (index, trace) in traces.iter().enumerate() {
+        if trace.at.len() < 2 {
+            continue;
+        }
+        let mut expected = anchors
+            .iter()
+            .filter(|(_, near)| near.section == trace.section)
+            .filter_map(|&(address, near)| {
+                let delta = i128::from(trace.offset) - i128::from(near.offset);
+                u64::try_from(i128::from(address) + delta).ok()
+            })
+            .filter(|place| trace.at.contains(place))
+            .collect::<Vec<u64>>();
+        expected.sort_unstable();
+        expected.dedup();
+        if let [place] = expected.as_slice() {
+            settled.push((index, *place));
+        }
+    }
+    for (index, place) in settled {
+        let item = &mut member.functions[index];
+        item.status = Status::Found;
+        item.address = Some(place);
+        item.places = None;
+    }
+}
+
+/// Every address in `code` that equals `bytes` at every position `kept` marks. The
+/// longest kept run is compared first, because it rejects most
 /// places in one slice comparison.
-fn places(code: &[(u64, &[u8])], bytes: &[u8], kept: &[bool]) -> (usize, Option<u64>) {
+fn places(code: &[(u64, &[u8])], bytes: &[u8], kept: &[bool]) -> Vec<u64> {
     let (mut anchor, mut run) = ((0, 0), 0);
     for (index, keep) in kept.iter().enumerate() {
         run = if *keep { run + 1 } else { 0 };
@@ -256,7 +422,7 @@ fn places(code: &[(u64, &[u8])], bytes: &[u8], kept: &[bool]) -> (usize, Option<
     }
     let (at, length) = anchor;
     let wanted = &bytes[at..at + length];
-    let (mut count, mut first) = (0, None);
+    let mut found = Vec::new();
     for (address, data) in code {
         let Some(last) = data.len().checked_sub(bytes.len()) else {
             continue;
@@ -271,10 +437,9 @@ fn places(code: &[(u64, &[u8])], bytes: &[u8], kept: &[bool]) -> (usize, Option<
                 .zip(&data[start..])
                 .all(|((want, keep), have)| !keep || want == have);
             if equal {
-                count += 1;
-                first = first.or(Some(address + start as u64));
+                found.push(address + start as u64);
             }
         }
     }
-    (count, first)
+    found
 }

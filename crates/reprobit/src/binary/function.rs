@@ -59,6 +59,13 @@ pub(crate) fn defined<'data, 'file>(
     Ok((found, section, start))
 }
 
+/// The index of the section that holds `symbol`, and the symbol's offset in it.
+pub(crate) fn placement(object_bytes: &[u8], symbol: &str) -> Result<(usize, u64)> {
+    let file = object::File::parse(object_bytes)?;
+    let (_, section, start) = defined(&file, symbol)?;
+    Ok((section.index().0, start))
+}
+
 /// Like [`function`], with the file offset of the function's first byte.
 pub(crate) fn locate(object_bytes: &[u8], symbol: &str) -> Result<(usize, Function)> {
     let file = object::File::parse(object_bytes)?;
