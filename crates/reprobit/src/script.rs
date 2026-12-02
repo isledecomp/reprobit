@@ -20,6 +20,8 @@ use mlua::{Function, IntoLuaMulti, Lua, LuaOptions, LuaSerdeExt, StdLib, Value, 
 
 use crate::limits::Stop;
 
+mod api;
+
 /// What one call may spend.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Limits {
@@ -135,6 +137,7 @@ impl Script {
         }
         let string: mlua::Table = globals.get("string")?;
         string.raw_remove("dump")?;
+        api::install(&lua)?;
         let meter = Rc::new(Meter {
             limits: Cell::new(limits),
             started: Cell::new(Instant::now()),

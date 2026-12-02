@@ -28,13 +28,6 @@ pub(crate) enum Mips {
     /// The PSP's Allegrex with its VFPU.
     Allegrex,
     /// The N64's RSP microcode, which no object format marks.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the add-on host API decodes RSP microcode by name"
-        )
-    )]
     Rsp,
 }
 
@@ -109,6 +102,37 @@ impl Isa {
         ))
     }
 
+    /// The set a script names: `x86`, `x86_64`, `mips`, `mipsel`, `r3000`, `r5900`,
+    /// `allegrex`, `rsp`, `ppc`, `xenon`, `altivec`, `arm`, `thumb`, `aarch64`, `sh` or `sh_be`.
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        let mips = |cpu, big| Self::Mips { cpu, big };
+        Some(match name {
+            "x86" => Self::X86 { bitness: 32 },
+            "x86_64" => Self::X86 { bitness: 64 },
+            "mips" => mips(Mips::Cpu, true),
+            "mipsel" => mips(Mips::Cpu, false),
+            "r3000" => mips(Mips::Gte, false),
+            "r5900" => mips(Mips::R5900, false),
+            "allegrex" => mips(Mips::Allegrex, false),
+            "rsp" => mips(Mips::Rsp, true),
+            "ppc" => Self::PowerPc(Ppc::Gekko),
+            "xenon" => Self::PowerPc(Ppc::Xenon),
+            "altivec" => Self::PowerPc(Ppc::AltiVec),
+            "arm" => Self::Arm {
+                thumb: false,
+                big: false,
+            },
+            "thumb" => Self::Arm {
+                thumb: true,
+                big: false,
+            },
+            "aarch64" => Self::Aarch64,
+            "sh" => Self::SuperH { big: false },
+            "sh_be" => Self::SuperH { big: true },
+            _ => return None,
+        })
+    }
+
     /// This set in Thumb state when `thumb` is set and the set is ARM.
     pub(crate) fn thumb(self, thumb: bool) -> Self {
         match self {
@@ -153,6 +177,32 @@ pub(crate) fn decode(isa: Isa, bytes: &[u8]) -> Vec<Decoded<'_>> {
         });
     });
     decoded
+}
+
+/// One instruction with its offset, text, opcode key and registers, owned.
+#[derive(Debug)]
+pub(crate) struct Line {
+    pub(crate) offset: usize,
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) text: String,
+    pub(crate) op: u64,
+    pub(crate) registers: Vec<u64>,
+}
+
+/// `bytes` decoded as `isa`, one [`Line`] per instruction.
+pub(crate) fn lines(isa: Isa, bytes: &[u8]) -> Vec<Line> {
+    let mut lines = Vec::new();
+    walk(isa, bytes, |at, len, insn| {
+        let slice = bytes.get(at..at + len).unwrap_or_default();
+        lines.push(Line {
+            offset: at,
+            bytes: slice.to_vec(),
+            text: insn.text(slice),
+            op: insn.op(slice),
+            registers: insn.registers(),
+        });
+    });
+    lines
 }
 
 /// `bytes` as text, one line per instruction with its offset.

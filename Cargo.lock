@@ -805,6 +805,7 @@ dependencies = [
  "object",
  "powerpc",
  "rabbitizer",
+ "reprobit-check",
  "reprobit-common",
  "reprobit-cwdemangle",
  "schemars",

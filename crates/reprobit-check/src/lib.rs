@@ -13,6 +13,7 @@
 mod cases;
 mod coff;
 mod correspond;
+mod describe;
 mod equivalent;
 mod exchange;
 mod layout;
@@ -25,6 +26,7 @@ mod search;
 use anyhow::{Context as _, Result, bail};
 
 use crate::coff::Coff;
+pub use crate::describe::{Described, describe};
 
 /// How each rewrite is spelled: `<name> --symbol <symbol> <flag> <value>`.
 pub const REWRITES: &str = "schedule --symbol <name> --order <i,j,…>, rename --symbol <name> --map <i:from:to,…>, exchange --symbol <name> --at <i[:fields],…>, or region --symbol <name> --rewrite <i,j,…[/i:from:to,…]>";
