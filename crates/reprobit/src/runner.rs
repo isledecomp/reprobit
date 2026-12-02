@@ -144,6 +144,46 @@ impl Stage {
         args: &[String],
         env: &BTreeMap<String, String>,
     ) -> Result<String> {
+        let output = self.launch(step, program, inside_toolchain, args, env)?;
+        let mode = if inside_toolchain {
+            &self.mode
+        } else {
+            &Mode::Host
+        };
+        self.logged(&step.id, mode, &output)
+    }
+
+    /// Runs `program` of another tool than the stage's toolchain: attaches
+    /// `toolchain` to the stage, runs `program` inside it through `mode`, and
+    /// attaches the stage's own toolchain again.
+    pub(crate) fn run_tool(
+        &self,
+        toolchain: &Path,
+        mode: Mode,
+        step: &Step,
+        program: &Path,
+        args: &[String],
+        env: &BTreeMap<String, String>,
+    ) -> Result<String> {
+        let view = self.viewed(toolchain, mode);
+        view.attach()?;
+        let result = view.run(step, program, true, args, env);
+        view.finish();
+        self.attach()?;
+        result
+    }
+
+    /// Starts `program` as [`Stage::run`] does and returns what it wrote,
+    /// whether or not it succeeded. Fails when it cannot start or runs past
+    /// the step's timeout.
+    pub(crate) fn launch(
+        &self,
+        step: &Step,
+        program: &Path,
+        inside_toolchain: bool,
+        args: &[String],
+        env: &BTreeMap<String, String>,
+    ) -> Result<std::process::Output> {
         let id = &step.id;
         let (root, below) = step.workdir()?;
         let from = join(&below_root(self.root_spelling(root)), &below, '/');
@@ -239,7 +279,7 @@ impl Stage {
                 mode.name()
             );
         };
-        self.logged(id, mode, &output)
+        Ok(output)
     }
 
     /// Writes the step's log and fails when its program did.

@@ -23,6 +23,8 @@ mod mcp;
 mod paths;
 mod reliability;
 mod rewrite;
+#[cfg(unix)]
+mod runners;
 mod scan;
 mod score;
 mod sweep;

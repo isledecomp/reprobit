@@ -58,6 +58,16 @@ Given a project whose header sits in a directory reached through a symbolic link
 When `rbit --json build` runs a step that reads that header
 Then the step succeeds
 
+## BUILD-7 A Step Runs Through the Runner Its Tool Needs
+
+A step whose `program` is `tool-id:command` of a listed tool that does not run on the host runs through the runner that tool's `runs` needs, with that tool's install as the stage's toolchain, so `${TOOLCHAIN}` in the step names that tool's root; a tool that runs on the host runs natively.
+
+Given a project whose compiler runs on the host and whose `[toolchain] tools` lists a second tool with `runs = "linux-x86_64"`, and `runner = "docker"`
+When `rbit --json build` runs a step of the first compiler and then a step `program = "second:cc"` with `${TOOLCHAIN}` in its arguments
+Then the first step runs natively and no container starts for it
+And the second step runs in a container that mounts the second tool's install as the toolchain
+And its arguments name `${TOOLCHAIN}` as that mount
+
 ## BUILD-20 POSIX Roots for a Win32 Compiler in a Container
 
 A project whose `[paths]` are all POSIX paths gives a Win32 compiler in a container exactly those strings as its working directory and as `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}` and `${TEMP}`, with the stage and the toolchain placed at those literal paths and `z:` mapped to `/`.

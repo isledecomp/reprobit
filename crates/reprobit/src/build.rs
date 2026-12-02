@@ -117,7 +117,7 @@ pub(crate) fn run(loaded: &Loaded, stage_root: &Path, cache: bool) -> Result<Bui
     let catalog = Catalog::load()?;
     let compiler = compiler(loaded, &catalog)?;
     let project = &loaded.project;
-    let _lock = project_lock(loaded)?;
+    let _lock = lock_state(&loaded.state())?;
     let (stage, headers) = stage(loaded, &compiler, stage_root)?;
     let mut receipts = Vec::new();
     let total = project.steps.len();
@@ -149,9 +149,8 @@ pub(crate) fn run(loaded: &Loaded, stage_root: &Path, cache: bool) -> Result<Bui
 
 /// Holds the project's state directory for one build. Builds share the step
 /// cache and, for one command, one stage, so a second build waits here.
-fn project_lock(loaded: &Loaded) -> Result<fs::File> {
-    let state = loaded.state();
-    fs::create_dir_all(&state)?;
+pub(crate) fn lock_state(state: &Path) -> Result<fs::File> {
+    fs::create_dir_all(state)?;
     let path = state.join("lock");
     let file = fs::OpenOptions::new()
         .create(true)
@@ -194,14 +193,27 @@ pub(crate) fn run_step(
             digest::file(&path).with_context(|| format!("step {} input {input}", step.id))?,
         );
     }
-    let (program, inside, tool_tree) = resolve(catalog, compiler, &step.program)?;
+    let (program, place, tool_tree) = resolve(
+        catalog,
+        compiler,
+        &step.program,
+        &loaded.project.toolchain.runner,
+    )?;
+    // A tool that needs a runner runs through its own, not the compiler's.
+    let mode = match &place {
+        Place::Tool(_, mode) => mode,
+        _ => stage.mode(),
+    };
     let args = with_prelude(compiler, stage, step)?;
     let addons = step
         .rewrite
         .iter()
         .map(|rewrite| Addon::open(catalog, loaded, &rewrite.addon))
         .collect::<Result<Vec<_>>>()?;
-    let mut env = compiler.tool.env.clone();
+    let mut env = match &place {
+        Place::Tool(tool, _) => tool.tool.env.clone(),
+        _ => compiler.tool.env.clone(),
+    };
     env.extend(step.env.clone());
     // `args` carry only the prelude's path, so its text joins the key.
     let key = digest::bytes(
@@ -209,7 +221,7 @@ pub(crate) fn run_step(
             "program": step.program, "tool": tool_tree, "args": args, "env": env,
             "prelude": step.prelude.as_ref().map(Prelude::render), "registers": step.registers, "rbit": env!("CARGO_PKG_VERSION"),
             "rewrite": step.rewrite, "addons": addons.iter().map(|addon| &addon.tree).collect::<Vec<_>>(),
-            "inputs": inputs, "headers": headers, "runner": stage.mode().name(), "outputs": step.outputs,
+            "inputs": inputs, "headers": headers, "runner": mode.name(), "outputs": step.outputs,
             "paths": stage.paths(), "cwd": step.cwd,
         })
         .to_string()
@@ -239,7 +251,7 @@ pub(crate) fn run_step(
                 fs::create_dir_all(parent)?;
             }
         }
-        stage.run(step, &program, inside, &args, &env)?;
+        place.run(stage, step, &program, &args, &env)?;
         if !step.registers.is_empty() {
             let path = build.join(step.object()?);
             let renamed = rewrite::rename_object(fs::read(&path)?, &step.registers)
@@ -329,28 +341,61 @@ fn adjustments(step: &Step, addons: &[Addon]) -> Vec<String> {
     prelude.chain(registers).chain(rewrites).collect()
 }
 
+/// Where a step's program runs.
+enum Place {
+    /// Inside the compiler's install, through the project's runner.
+    Compiler,
+    /// A host program of another catalog tool, with host paths.
+    Host,
+    /// A tool that does not run on the host: its install is the toolchain,
+    /// and it runs through the runner its `runs` needs.
+    Tool(Box<Installed>, Mode),
+}
+
+impl Place {
+    /// Runs `program` of `step` in `stage` where it belongs.
+    fn run(
+        self,
+        stage: &Stage,
+        step: &Step,
+        program: &Path,
+        args: &[String],
+        env: &BTreeMap<String, String>,
+    ) -> Result<String> {
+        match self {
+            Self::Compiler => stage.run(step, program, true, args, env),
+            Self::Host => stage.run(step, program, false, args, env),
+            Self::Tool(tool, mode) => stage.run_tool(&tool.root, mode, step, program, args, env),
+        }
+    }
+}
+
 /// Finds a step's program: a compiler command, `tool:command` from another
 /// catalog tool, or a path inside the compiler.
 fn resolve(
     catalog: &Catalog,
     compiler: &Installed,
     program: &str,
-) -> Result<(PathBuf, bool, String)> {
+    runner: &str,
+) -> Result<(PathBuf, Place, String)> {
     if let Some((id, name)) = program.split_once(':')
         && !id.is_empty()
         && !name.starts_with('\\')
     {
         let installed = tools::find(catalog, id)?
             .with_context(|| format!("{id} is not installed; run `rbit setup`"))?;
-        return Ok((
-            tools::command(&installed, Some(name))?,
-            false,
-            installed.receipt.tree,
-        ));
+        let path = tools::command(&installed, Some(name))?;
+        let tree = installed.receipt.tree.clone();
+        if installed.tool.runs == "host" {
+            return Ok((path, Place::Host, tree));
+        }
+        let mode = Mode::pick(&installed.tool.runs, runner)
+            .with_context(|| format!("cannot run {id} for its step"))?;
+        return Ok((path, Place::Tool(Box::new(installed), mode), tree));
     }
     Ok((
         tools::command(compiler, Some(program))?,
-        true,
+        Place::Compiler,
         compiler.receipt.tree.clone(),
     ))
 }

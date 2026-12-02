@@ -9,8 +9,11 @@ use serde_json::{Value, json};
 
 use super::{Outcome, done};
 use crate::catalog::Catalog;
+use crate::project::{self, Loaded};
 use crate::runner::Mode;
 use crate::{home, tools};
+
+mod staged;
 
 /// Tool subcommands.
 #[derive(Debug, Subcommand)]
@@ -49,7 +52,8 @@ pub(crate) enum ToolCommand {
         /// Command name, when the tool has several.
         command: Option<String>,
     },
-    /// Run a tool's command with arguments, installing it first if needed.
+    /// Run a tool's command with arguments, installing it first if needed. A tool that needs
+    /// Wine, wibo, or a container runs staged from the current directory.
     Run {
         /// Tool id, or id:command.
         id: String,
@@ -194,21 +198,22 @@ fn run_tool(catalog: &Catalog, id: &str, args: &[String]) -> Result<Outcome> {
         .map_or((id, None), |(id, name)| (id, Some(name)));
     let installed = tools::install(catalog, id)?;
     let path = tools::command(&installed, name)?;
-    let mut command = match Mode::pick(&installed.tool.runs, "auto")? {
-        Mode::Wine(wine) => {
-            let mut command = std::process::Command::new(wine);
-            command.arg(&path);
-            command
-        }
-        Mode::Wibo(wibo) => {
-            let mut command = std::process::Command::new(wibo);
-            command.arg(&path);
-            command
-        }
-        Mode::Docker { .. } => bail!("{id} runs in a container; call it from a project step"),
-        _ => tools::launch(&path),
+    // The runner a project step would use: the `runner` of the project in
+    // the current directory, else `auto`.
+    let cwd = fs::canonicalize(".").context("cannot read the current directory")?;
+    let project = if cwd.join(project::FILE).is_file() {
+        Some(Loaded::open(&cwd)?)
+    } else {
+        None
     };
-    let status = command
+    let runner = project
+        .as_ref()
+        .map_or("auto", |loaded| loaded.project.toolchain.runner.as_str());
+    let mode = Mode::pick(&installed.tool.runs, runner)?;
+    if !matches!(mode, Mode::Host) {
+        return staged::run(&installed, &path, mode, project.as_ref(), &cwd, args);
+    }
+    let status = tools::launch(&path)
         .args(args)
         .status()
         .with_context(|| format!("cannot start {}", path.display()))?;
