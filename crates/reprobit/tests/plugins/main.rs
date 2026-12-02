@@ -4,6 +4,7 @@
 //! tests keep the copies identical, the descriptions within harness limits, and every path a
 //! manifest or marketplace names present.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -361,11 +362,10 @@ fn fnscore(log: &[&str], extra: &[&str]) -> (i32, String) {
     let dir = tempfile::tempdir().expect("scratch dir");
     let logs = dir.path().join(".reprobit/logs/fnscore");
     fs::create_dir_all(&logs).expect("log dir");
-    let rows: String = log
-        .iter()
-        .enumerate()
-        .map(|(at, score)| format!("{at:016x}\t{score}\n"))
-        .collect();
+    let mut rows = String::new();
+    for (at, score) in log.iter().enumerate() {
+        writeln!(rows, "{at:016x}\t{score}").expect("row");
+    }
     fs::write(logs.join("_f.tsv"), rows).expect("log");
     fs::write(dir.path().join("f.c"), "int f(void) { return 1; }\n").expect("source");
     let script = repo().join("plugins/reprobit/skills/reprobit-match/scripts/fnscore.py");

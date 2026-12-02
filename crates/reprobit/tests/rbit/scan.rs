@@ -173,3 +173,78 @@ fn scan_4_the_limit_keeps_the_first_strings_and_counts_all() {
     assert_eq!(listed, ["first", "second"]);
     assert_eq!(found["strings_total"], 3);
 }
+
+/// SCAN-5: an ELF's DWARF, `.mdebug` and `.comment` lines are listed by kind.
+#[test]
+fn scan_5_an_elf_lists_its_debug_sections() {
+    use object::{Architecture, BinaryFormat, Endianness, SectionKind, write};
+    let mut elf = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
+    let info = elf.add_section(Vec::new(), b".debug_info".to_vec(), SectionKind::Debug);
+    // unit_length 7, version 2, abbrev offset 0, address size 4.
+    elf.append_section_data(info, &[7, 0, 0, 0, 2, 0, 0, 0, 0, 0, 4], 1);
+    let mdebug = elf.add_section(Vec::new(), b".mdebug".to_vec(), SectionKind::Debug);
+    elf.append_section_data(mdebug, &[0x09, 0x79, 0, 0], 4);
+    let comment = elf.add_section(Vec::new(), b".comment".to_vec(), SectionKind::OtherString);
+    elf.append_section_data(comment, b"\0GCC: (GNU) 2.95.2\0GCC: (GNU) 2.95.2\0", 1);
+
+    let found = scan(&elf.write().expect("elf"), &[]);
+
+    assert_eq!(
+        found["debug"],
+        json!([
+            {"kind": "dwarf", "section": ".debug_info", "version": 2},
+            {"kind": "mdebug", "section": ".mdebug"},
+            {"kind": "comment", "section": ".comment", "text": "GCC: (GNU) 2.95.2"},
+        ])
+    );
+}
+
+/// SCAN-5: a PE's CodeView record gives the PDB path the linker wrote.
+#[test]
+fn scan_5_a_pe_names_its_pdb() {
+    let mut file = pe_importing(&["CreateFileA"]);
+    let optional = 0x58;
+    let (entry, record) = (0x1100_u32, 0x1120_u32);
+    let at = |rva: u32| (rva - 0x1000 + 0x200) as usize;
+    let path = b"C:\\game\\Release\\game.pdb\0";
+    let size = u32::try_from(24 + path.len()).expect("size");
+    // Data directory 6, the debug directory: one 28-byte entry.
+    put(&mut file, optional + 96 + 6 * 8, &entry.to_le_bytes());
+    put(&mut file, optional + 96 + 6 * 8 + 4, &28_u32.to_le_bytes());
+    put(&mut file, at(entry) + 12, &2_u32.to_le_bytes());
+    put(&mut file, at(entry) + 16, &size.to_le_bytes());
+    put(&mut file, at(entry) + 20, &record.to_le_bytes());
+    let raw = u32::try_from(at(record)).expect("offset");
+    put(&mut file, at(entry) + 24, &raw.to_le_bytes());
+    put(&mut file, at(record), b"RSDS");
+    put(&mut file, at(record) + 4, &[0xab; 16]);
+    put(&mut file, at(record) + 20, &1_u32.to_le_bytes());
+    put(&mut file, at(record) + 24, path);
+
+    let found = scan(&file, &[]);
+
+    assert_eq!(
+        found["debug"],
+        json!([{"kind": "pdb", "text": "C:\\game\\Release\\game.pdb"}])
+    );
+}
+
+/// SCAN-6: source file names come from every string, past `--limit`.
+#[test]
+fn scan_6_source_file_names_are_listed_once() {
+    let mut file = vec![0; 8];
+    for text in [
+        "Assertion failed: p, file src\\player.c, line 9",
+        "game/world.cpp",
+        "readme.txt",
+        "game/world.cpp",
+    ] {
+        file.extend(text.as_bytes());
+        file.push(0);
+    }
+
+    let found = scan(&file, &["--limit", "0"]);
+
+    assert_eq!(found["sources"], json!(["src\\player.c", "game/world.cpp"]));
+    assert_eq!(found["strings"], json!([]));
+}

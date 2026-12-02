@@ -46,3 +46,23 @@ At most `--limit` strings are listed, the first ones by offset, and `strings_tot
 Given a file holding three strings
 When `rbit scan --limit 2` runs on it
 Then `strings` holds the first two and `strings_total` is 3
+
+## SCAN-5 Debug Data
+
+Each debug record an ELF or PE file carries is listed under `debug` by kind: `dwarf` with its `version`, `dwarf1`, `mdebug` or `stabs` with its section, each distinct `.comment` line as `comment` with its `text`, and the CodeView record as `pdb` with the path the linker wrote as its `text`.
+
+Given an ELF with a version 2 `.debug_info`, an `.mdebug`, and a `.comment` holding `GCC: (GNU) 2.95.2` twice
+When `rbit scan` runs on it
+Then `debug` lists `dwarf` version 2, `mdebug`, and one `comment` with text `GCC: (GNU) 2.95.2`
+
+Given a PE whose CodeView record names `C:\game\Release\game.pdb`
+When `rbit scan` runs on it
+Then `debug` lists `pdb` with that path as its text
+
+## SCAN-6 Source File Names
+
+Each distinct source file name in the file's strings, such as the `__FILE__` of an assertion, is listed under `sources` by first offset, however low `--limit` is.
+
+Given a file holding `Assertion failed: p, file src\player.c, line 9`, `game/world.cpp` twice, and `readme.txt`
+When `rbit scan --limit 0` runs on it
+Then `sources` is `src\player.c` then `game/world.cpp`
