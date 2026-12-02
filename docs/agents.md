@@ -10,7 +10,9 @@ silences it. Exit codes: 0 success, 1 a negative result (a mismatch, a status wi
 left, a grind with no match), 2 an error, whose JSON is `{"error": "…"}`. A grind with no
 match names why it stopped in `stop`: `budget`, `stall`, `timeout` or `exhausted`, and the
 lead raises the matching `--limit`, `--stall` or `--timeout`. `rbit flags` and `rbit permute`
-stop the same way.
+stop the same way. A call of an add-on's script that stops gives `addonbudget`, `memory` or
+`addontimeout`, and the lead raises `--addon-budget` (instructions), `--addon-memory` (MiB) or
+`--addon-timeout` (seconds) on `rbit grind`; the MCP `grind` tool takes the same names.
 
 `--accept` on `rbit grind` and `rbit flags` rebuilds the step's whole unit with the change
 and grades every function its reference object defines. It saves the change only when each

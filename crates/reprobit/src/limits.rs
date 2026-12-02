@@ -19,6 +19,10 @@ pub(crate) enum Stop {
     Timeout,
     /// An add-on script outgrew its memory limit.
     Memory,
+    /// An add-on script used its instruction budget.
+    AddonBudget,
+    /// An add-on script ran past its timeout.
+    AddonTimeout,
     /// It ran out of things to try before any limit.
     Exhausted,
     /// The function was too far from its reference to start; `rbit permute` only.

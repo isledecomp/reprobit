@@ -78,3 +78,5 @@ each.
 | An add-on loads its script per call from the bytes held in `Addon`, and each call gets a fresh meter | A stop in one function's call cannot starve the next; the pin was checked once at `open` |
 | `Addon::equivalent` calls `reprobit_check::equivalent` in the host; the catalog's `equivalent = true` only says the add-on is asked | The script cannot grade (ADDON-9), so the verdict has one owner |
 | Grind returns on `Halt::Stopped` from a script with the typed stop instead of failing the run | A lead can raise the limit and call again, as for the loop's own limits |
+| `rbit grind` reports a script's stop as `addonbudget`, `addontimeout` or `memory`, apart from the loop's `budget` and `timeout` | A lead must know which limit to raise; one word for two limits sent them to the wrong flag |
+| The add-on limit flags are `--addon-budget`, `--addon-memory` (MiB) and `--addon-timeout` on `grind` only, and `grind::Caps` carries them with the search limits | Grind is the only command that calls `propose`; verify's `equivalent` runs in the host and has no script call to bound |

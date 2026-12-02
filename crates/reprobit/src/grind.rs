@@ -16,10 +16,17 @@ use crate::failure;
 use crate::limits::{Limits, Meter, Stop};
 use crate::project::{Loaded, Prelude, Rewrite, Step};
 use crate::rewrite::{self, Registers};
-use crate::script::Halt;
+use crate::script::{Halt, Limits as ScriptLimits};
 use crate::ui;
 use crate::{accept, build};
 use crate::{binary, score, verify};
+
+/// What bounds a grind: its own search, and each call of an add-on's script.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Caps {
+    pub(crate) search: Limits,
+    pub(crate) addon: ScriptLimits,
+}
 
 /// What a grind found.
 #[derive(Debug, Serialize)]
@@ -78,7 +85,7 @@ pub(crate) fn candidates(families: &[String]) -> Vec<Prelude> {
     all
 }
 
-/// Searches candidates for `step`, within `limits`, until `symbol` matches the
+/// Searches candidates for `step`, within `caps`, until `symbol` matches the
 /// same symbol in `reference_object`, by default the step's `reference-object`. With
 /// `accept`, the match is saved.
 pub(crate) fn grind(
@@ -87,9 +94,10 @@ pub(crate) fn grind(
     symbol: &str,
     reference_object: Option<&Path>,
     families: &[String],
-    limits: Limits,
+    caps: Caps,
     accept: bool,
 ) -> Result<Outcome> {
+    let limits = caps.search;
     let step = loaded.step(step_id)?.clone();
     let reference_object = reference_of(&step, reference_object)?;
     ensure!(
@@ -121,10 +129,7 @@ pub(crate) fn grind(
         registers: step.registers.get(symbol).cloned().unwrap_or_default(),
         rewrite: Vec::new(),
     };
-    let addons: Vec<Addon> = Addon::all(&catalog, loaded)?
-        .into_iter()
-        .filter(|addon| families.is_empty() || families.iter().any(|family| family == addon.id()))
-        .collect();
+    let addons = chosen_addons(&catalog, loaded, families, caps.addon)?;
     let reference_path = loaded.root.join(reference_object);
     let current_prelude = current.prelude.clone();
     let queue = std::iter::once(current_prelude.clone()).chain(
@@ -265,6 +270,20 @@ fn matching_registers(
         })
 }
 
+/// The project's add-ons that `families` names, each bounded by `limits`.
+fn chosen_addons(
+    catalog: &Catalog,
+    loaded: &Loaded,
+    families: &[String],
+    limits: ScriptLimits,
+) -> Result<Vec<Addon>> {
+    Ok(Addon::all(catalog, loaded)?
+        .into_iter()
+        .map(|addon| addon.with_limits(limits))
+        .filter(|addon| families.is_empty() || families.iter().any(|family| family == addon.id()))
+        .collect())
+}
+
 /// The first add-on rewrite, accepted by the checker, that makes `symbol` in
 /// `built` match `wanted`, or the [`Stop`] a script ran into.
 fn propose(
@@ -279,7 +298,11 @@ fn propose(
             Ok(report) => report,
             Err(error) => {
                 return match error.downcast::<Halt>() {
-                    Ok(Halt::Stopped(stop)) => Ok(Err(stop)),
+                    Ok(Halt::Stopped(stop)) => Ok(Err(match stop {
+                        Stop::Budget => Stop::AddonBudget,
+                        Stop::Timeout => Stop::AddonTimeout,
+                        other => other,
+                    })),
                     Ok(halt) => Err(halt.into()),
                     Err(error) => Err(error),
                 };

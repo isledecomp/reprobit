@@ -44,6 +44,11 @@ Given a script that builds a 64 MiB string under a 4 MiB memory limit
 When it is called
 Then the call stops with `memory`
 
+Given `rbit grind` through an add-on whose call stops at its budget, memory limit or timeout
+When it runs with the defaults
+Then it exits 1 and `stop` is `addonbudget`, `memory` or `addontimeout`, and its text names `--addon-budget`, `--addon-memory` or `--addon-timeout`
+And with that flag raised (`--addon-budget` counts instructions, `--addon-memory` MiB, `--addon-timeout` seconds) the grind finds the rewrite, and the MCP `grind` tool takes the same names
+
 Given a script that calls `error("no")`
 When it is called
 Then the call fails with the script's message, not a stop

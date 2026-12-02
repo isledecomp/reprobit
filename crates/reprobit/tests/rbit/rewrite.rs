@@ -620,3 +620,90 @@ fn grind_saves_an_add_on_rewrite_that_makes_the_function_match() {
         "{adjustment}"
     );
 }
+
+/// ADDON-3: a lead raises each limit an add-on's call stopped at, from the command line.
+mod addon_limits {
+    use super::{MSVC_4X, coff_function, object_world, succeeds};
+    use crate::World;
+
+    /// The world of the swapped-moves function, with an add-on that spends `spend` first.
+    fn world(spend: &str) -> World {
+        let world = object_world(
+            "main.obj",
+            &coff_function(&[0xb8, 1, 0, 0, 0, 0xb9, 2, 0, 0, 0, 0xc3]),
+            &coff_function(&[0xb9, 2, 0, 0, 0, 0xb8, 1, 0, 0, 0, 0xc3]),
+        );
+        let script = format!("{spend}\n{}", std::str::from_utf8(MSVC_4X).expect("utf-8"));
+        world.addon(script.as_bytes(), "");
+        succeeds(&world.rbit(&["setup"]));
+        world
+    }
+
+    /// `rbit grind` of the function through the add-on, with `extra` flags.
+    fn grind(world: &World, extra: &[&str]) -> crate::Run {
+        let mut args = vec![
+            "grind",
+            "--step",
+            "compile.main",
+            "--symbol",
+            "_f",
+            "--reference-object",
+            "reference/main.obj",
+            "--family",
+            "fake-addon",
+        ];
+        args.extend(extra);
+        world.rbit(&args)
+    }
+
+    const BURN: &str = "local n = 0 for i = 1, 3000000 do n = n + i end";
+    const HOLD: &str = "local t = {} for i = 1, 400000 do t[i] = i end";
+    const WAIT: &str = "local n = 0 while n < 1e12 do n = n + 1 end";
+
+    #[test]
+    fn addon_3_a_script_out_of_instructions_stops_and_a_larger_budget_finishes() {
+        let world = world(BURN);
+
+        let stopped = grind(&world, &["--addon-budget", "100000"]);
+        let finished = grind(&world, &["--addon-budget", "1000000000"]);
+
+        assert_eq!(stopped.code, 1, "{} {}", stopped.json, stopped.stderr);
+        assert_eq!(
+            stopped.json["stop"], "addonbudget",
+            "{} {}",
+            stopped.json, stopped.stderr
+        );
+        assert!(succeeds(&finished)["found"]["rewrite"].is_array());
+    }
+
+    #[test]
+    fn addon_3_a_script_out_of_memory_stops_and_a_larger_limit_finishes() {
+        let world = world(HOLD);
+
+        let stopped = grind(&world, &["--addon-memory", "1"]);
+        let finished = grind(&world, &["--addon-memory", "512"]);
+
+        assert_eq!(
+            stopped.json["stop"], "memory",
+            "{} {}",
+            stopped.json, stopped.stderr
+        );
+        assert!(succeeds(&finished)["found"]["rewrite"].is_array());
+    }
+
+    #[test]
+    fn addon_3_a_script_out_of_time_stops_on_the_add_on_timeout() {
+        let world = world(WAIT);
+
+        let stopped = grind(
+            &world,
+            &["--addon-budget", "100000000000", "--addon-timeout", "1"],
+        );
+
+        assert_eq!(
+            stopped.json["stop"], "addontimeout",
+            "{} {}",
+            stopped.json, stopped.stderr
+        );
+    }
+}

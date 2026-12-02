@@ -204,6 +204,27 @@ pub(super) const TOOLS: &[Spec] = &[
                 "Most seconds; default 600.",
             ),
             (
+                "addon_budget",
+                Arg::Flag,
+                "integer",
+                false,
+                "Most Lua instructions one add-on call runs; default 200000000.",
+            ),
+            (
+                "addon_memory",
+                Arg::Flag,
+                "integer",
+                false,
+                "Most MiB one add-on call holds; default 256.",
+            ),
+            (
+                "addon_timeout",
+                Arg::Flag,
+                "integer",
+                false,
+                "Most seconds one add-on call runs; default 30.",
+            ),
+            (
                 "accept",
                 Arg::Switch,
                 "boolean",

@@ -114,6 +114,8 @@ pub(crate) enum Command {
         families: Vec<String>,
         #[command(flatten)]
         limits: LimitArgs,
+        #[command(flatten)]
+        addon: AddonLimitArgs,
         /// Save the match into reprobit.toml.
         #[arg(long)]
         accept: bool,
@@ -345,6 +347,35 @@ impl From<LimitArgs> for crate::limits::Limits {
     }
 }
 
+/// What one call of an add-on's script may spend, past the defaults.
+#[derive(Debug, Clone, Copy, clap::Args)]
+pub(crate) struct AddonLimitArgs {
+    /// Most Lua instructions one add-on call runs. Default: 200000000.
+    #[arg(long = "addon-budget", id = "addon_budget")]
+    budget: Option<u64>,
+    /// Most MiB of memory one add-on call holds. Default: 256.
+    #[arg(long = "addon-memory", id = "addon_memory")]
+    memory: Option<usize>,
+    /// Most seconds one add-on call runs. Default: 30.
+    #[arg(long = "addon-timeout", id = "addon_timeout")]
+    timeout: Option<u64>,
+}
+
+impl From<AddonLimitArgs> for crate::script::Limits {
+    fn from(args: AddonLimitArgs) -> Self {
+        let default = Self::default();
+        Self {
+            instructions: args.budget.unwrap_or(default.instructions),
+            memory: args
+                .memory
+                .map_or(default.memory, |mib| mib.saturating_mul(1 << 20)),
+            timeout: args
+                .timeout
+                .map_or(default.timeout, std::time::Duration::from_secs),
+        }
+    }
+}
+
 /// A command's result.
 #[derive(Debug)]
 pub(crate) struct Outcome {
@@ -441,6 +472,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
             reference_object,
             families,
             limits,
+            addon,
             accept,
         } => {
             let search = project::Search {
@@ -449,6 +481,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
                 reference_object,
                 families,
                 limits: limits.into(),
+                addon: addon.into(),
                 accept,
             };
             project::grind(&dir, &search)

@@ -21,6 +21,7 @@ pub(super) struct Search {
     pub(super) families: Vec<String>,
     /// The current prelude's compile counts as one attempt.
     pub(super) limits: Limits,
+    pub(super) addon: crate::script::Limits,
     pub(super) accept: bool,
 }
 
@@ -138,6 +139,7 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
         reference_object,
         families,
         limits,
+        addon,
         accept,
     } = wanted;
     let outcome = search::grind(
@@ -146,7 +148,10 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
         symbol,
         reference_object.as_deref(),
         families,
-        *limits,
+        search::Caps {
+            search: *limits,
+            addon: *addon,
+        },
         *accept,
     )?;
     let text = match (&outcome.found, outcome.already_matches) {
@@ -182,7 +187,10 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
                 Some(Stop::Stall) =>
                     "the distance stopped falling; raise --stall or try other families",
                 Some(Stop::Timeout) => "the search timed out; raise --timeout",
-                Some(Stop::Memory) => "an add-on outgrew its memory limit",
+                Some(Stop::Memory) => "an add-on outgrew its memory limit; raise --addon-memory",
+                Some(Stop::AddonBudget) =>
+                    "an add-on used its instruction budget; raise --addon-budget",
+                Some(Stop::AddonTimeout) => "an add-on timed out; raise --addon-timeout",
                 Some(Stop::Exhausted | Stop::Gate) | None =>
                     "no candidate is left; try other families",
             }
@@ -259,8 +267,14 @@ pub(super) fn flags(args: &FlagArgs) -> Result<Outcome> {
                 Some(Stop::Budget) => "the budget ran out; raise --limit",
                 Some(Stop::Stall) => "the distance stopped falling; raise --stall",
                 Some(Stop::Timeout) => "the sweep timed out; raise --timeout",
-                Some(Stop::Exhausted | Stop::Gate | Stop::Memory) | None =>
-                    "no change is left; pass other --flag values",
+                Some(
+                    Stop::Exhausted
+                    | Stop::Gate
+                    | Stop::Memory
+                    | Stop::AddonBudget
+                    | Stop::AddonTimeout,
+                )
+                | None => "no change is left; pass other --flag values",
             }
         ),
     };
@@ -324,7 +338,8 @@ pub(super) fn permute(args: &PermuteArgs) -> Result<Outcome> {
                 Some(Stop::Budget) => "the budget ran out; raise --limit",
                 Some(Stop::Stall) => "its best score stopped falling; raise --stall",
                 Some(Stop::Timeout) => "it timed out; raise --timeout",
-                Some(Stop::Exhausted | Stop::Memory) | None => {
+                Some(Stop::Exhausted | Stop::Memory | Stop::AddonBudget | Stop::AddonTimeout)
+                | None => {
                     "the permuter stopped without an output that rebuilds to the reference"
                 }
             }

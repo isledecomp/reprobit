@@ -104,6 +104,11 @@ impl Addon {
             .collect()
     }
 
+    /// The add-on, with each call of its script bounded by `limits`.
+    pub(crate) fn with_limits(self, limits: Limits) -> Self {
+        Self { limits, ..self }
+    }
+
     /// The add-on's catalog id.
     pub(crate) fn id(&self) -> &str {
         &self.id

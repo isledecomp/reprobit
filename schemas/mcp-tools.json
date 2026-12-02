@@ -227,6 +227,18 @@
           "description": "Save the match into reprobit.toml unless another function stops matching.",
           "type": "boolean"
         },
+        "addon_budget": {
+          "description": "Most Lua instructions one add-on call runs; default 200000000.",
+          "type": "integer"
+        },
+        "addon_memory": {
+          "description": "Most MiB one add-on call holds; default 256.",
+          "type": "integer"
+        },
+        "addon_timeout": {
+          "description": "Most seconds one add-on call runs; default 30.",
+          "type": "integer"
+        },
         "dir": {
           "description": "Absolute project path; default: the server's working directory.",
           "type": "string"
