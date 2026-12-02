@@ -1,6 +1,6 @@
 //! The Lua host add-ons run in, as Blender's add-ons run in Python: Rust
 //! decodes, rebuilds and certifies, and a script only proposes. A script runs
-//! on Lua 5.4, or on Luau in a build with the `luau` feature, without `io`,
+//! on Lua 5.4, or on Luau in a build with `--cfg reprobit_luau`, without `io`,
 //! `os`, `debug`, `package`, file loaders, bytecode or coroutines, and each
 //! call stops on an instruction budget, a memory limit and a timeout.
 //!

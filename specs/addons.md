@@ -5,7 +5,7 @@ decodes, rebuilds and certifies, and the script proposes. See [docs/addons.md](.
 
 ## ADDON-1 An Add-on Is a Pinned Lua Catalog Tool
 
-A catalog tool of `kind = "addon"` names its script with `entry = "init.lua"` and pins its download by SHA-256, and `rbit` runs that script on Lua 5.4, or on Luau in a build with the `luau` feature.
+A catalog tool of `kind = "addon"` names its script with `entry = "init.lua"` and pins its download by SHA-256, and `rbit` runs that script on Lua 5.4, or on Luau in a build with `--cfg reprobit_luau`.
 
 Given the built-in catalog
 When each tool of `kind = "addon"` is read
