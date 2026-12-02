@@ -30,7 +30,7 @@ the step should equal. Then:
 
 - `rbit --json score` grades every function of every such step: `exact`, `reloc` (only
   relocation targets differ, such as a string literal's generated name), `different` with
-  `matching_percent`, or `missing`. `matched_percent` is the project's progress figure.
+  `matching_percent`, or `missing`. `matched_percent` is a hint between verifications.
   x86 functions also carry `distance`, weighted instruction edits to the reference (1 per
   changed immediate, 5 per changed register, 60 per moved instruction, 100 per inserted or
   deleted one), and `max_distance`. Work on the smallest `distance` first; it falls as a
@@ -39,7 +39,12 @@ the step should equal. Then:
 - `rbit objdiff` writes `objdiff.json`, so objdiff's GUI and `objdiff-cli report generate`
   open the same units and rebuild through `rbit build --object`.
 
-`reloc` is a match for progress only; `verify` decides whether the linked binary is identical.
+`reloc` is a hint only; `verify` decides whether the linked binary is identical. Progress
+counts only what `rbit --json verify` confirmed: its `progress` gives `verified` of `functions`
+and `verified_bytes` of `bytes`, counting `exact` functions and `reloc` ones only once every
+target is identical, and `rbit status` repeats the last one. Each verified function's proof,
+its unit, size, SHA-256 and step `args`, is in the `matches.json` the report names, beside
+the report's `rbit` version, `compiler` and `tools`.
 
 ## Recompilation
 

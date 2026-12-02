@@ -95,14 +95,18 @@ pub(super) fn score(request: &Request) -> Result<Outcome> {
 
 /// Every unit's functions, recorded in `reprobit.matched`.
 fn project(loaded: &Loaded, request: &Request) -> Result<Summary> {
-    let mut scored = graded(loaded, &request.symbols)?;
+    let mut scored = graded(loaded, &request.symbols, None)?;
     remember(&loaded.root.join(MATCHED), &mut scored, request.forget)?;
     Ok(score::total(scored))
 }
 
-/// Every unit's functions, or `symbols` of them; a unit whose object is not built yet counts
-/// as missing.
-pub(super) fn graded(loaded: &Loaded, symbols: &[String]) -> Result<Vec<score::Scored>> {
+/// Every unit's functions, or `symbols` of them, built in `build`, else in the newer of the
+/// `rbit build` and `rbit verify` builds; a unit whose object is not built yet counts as missing.
+pub(super) fn graded(
+    loaded: &Loaded,
+    symbols: &[String],
+    build: Option<&Path>,
+) -> Result<Vec<score::Scored>> {
     let units = units(loaded)?;
     let linked: Vec<&Step> = loaded
         .project
@@ -117,12 +121,11 @@ pub(super) fn graded(loaded: &Loaded, symbols: &[String]) -> Result<Vec<score::S
     }
     let mut scored = Vec::new();
     for step in linked {
-        scored.extend(linked_unit(loaded, step, symbols)?);
+        scored.extend(linked_unit(loaded, step, symbols, build)?);
     }
     for unit in units {
         let reference = read(&loaded.root.join(&unit.reference))?;
-        // The newer of the `rbit build` and `rbit verify` objects, as `rbit diff` compares.
-        let built = newest_build(loaded, &unit.object).map(|build| build.join(&unit.object));
+        let built = build_of(loaded, build, &unit.object).map(|build| build.join(&unit.object));
         let mut graded = if let Some(built) = built {
             let names: Vec<String> = if symbols.is_empty() {
                 Vec::new()
@@ -160,12 +163,17 @@ pub(super) fn graded(loaded: &Loaded, symbols: &[String]) -> Result<Vec<score::S
 
 /// The functions of a step built against a linked reference binary and its symbol map. A step
 /// not built yet has no functions to name, so it grades nothing.
-fn linked_unit(loaded: &Loaded, step: &Step, symbols: &[String]) -> Result<Vec<score::Scored>> {
+fn linked_unit(
+    loaded: &Loaded,
+    step: &Step,
+    symbols: &[String],
+    build: Option<&Path>,
+) -> Result<Vec<score::Scored>> {
     let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) else {
         return Ok(Vec::new());
     };
     let object = step.object()?.replace('\\', "/");
-    let Some(build) = newest_build(loaded, &object) else {
+    let Some(build) = build_of(loaded, build, &object) else {
         return Ok(Vec::new());
     };
     let map = symbol_map(loaded, map)?;
@@ -181,6 +189,15 @@ fn linked_unit(loaded: &Loaded, step: &Step, symbols: &[String]) -> Result<Vec<s
         item.unit = Some(step.id.clone());
     }
     Ok(graded)
+}
+
+/// The build directory holding `file`: `build` when given, else the newer of the `rbit build`
+/// and `rbit verify` builds, as `rbit diff` compares.
+fn build_of(loaded: &Loaded, build: Option<&Path>, file: &str) -> Option<PathBuf> {
+    match build {
+        Some(build) => build.join(file).is_file().then(|| build.to_path_buf()),
+        None => newest_build(loaded, file),
+    }
 }
 
 /// `name` of `step` graded from the object at `built`, against the step's reference object

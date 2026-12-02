@@ -71,7 +71,19 @@ pub(super) fn build(loaded: &Loaded, object: Option<&Path>) -> Result<Outcome> {
 }
 
 pub(super) fn verify(loaded: &Loaded) -> Result<Outcome> {
-    let report = check::verify(loaded)?;
+    // A project whose steps name no reference grades nothing, yet its targets still verify.
+    let grades = loaded
+        .project
+        .steps
+        .iter()
+        .any(|step| step.reference_object.is_some() || step.reference_binary.is_some());
+    let report = check::verify(loaded, |build| {
+        if grades {
+            super::score::graded(loaded, &[], Some(build))
+        } else {
+            Ok(Vec::new())
+        }
+    })?;
     let same = report
         .targets
         .iter()
@@ -588,10 +600,13 @@ pub(super) fn status(dir: &Path) -> Result<Outcome> {
     ));
     checks.extend(reference_checks(&loaded));
     let last = check::report_dir(&loaded).join("report.json");
-    let verified = fs::read_to_string(&last)
+    let last = fs::read_to_string(&last)
         .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let verified = last
+        .as_ref()
         .and_then(|report| report["identical"].as_bool());
+    let progress = last.map_or(Value::Null, |report| report["progress"].clone());
     let ready = checks.iter().all(|(_, ok, _)| *ok);
     let next = checks.iter().find(|(_, ok, _)| !ok).map_or_else(
         // A project with no target is not unready, since `setup` and `score` need none,
@@ -622,6 +637,7 @@ pub(super) fn status(dir: &Path) -> Result<Outcome> {
     let json = json!({
         "ready": ready,
         "verified": verified,
+        "progress": progress,
         "next": next,
         "checks": checks.iter().map(|(name, ok, detail)| json!({ "name": name, "ok": ok, "detail": detail })).collect::<Vec<_>>(),
     });

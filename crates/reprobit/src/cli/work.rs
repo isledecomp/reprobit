@@ -89,7 +89,7 @@ fn budget(attempts: usize, limit: usize) -> Budget {
 /// Every function that does not match and has attempts left, cheapest first, and how many
 /// ran out of attempts.
 fn entries(loaded: &Loaded) -> Result<(Vec<Entry>, usize)> {
-    let summary = score::total(graded(loaded, &[])?);
+    let summary = score::total(graded(loaded, &[], None)?);
     let spent = work::attempts(&loaded.state())?;
     let mut stopped = 0;
     let mut entries = Vec::new();
