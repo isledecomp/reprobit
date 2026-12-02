@@ -19,6 +19,8 @@ mod build;
 mod errors;
 mod locate;
 mod mcp;
+#[cfg(unix)]
+mod paths;
 mod reliability;
 mod rewrite;
 mod scan;

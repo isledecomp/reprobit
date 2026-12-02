@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 
 use super::container::ensure_image;
 use super::prefix::{link, unlink};
@@ -28,21 +28,74 @@ pub(super) fn below_root(logical: &str) -> String {
     rest.trim_start_matches(['\\', '/']).replace('\\', "/")
 }
 
-pub(super) fn drive(paths: &Paths) -> Result<char> {
-    let letter = paths
-        .source
-        .chars()
-        .next()
-        .filter(|c| c.is_ascii_alphabetic() && paths.source[1..].starts_with(':'));
-    let letter = letter.context("Win32 compilers need DOS logical paths such as R:\\source")?;
-    for path in [&paths.build, &paths.toolchain, &paths.temp] {
+/// Top-level directories a POSIX root may not start in: the container's own
+/// system directories, its Wine prefix, and the stage mount.
+const RESERVED: [&str; 16] = [
+    "bin", "boot", "dev", "etc", "lib", "lib32", "lib64", "proc", "r", "root", "run", "sbin",
+    "sys", "usr", "var", "wine",
+];
+
+/// How the four logical roots of a Win32 compiler are spelled.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Roots {
+    /// DOS paths; the drive letters used, lower case, sorted, each once.
+    Drives(Vec<char>),
+    /// POSIX paths, which Wine resolves through its `z:` drive.
+    Posix,
+}
+
+/// The drive letter of a DOS root such as `R:\source`, lower case.
+fn letter(logical: &str) -> Option<char> {
+    let mut chars = logical.chars();
+    let letter = chars.next().filter(char::is_ascii_alphabetic)?;
+    (chars.next() == Some(':')).then(|| letter.to_ascii_lowercase())
+}
+
+/// Classifies `paths` for a Win32 compiler: every root DOS or every root POSIX.
+pub(super) fn roots(paths: &Paths) -> Result<Roots> {
+    let all = [&paths.source, &paths.build, &paths.toolchain, &paths.temp];
+    let drives: Vec<Option<char>> = all.iter().map(|path| letter(path)).collect();
+    if drives.iter().all(Option::is_some) {
+        let mut letters: Vec<char> = drives.into_iter().flatten().collect();
+        letters.sort_unstable();
+        letters.dedup();
+        let below: Vec<String> = all.iter().map(|path| below_root(path)).collect();
+        for (at, first) in below.iter().enumerate() {
+            for (other, second) in below.iter().enumerate().skip(at + 1) {
+                ensure!(
+                    first != second || letter(all[at]) == letter(all[other]),
+                    "`{}` and `{}` are the same stage directory on different drives",
+                    all[at],
+                    all[other]
+                );
+            }
+        }
+        return Ok(Roots::Drives(letters));
+    }
+    ensure!(
+        all.iter().all(|path| path.starts_with('/')),
+        "Win32 compilers need [paths] that are all DOS or all POSIX, such as `R:\\source` or `/src`; got {all:?}"
+    );
+    for path in all {
+        let top = below_root(path);
+        let top = top.split('/').next().unwrap_or_default();
+        ensure!(!top.is_empty(), "`{path}` has no directory below `/`");
         ensure!(
-            path.to_ascii_uppercase()
-                .starts_with(&format!("{}:", letter.to_ascii_uppercase())),
-            "all logical paths must share one drive"
+            !RESERVED.contains(&top),
+            "`{path}` lies in `{top}`, which the container keeps for itself"
         );
     }
-    Ok(letter.to_ascii_lowercase())
+    Ok(Roots::Posix)
+}
+
+/// The drive letters of DOS roots, for runners that map drives on this machine.
+pub(super) fn drives(paths: &Paths) -> Result<Vec<char>> {
+    match roots(paths)? {
+        Roots::Drives(letters) => Ok(letters),
+        Roots::Posix => bail!(
+            "POSIX [paths] work for Win32 compilers only in a container (`runner = \"docker\"`); here they need DOS paths such as R:\\source"
+        ),
+    }
 }
 
 impl Stage {
@@ -57,10 +110,14 @@ impl Stage {
         mode: Mode,
         state: &Path,
     ) -> Result<Self> {
-        fs::create_dir_all(root)?;
-        for logical in [&paths.build, &paths.temp] {
-            fs::create_dir_all(root.join(below_root(logical)))?;
+        if mode.dos() {
+            if matches!(mode, Mode::Docker { .. }) {
+                roots(paths)?;
+            } else {
+                drives(paths)?;
+            }
         }
+        fs::create_dir_all(root)?;
         let source = root.join(below_root(&paths.source));
         if source.symlink_metadata().is_ok() {
             fs::remove_dir_all(&source)?;
@@ -70,6 +127,10 @@ impl Stage {
             fs::create_dir_all(to.parent().context("source path")?)?;
             fs::copy(project.join(relative), &to)
                 .with_context(|| format!("cannot stage {relative}"))?;
+        }
+        // After the sources, since a build root may lie inside the source root.
+        for logical in [&paths.build, &paths.temp] {
+            fs::create_dir_all(root.join(below_root(logical)))?;
         }
         let attached = root.join(below_root(&paths.toolchain));
         if matches!(mode, Mode::Docker { .. }) {

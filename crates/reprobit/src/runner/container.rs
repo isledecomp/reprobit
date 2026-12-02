@@ -11,7 +11,7 @@ use anyhow::{Context, Result, ensure};
 
 use super::child;
 use super::prefix::best_effort;
-use super::stage::{below_root, drive};
+use super::stage::{Roots, below_root, roots};
 use super::{MOUNT, Stage};
 use crate::ui;
 
@@ -80,8 +80,13 @@ impl Stage {
         } = container;
         let windows = *windows;
         let mut command = Command::new(cli);
+        // POSIX roots of a Win32 compiler sit at their literal paths from the
+        // container's `/`, which Wine reaches through `z:`; every other stage
+        // sits at `MOUNT`.
+        let posix = windows && roots(&self.paths).is_ok_and(|roots| roots == Roots::Posix);
+        let base = if posix { "" } else { MOUNT };
         let mount = |host: &Path, inside: String, mode: &str| {
-            format!("{}:{MOUNT}/{inside}:{mode}", host.display())
+            format!("{}:{base}/{inside}:{mode}", host.display())
         };
         command.args([
             "run",
@@ -109,16 +114,33 @@ impl Stage {
         // directory; the program's output goes to stderr because stdout
         // carries the build tree back.
         let launch = if windows {
-            let letter = drive(&self.paths).unwrap_or('r');
             command.arg(WINE_IMAGE);
-            format!("ln -sfn {MOUNT} /wine/dosdevices/{letter}: && wine")
+            let letters = match roots(&self.paths) {
+                Ok(Roots::Drives(letters)) => letters,
+                _ => vec!['r'],
+            };
+            let links: Vec<String> = if posix {
+                vec!["ln -sfn / /wine/dosdevices/z:".to_owned()]
+            } else {
+                letters
+                    .iter()
+                    .map(|letter| format!("ln -sfn {MOUNT} /wine/dosdevices/{letter}:"))
+                    .collect()
+            };
+            format!("{} && wine", links.join(" && "))
         } else {
             command.arg(LINUX_IMAGE);
             String::new()
         };
+        // `--no-overwrite-dir` keeps a stage's own `.` from changing `/`.
+        let (at, extract) = if posix {
+            ("/", "tar -x --no-overwrite-dir -f - -C /".to_owned())
+        } else {
+            (MOUNT, format!("tar -x -f - -C {MOUNT}"))
+        };
         command.args(["sh", "-c"]).arg(format!(
-            "tar -x -f - -C {MOUNT} && cd \"{MOUNT}/$1\" && shift && {launch} \"$@\" >&2; status=$?; \
-             cd {MOUNT} && tar -c -f - \"$0\"; exit $status"
+            "{extract} && cd \"{base}/$1\" && shift && {launch} \"$@\" >&2; status=$?; \
+             cd {at} && tar -c -f - \"$0\"; exit $status"
         ));
         command.arg(below_root(&self.paths.build)).arg(from);
         command.arg(program).args(args);

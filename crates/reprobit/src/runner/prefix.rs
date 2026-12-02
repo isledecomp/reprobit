@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use anyhow::{Result, ensure};
 
 use super::Mode;
-use super::stage::{Stage, drive};
+use super::stage::{Stage, drives};
 use crate::ui;
 
 impl Stage {
@@ -16,7 +16,8 @@ impl Stage {
     }
 
     /// Makes the project's Wine prefix once, then leaves it with exactly two
-    /// drives: `c:` and the stage. Dropping `z:` hides the host filesystem.
+    /// drives: `c:` and the stage, under each letter the paths use. Dropping
+    /// `z:` hides the host filesystem.
     pub(super) fn wine_prefix(&self, state: &Path) -> Result<()> {
         let Mode::Wine(wine) = &self.mode else {
             return Ok(());
@@ -43,14 +44,17 @@ impl Stage {
                 prefix.display()
             );
         }
-        let letter = drive(&self.paths)?;
+        let letters = drives(&self.paths)?;
         for entry in fs::read_dir(&devices)? {
             let entry = entry?;
             if entry.file_name() != "c:" {
                 fs::remove_file(entry.path()).or_else(|_| fs::remove_dir_all(entry.path()))?;
             }
         }
-        link(&self.root, &devices.join(format!("{letter}:")))
+        for letter in letters {
+            link(&self.root, &devices.join(format!("{letter}:")))?;
+        }
+        Ok(())
     }
 
     /// Maps the stage to its drive letter for the life of the returned guard.
@@ -58,19 +62,23 @@ impl Stage {
         if !matches!(self.mode, Mode::Subst) {
             return Ok(None);
         }
-        let drive = format!("{}:", drive(&self.paths)?.to_ascii_uppercase());
-        // A mapping left by an interrupted run would block the letter.
-        best_effort(Command::new("subst").args([&drive, "/D"]));
-        let status = Command::new("subst")
-            .arg(&drive)
-            .arg(&self.root)
-            .stdout(ui::child_output())
-            .status()?;
-        ensure!(
-            status.success(),
-            "subst could not map {drive}; is the letter in use?"
-        );
-        Ok(Some(SubstGuard(drive)))
+        let mut guard = SubstGuard(Vec::new());
+        for letter in drives(&self.paths)? {
+            let drive = format!("{}:", letter.to_ascii_uppercase());
+            // A mapping left by an interrupted run would block the letter.
+            best_effort(Command::new("subst").args([&drive, "/D"]));
+            let status = Command::new("subst")
+                .arg(&drive)
+                .arg(&self.root)
+                .stdout(ui::child_output())
+                .status()?;
+            ensure!(
+                status.success(),
+                "subst could not map {drive}; is the letter in use?"
+            );
+            guard.0.push(drive);
+        }
+        Ok(Some(guard))
     }
 
     /// Stops the stage's Wine server so no process outlives the build.
@@ -91,13 +99,16 @@ impl Stage {
     }
 }
 
-/// Removes a `subst` drive on drop.
+/// Removes the `subst` drives it holds on drop, including those mapped
+/// before a later one failed.
 #[derive(Debug)]
-pub(super) struct SubstGuard(String);
+pub(super) struct SubstGuard(Vec<String>);
 
 impl Drop for SubstGuard {
     fn drop(&mut self) {
-        best_effort(Command::new("subst").args([&self.0, "/D"]));
+        for drive in &self.0 {
+            best_effort(Command::new("subst").args([drive, "/D"]));
+        }
     }
 }
 

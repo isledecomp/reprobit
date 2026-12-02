@@ -57,3 +57,51 @@ Header files the project reaches through a symbolic link to a directory are stag
 Given a project whose header sits in a directory reached through a symbolic link, and a link back to the project root
 When `rbit --json build` runs a step that reads that header
 Then the step succeeds
+
+## BUILD-20 POSIX Roots for a Win32 Compiler in a Container
+
+A project whose `[paths]` are all POSIX paths gives a Win32 compiler in a container exactly those strings as its working directory and as `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}` and `${TEMP}`, with the stage and the toolchain placed at those literal paths and `z:` mapped to `/`.
+
+Given a project with `runner = "docker"`, `runs = "windows"`, and `[paths]` of `/Users/me/game`, `/Users/me/game/build`, `/opt/cc` and `/tmp`, and a step with `cwd = "source"` and `args = ["-I${SOURCE}/include", "-o", "${BUILD}/x.o", "src/x.c"]`
+When `rbit build` runs against a container client that records its command line
+Then the container is started with the stage extracted at `/`, the toolchain mounted at `/opt/cc`, and `z:` linked to `/`
+And the working directory the compiler starts in is `/Users/me/game`
+And the program is `/opt/cc/cc.exe` and its arguments are exactly `-I/Users/me/game/include`, `-o`, `/Users/me/game/build/x.o`, `src/x.c`
+
+## BUILD-21 Roots on Different Drive Letters
+
+A Win32 compiler's `[paths]` may use a different drive letter for each root, and every letter used is mapped to the stage.
+
+Given a project with `runner = "docker"`, `runs = "windows"`, and `[paths]` of `S:\src`, `B:\out`, `T:\tc` and `T:\tmp`
+When `rbit build` runs against a container client that records its command line
+Then the container links `s:`, `b:` and `t:` to the stage
+And the compiler's arguments spell `${SOURCE}` as `S:\src` and `${BUILD}` as `B:\out`
+
+## BUILD-22 Default Spellings Do Not Change
+
+A project without `[paths]` runs a Win32 compiler in a container exactly as before: the stage mounted at `/r`, the toolchain at `/r/toolchain`, and `r:` linked to it.
+
+Given a project with `runner = "docker"`, `runs = "windows"`, and no `[paths]`
+When `rbit build` runs against a container client that records its command line
+Then the container's launch script and mounts are those of the stage at `/r` with the `r:` link
+And `${SOURCE}` is spelled `R:\source`
+
+## BUILD-23 Mixed or Unusable Roots Are Refused
+
+`[paths]` for a Win32 compiler must be all DOS paths or all POSIX paths, a POSIX root must lie below a directory the container leaves to the stage, and POSIX roots are accepted only in a container; a project that breaks one fails before any step runs, with an error that names the problem.
+
+Given a Win32 project whose `[paths]` mix `R:\source` with `/build`
+When `rbit build` runs
+Then it fails with an error that says the paths must be all DOS or all POSIX
+
+Given a Win32 project whose POSIX roots include `/etc/x` or `/wine`
+When `rbit build` runs
+Then it fails with an error that names the reserved directory
+
+## BUILD-24 A Build Root Inside the Source Root
+
+A build root may lie inside the source root, so a step started in the source root can write `build/…` relative paths; staging sources does not delete it.
+
+Given `[paths]` of `/work/src` and `/work/src/build`
+When `rbit build` stages the project
+Then the build directory exists in the stage after the sources are copied
