@@ -10,6 +10,7 @@ mod build;
 mod catalog;
 mod cli;
 mod decode;
+mod demangle;
 mod digest;
 mod failure;
 mod fetch;

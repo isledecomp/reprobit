@@ -211,6 +211,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cpp_demangle"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b0fa7b695ebf7023a5af95490233db9d2987c212ce56ec1cf831763f9deaf80"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -578,6 +587,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "msvc-demangler"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fbeff6bd154a309b2ada5639b2661ca6ae4599b34e8487dc276d2cd637da2d76"
+dependencies = [
+ "bitflags 2.13.2",
+ "itoa",
+]
+
+[[package]]
 name = "nix"
 version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -775,16 +794,19 @@ version = "0.5.0"
 dependencies = [
  "anyhow",
  "clap",
+ "cpp_demangle",
  "flate2",
  "gimli",
  "hex",
  "iced-x86",
  "lzma-rs",
  "mlua",
+ "msvc-demangler",
  "object",
  "powerpc",
  "rabbitizer",
  "reprobit-common",
+ "reprobit-cwdemangle",
  "schemars",
  "serde",
  "serde_json",
@@ -812,6 +834,10 @@ dependencies = [
 [[package]]
 name = "reprobit-common"
 version = "0.5.0"
+
+[[package]]
+name = "reprobit-cwdemangle"
+version = "1.0.0"
 
 [[package]]
 name = "reprobit-msvc-4x"

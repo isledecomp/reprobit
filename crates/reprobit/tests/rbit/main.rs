@@ -19,6 +19,7 @@ mod behave;
 #[cfg(unix)]
 mod build;
 mod decoders;
+mod demangle;
 mod errors;
 mod evidence;
 #[cfg(unix)]

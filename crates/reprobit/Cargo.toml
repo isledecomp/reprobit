@@ -27,6 +27,9 @@ gimli = { version = "0.34.0", default-features = false, features = ["read", "std
 hex = "0.4.3"
 iced-x86.workspace = true
 reprobit-common.workspace = true
+reprobit-cwdemangle = { path = "../reprobit-cwdemangle" }
+msvc-demangler = "0.11.0"
+cpp_demangle = "0.6.0"
 lzma-rs = "0.3.0"
 object.workspace = true
 schemars = "1.2.3"

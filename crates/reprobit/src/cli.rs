@@ -11,6 +11,7 @@ use crate::catalog::Catalog;
 use crate::project::{Loaded, Project};
 
 mod behave;
+mod demangle;
 mod locate;
 mod objdiff;
 mod onboard;
@@ -256,6 +257,13 @@ pub(crate) enum Command {
         #[arg(long)]
         all: bool,
     },
+    /// Read each symbol's class, method, parameter types and flags: `CodeWarrior`, then MSVC,
+    /// then Itanium. A name no scheme reads is reported as not mangled.
+    Demangle {
+        /// Linker symbols, such as `what__Q23std9exceptionCFv`.
+        #[arg(required = true)]
+        symbols: Vec<String>,
+    },
     /// Browse, install, run, and remove catalog tools.
     #[command(subcommand)]
     Tool(ToolCommand),
@@ -470,6 +478,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
         Command::Repair { dir } => project::repair(&Loaded::open(&dir)?),
         Command::Import { database, dir } => project::import(&database, &dir),
         Command::Clean { dir, all } => project::clean(&Loaded::open(&dir)?, all),
+        Command::Demangle { symbols } => demangle::demangle(&symbols),
         Command::Tool(command) => tool::run(command),
         Command::Space { dir, keep_days } => space::space(&dir, keep_days),
         Command::Gc {
