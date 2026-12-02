@@ -267,6 +267,85 @@
     "annotations": {
       "readOnlyHint": true
     },
+    "description": "The functions worth a worker's time next: twins of matched functions, then near misses, then the rest, each with its reason and attempts left.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Most functions to list; total counts them all.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "triage"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Claim the next function triage lists, or the one named, with its source, reference assembly, data, callers, twin, and earlier attempts. Claims never collide.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The function; default the first one triage lists that no claim holds.",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Seconds the claim holds.",
+          "type": "integer"
+        },
+        "unit": {
+          "description": "The function's compile step id; default any.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "claim"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Compile a source for a claimed function in the claim's own stage: verdict exact, reloc, near, different, missing, error, repeat, or stop.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "description": "The id claim returned.",
+          "type": "string"
+        },
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Absolute path of the unit's whole source file, as rewritten.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "source"
+      ],
+      "type": "object"
+    },
+    "name": "submit"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
     "description": "Search the tool and compiler catalog.",
     "inputSchema": {
       "additionalProperties": false,

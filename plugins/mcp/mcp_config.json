@@ -2,7 +2,7 @@
   "mcpServers": {
     "reprobit": {
       "command": "rbit",
-      "args": ["mcp", "--tools", "status,setup,build,diff,verify,score,grind,locate,tool_list"]
+      "args": ["mcp", "--tools", "status,setup,build,diff,verify,score,grind,locate,tool_list,triage,claim,submit"]
     }
   }
 }

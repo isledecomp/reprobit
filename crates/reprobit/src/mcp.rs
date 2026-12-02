@@ -73,6 +73,7 @@ fn tool_list(tools: &[&Spec]) -> Value {
 /// asking and asks before every other tool.
 const READ_ONLY: &[&str] = &[
     "status",
+    "triage",
     "diff",
     "locate",
     "space",

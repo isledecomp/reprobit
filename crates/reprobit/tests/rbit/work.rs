@@ -210,3 +210,37 @@ fn work_5_a_repeated_source_is_not_rebuilt() {
     assert_eq!(verdict(&again), "repeat");
     assert_eq!(logged(&world), 1);
 }
+
+#[test]
+fn work_6_the_loop_runs_over_mcp() {
+    let world = built_world();
+    let dir = world.project().to_string_lossy().into_owned();
+    let reply = |name: &str, arguments: Value| -> Value {
+        let replies = super::mcp::session(
+            &world,
+            &[(
+                "tools/call",
+                json!({ "name": name, "arguments": arguments }),
+            )],
+        );
+        let text = replies[0]["content"][0]["text"].as_str().expect("text");
+        serde_json::from_str(text).expect("JSON reply")
+    };
+    fs::write(
+        world.project().join("attempt.c"),
+        object(&[("_near", ONE, None)]),
+    )
+    .expect("attempt");
+
+    let held = reply("claim", json!({ "dir": dir, "name": "_near" }));
+    let id = held["claim"].as_str().expect("claim id");
+    let judged = reply(
+        "submit",
+        json!({ "dir": dir, "claim": id, "source": world.project().join("attempt.c") }),
+    );
+    let listed = reply("triage", json!({ "dir": dir }));
+
+    assert_eq!(held["name"], "_near");
+    assert_eq!(judged["verdict"], "exact");
+    assert!(listed["functions"].is_array(), "{listed}");
+}

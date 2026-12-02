@@ -86,3 +86,11 @@ A source whose SHA-256 the function's log already holds returns `verdict: repeat
 Given a source submitted once for a function
 When it is submitted again
 Then the verdict is `repeat` and the log still holds 1 attempt
+
+## WORK-6 The Loop Over MCP
+
+The MCP server serves `triage`, `claim` and `submit`, each replying with the JSON its command prints.
+
+Given a built unit with `_near` one immediate off
+When an MCP session calls `claim` with `name` `_near`, and another calls `submit` with that claim and a source that builds it exactly
+Then the claim reply names `_near` and the submit reply's `verdict` is `exact`

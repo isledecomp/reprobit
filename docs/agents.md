@@ -174,8 +174,8 @@ lets approve read-only tools alone.
 | Antigravity | `agy plugin install <clone>/plugins/mcp` |
 | Any other | `{"command": "rbit", "args": ["mcp"]}` in its MCP settings |
 
-The plugin starts `rbit mcp --tools status,setup,build,diff,verify,score,grind,locate,tool_list`:
-the project loop in 4,140 bytes of tool list, against 7,466 bytes for all 18 tools. `--tools`
+The plugin starts `rbit mcp --tools status,setup,build,diff,verify,score,grind,locate,tool_list,triage,claim,submit`:
+the project loop and the worker loop in 5,904 bytes of tool list, against 9,230 bytes for all 21 tools. `--tools`
 names any subset; an unknown name stops the server with exit 2 and the list of tools.
 
 `rbit mcp` serves the commands as MCP tools over stdio, one JSON-RPC message per line. It

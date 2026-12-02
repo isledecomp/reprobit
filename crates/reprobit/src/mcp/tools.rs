@@ -199,6 +199,66 @@ pub(super) const TOOLS: &[Spec] = &[
         ],
     ),
     (
+        "triage",
+        &["triage"],
+        "The functions worth a worker's time next: twins of matched functions, then near misses, then the rest, each with its reason and attempts left.",
+        &[
+            DIR,
+            (
+                "limit",
+                Arg::Flag,
+                "integer",
+                false,
+                "Most functions to list; total counts them all.",
+            ),
+        ],
+    ),
+    (
+        "claim",
+        &["claim"],
+        "Claim the next function triage lists, or the one named, with its source, reference assembly, data, callers, twin, and earlier attempts. Claims never collide.",
+        &[
+            DIR,
+            (
+                "unit",
+                Arg::Flag,
+                "string",
+                false,
+                "The function's compile step id; default any.",
+            ),
+            (
+                "name",
+                Arg::Flag,
+                "string",
+                false,
+                "The function; default the first one triage lists that no claim holds.",
+            ),
+            (
+                "timeout",
+                Arg::Flag,
+                "integer",
+                false,
+                "Seconds the claim holds.",
+            ),
+        ],
+    ),
+    (
+        "submit",
+        &["submit"],
+        "Compile a source for a claimed function in the claim's own stage: verdict exact, reloc, near, different, missing, error, repeat, or stop.",
+        &[
+            DIR,
+            ("claim", Arg::Flag, "string", true, "The id claim returned."),
+            (
+                "source",
+                Arg::Flag,
+                "string",
+                true,
+                "Absolute path of the unit's whole source file, as rewritten.",
+            ),
+        ],
+    ),
+    (
         "tool_list",
         &["tool", "list"],
         "Search the tool and compiler catalog.",
