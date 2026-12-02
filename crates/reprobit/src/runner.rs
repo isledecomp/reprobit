@@ -274,7 +274,9 @@ impl Stage {
             |relative| {
                 let joined = relative.to_string_lossy().replace('\\', "/");
                 let root = self.logical("TOOLCHAIN", mode, from);
-                if mode.dos() {
+                if mode.dos() && root.starts_with('/') {
+                    format!("{root}/{joined}")
+                } else if mode.dos() {
                     format!("{root}\\{}", joined.replace('/', "\\"))
                 } else {
                     format!("{root}/{joined}")

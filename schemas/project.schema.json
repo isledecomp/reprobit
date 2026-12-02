@@ -136,7 +136,7 @@
           "type": "string"
         },
         "source": {
-          "description": "Where the project's sources appear, such as `R:\\source` or `/src`.",
+          "description": "Where the project's sources appear, such as `R:\\source` or `/src`.\nA Win32 compiler's four roots are all DOS paths (any drive letters)\nor, in a container, all POSIX paths.",
           "type": "string"
         },
         "temp": {

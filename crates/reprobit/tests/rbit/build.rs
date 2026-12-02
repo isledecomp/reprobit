@@ -11,7 +11,7 @@ use super::{World, succeeds};
 
 /// A project with one step, `compile.main`, whose extra settings are `step`
 /// and whose `[toolchain]` has the extra lines `toolchain`.
-fn project(toolchain: &str, step: &str, rest: &str) -> String {
+pub(super) fn project(toolchain: &str, step: &str, rest: &str) -> String {
     format!(
         r#"
 name = "demo"
@@ -39,12 +39,12 @@ const COPY: &str = r#"args = ["${SOURCE}/main.c", "app.bin"]
 inputs = ["source/main.c"]"#;
 
 /// `world` with its fake compiler installed.
-fn installed(world: World) -> World {
+pub(super) fn installed(world: World) -> World {
     succeeds(&world.rbit(&["setup"]));
     world
 }
 
-fn executable(path: &Path, text: &str) {
+pub(super) fn executable(path: &Path, text: &str) {
     fs::write(path, text).expect("write script");
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("make it executable");
 }

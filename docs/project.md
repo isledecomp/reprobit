@@ -50,7 +50,9 @@ second `rbit build` waits for the first, since both use the same stage and step 
 `args` and `env` expand four roots: `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}`, and `${TEMP}`,
 plus `${TOOLCHAIN_ROOTED}`, the toolchain path without its drive letter. How they are
 spelled depends on the runner; see [runners](runners.md). Spelling them the same way on
-every machine is what keeps paths a compiler embeds in its output reproducible.
+every machine is what keeps paths a compiler embeds in its output reproducible. `[paths]`
+sets the four spellings to any strings, including POSIX paths for a Win32 compiler in a
+container and a drive letter per root; see [runners](runners.md#paths-the-compiler-sees).
 
 `rbit build` reuses a step's outputs when its program, compiler content, arguments,
 environment, prelude, register renames, inputs, headers, runner, `[paths]`, and `cwd` are unchanged. `rbit verify` never uses that cache.

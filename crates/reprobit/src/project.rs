@@ -114,6 +114,8 @@ pub(crate) struct Toolchain {
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub(crate) struct Paths {
     /// Where the project's sources appear, such as `R:\source` or `/src`.
+    /// A Win32 compiler's four roots are all DOS paths (any drive letters)
+    /// or, in a container, all POSIX paths.
     pub(crate) source: String,
     /// Where outputs appear.
     pub(crate) build: String,
