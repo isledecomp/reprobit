@@ -14,9 +14,13 @@ namespace ReproBit.Simulation
 constant, a wrapping sum of terms plus a constant, or output `tag` of the
 operation `code` on argument terms. -/
 inductive Term (L : Type) where
+  /-- The start state's value of a location. -/
   | start : L → Term L
+  /-- A constant. -/
   | const : BitVec 32 → Term L
+  /-- The wrapping sum of the terms plus a constant. -/
   | sum : List (Term L) → BitVec 32 → Term L
+  /-- Output `tag` of operation `code` on the argument terms. -/
   | op : Nat → Nat → List (Term L) → Term L
 
 variable {L : Type}

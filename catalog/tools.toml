@@ -292,7 +292,8 @@ as = "wibo"
 
 # --- Diffing, splitting, and project tools -----------------------------------
 
-# Checks the soundness proofs in `proofs/`: `rbit tool run lean:lake -- build`.
+# The release the root `lean-toolchain` pins for `proofs/` (PROOF-1), so `rbit tool run lean:lake`
+# checks the proofs with the same Lean as `just lean::verify`.
 [tools.lean]
 kind = "tool"
 summary = "Lean 4 theorem prover and its build tool Lake"

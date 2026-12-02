@@ -104,3 +104,24 @@ fn no_catalog_entry_needs_a_purchase_or_an_account() {
         }
     }
 }
+
+#[test]
+fn proof_1_the_catalog_lean_is_the_release_lean_toolchain_pins() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let pin = fs::read_to_string(root.join("lean-toolchain")).expect("lean-toolchain");
+    let release = pin
+        .trim()
+        .strip_prefix("leanprover/lean4:v")
+        .expect("lean-toolchain names a leanprover/lean4 release");
+    let catalog = catalog();
+    let lean = tools(&catalog)["lean"].as_table().expect("[tools.lean]");
+    assert_eq!(lean["version"].as_str(), Some(release));
+    for get in lean["get"].as_array().expect("lean downloads") {
+        let url = get["url"].as_str().expect("url");
+        assert!(
+            url.contains(&format!("/v{release}/")),
+            "{url} is not v{release}"
+        );
+    }
+    assert!(!root.join("proofs/lean-toolchain").exists());
+}

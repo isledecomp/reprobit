@@ -1,12 +1,16 @@
 # ReproBit Proofs
 
 Lean 4 soundness theorems for ReproBit rewrites. The package has no
-dependencies (no Mathlib) and builds with `lake build` under the toolchain in
-`lean-toolchain`. Every theorem uses only Lean core axioms (`propext`,
-`Classical.choice`, `Quot.sound`); there is no `sorry`.
+dependencies (no Mathlib). Its `lakefile.toml` sits at the repository root with
+`srcDir = "proofs"`, and the root `lean-toolchain` is its one Lean pin, which the
+catalog's `lean` entry follows (PROOF-1). Every theorem uses only Lean core axioms
+(`propext`, `Classical.choice`, `Quot.sound`); there is no `sorry`, and
+`linter.all` with `warningAsError` fails the build on any warning.
 
-`rbit tool run lean:lake -- build`, run here, installs that Lean from the
-catalog and checks every proof; the `Proofs` workflow runs it on each change.
+`just lean::verify` builds every proof and runs `lake test`, which runs
+`proofs/Tests/Main.lean`; `just verify` and the `Lean` workflow run it on each
+change. `rbit tool run lean:lake -- build` at the root does the same with the
+catalog's Lean.
 
 | Module | Contents |
 | --- | --- |

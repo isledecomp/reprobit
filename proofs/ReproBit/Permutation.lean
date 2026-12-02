@@ -10,9 +10,13 @@ namespace ReproBit
 
 /-- A bijection on registers, with its inverse. -/
 structure Perm (R : Type) where
+  /-- Where each register goes. -/
   fwd : R → R
+  /-- Where each register came from. -/
   bwd : R → R
+  /-- `bwd` undoes `fwd`. -/
   bwd_fwd : ∀ r, bwd (fwd r) = r
+  /-- `fwd` undoes `bwd`. -/
   fwd_bwd : ∀ r, fwd (bwd r) = r
 
 /-- The inverse permutation. -/
@@ -20,7 +24,9 @@ def Perm.symm {R : Type} (π : Perm R) : Perm R := ⟨π.bwd, π.fwd, π.fwd_bwd
 
 /-- Registers hold values of type `V`; `M` is everything else. -/
 structure State (R V M : Type) where
+  /-- Each register's value. -/
   regs : R → V
+  /-- Memory and every other part of the state. -/
   mem : M
 
 variable {R V M I O : Type}

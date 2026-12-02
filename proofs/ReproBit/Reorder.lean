@@ -14,7 +14,9 @@ variable {I Loc Val : Type}
 writes, and what it writes depends only on locations it reads. -/
 structure Respects (exec : I → (Loc → Val) → (Loc → Val)) (reads writes : I → List Loc) :
     Prop where
+  /-- A location outside the writes keeps its value. -/
   frame : ∀ i s l, l ∉ writes i → exec i s l = s l
+  /-- States equal on the reads get equal writes. -/
   depends : ∀ i s t, (∀ l ∈ reads i, s l = t l) → ∀ l ∈ writes i, exec i s l = exec i t l
 
 /-- `i` and `j` conflict: one writes what the other reads or writes. -/

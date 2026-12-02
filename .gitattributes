@@ -27,3 +27,7 @@
 *.rs diff=rust
 Cargo.lock text linguist-generated
 # <<< rust-bedrock
+
+# >>> lean-bedrock
+lake-manifest.json text linguist-generated
+# <<< lean-bedrock

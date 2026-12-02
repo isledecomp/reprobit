@@ -16,3 +16,10 @@
 - Document each item the crate exports, with a `# Panics` section where it can panic and `# Errors` where it returns `Result`. `pub(crate)` and private items need no docs; `just lint` runs `cargo doc`, which rejects public docs that link to private items.
 - Cargo compiles through kache, the build cache `just setup` installs and turns on. When a build is slower than it should be, `kache stats --last-build` and `kache explain` show which crates missed the cache and why.
 <!-- /rust-bedrock -->
+
+<!-- lean-bedrock -->
+- Check Lean through `just`: `just lean::typecheck`, which is also `just lean::lint`, and `just lean::test`. `lean-toolchain` pins the Lean release elan installs, and `lake-manifest.json` locks the packages; Lean has no standard formatter.
+- Fix the cause of each warning in the code. `lakefile.toml` turns every warning into an error with `warningAsError` and every linter on with `linter.all`; loosen it only with the user's approval. A warning-free build is the check, so a `sorry` fails it.
+- Prove each theorem. Hide a proof hole only with `sorry`, `admit`, or `axiom` on a line that carries a reason, as a `-- <reason>` comment after it or a comment on the line above; `just lean::guard` rejects one without.
+- Put the library in `<Module>.lean` and `<Module>/`, a command's entry point in `Main.lean`, and the tests in `Tests/Main.lean`, the executable `lake test` runs.
+<!-- /lean-bedrock -->

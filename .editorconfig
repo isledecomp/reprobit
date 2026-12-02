@@ -6,7 +6,7 @@ root = true
 # are what bedrock adopt and update keep. Editors ignore keys they don't know.
 [*]
 bedrock_version = 0.8.9
-bedrock_languages = rust
+bedrock_languages = lean, rust
 charset = utf-8
 end_of_line = lf
 insert_final_newline = true
@@ -43,3 +43,12 @@ indent_size = 4
 bedrock_file_code_lines_warning = 603
 bedrock_test_file_code_lines_warning = 603
 # <<< rust-bedrock
+
+# >>> lean-bedrock
+# Lean code uses two spaces, and the Lean style guide wraps lines at 100 columns.
+# lizard reads no Lean, so no bedrock_* size bound applies to Lean files.
+[*.lean]
+indent_style = space
+indent_size = 2
+max_line_length = 100
+# <<< lean-bedrock

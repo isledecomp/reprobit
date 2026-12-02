@@ -17,13 +17,21 @@ namespace ReproBit
 
 /-- One old instruction and its renamed form at the same point. -/
 structure Renamed (R V : Type) where
+  /-- Locations the old instruction reads. -/
   reads : List R
+  /-- Locations the old instruction writes. -/
   writes : List R
+  /-- Writes whose values both forms agree on. -/
   kept : List R
+  /-- The renaming from old locations to new ones. -/
   rho : R → R
+  /-- The old instruction's effect. -/
   execOld : (R → V) → (R → V)
+  /-- The new form's effect. -/
   execNew : (R → V) → (R → V)
+  /-- The old instruction's successor, `none` at an exit. -/
   nextOld : (R → V) → Option Nat
+  /-- The new form's successor. -/
   nextNew : (R → V) → Option Nat
 
 variable {R V : Type}
@@ -33,9 +41,12 @@ registers for each write in `kept`, and goes to the same successor; each
 leaves what it does not write alone. A write outside `kept` may differ
 between the two, as when a mirrored compare sets the carry the other way. -/
 structure Renamed.Sound (i : Renamed R V) : Prop where
+  /-- Inputs equal under `rho` give equal kept writes and the same successor. -/
   agree : ∀ s s', (∀ r ∈ i.reads, s' (i.rho r) = s r) →
     (∀ w ∈ i.kept, i.execNew s' (i.rho w) = i.execOld s w) ∧ i.nextNew s' = i.nextOld s
+  /-- The old instruction leaves what it does not write alone. -/
   frameOld : ∀ s x, x ∉ i.writes → i.execOld s x = s x
+  /-- The new form leaves what it does not write alone. -/
   frameNew : ∀ s' x, (∀ w ∈ i.writes, x ≠ i.rho w) → i.execNew s' x = s' x
 
 /-- Every pair in `σ` holds between old state `s` and new state `s'`. -/
@@ -77,11 +88,16 @@ def runNew (prog : Nat → Renamed R V) : Nat → Nat → (R → V) → Option (
 reachable, which include every successor of a reachable point. -/
 structure Checked (prog : Nat → Renamed R V) (σ : Nat → List (R × R)) (obs : List R)
     (reach : Nat → Prop) : Prop where
+  /-- Every point is sound. -/
   sound : ∀ p, (prog p).Sound
+  /-- Successors of a reachable point are reachable. -/
   closed : ∀ p s q, reach p → (prog p).nextOld s = some q → reach q
+  /-- Each read finds its pair in `σ`. -/
   reads : ∀ p, reach p → ∀ r ∈ (prog p).reads, ((prog p).rho r, r) ∈ σ p
+  /-- `σ` at a successor follows from `Post` of its predecessor. -/
   edge : ∀ p, reach p → ∀ s q, (prog p).nextOld s = some q →
     ∀ pr ∈ σ q, Post (prog p) (σ p) pr.1 pr.2
+  /-- At an exit every observed register corresponds to itself. -/
   exit : ∀ p, reach p → ∀ s, (prog p).nextOld s = none → ∀ r ∈ obs, Post (prog p) (σ p) r r
 
 /-- Theorem 3: from corresponding states at a reachable point, the renamed

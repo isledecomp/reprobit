@@ -58,3 +58,8 @@ target/
 **/mutants.out*/
 rustc-ice-*.txt
 # <<< rust-bedrock
+
+# >>> lean-bedrock
+# Lake's build output and downloaded packages.
+/.lake/
+# <<< lean-bedrock
