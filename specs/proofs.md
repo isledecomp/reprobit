@@ -36,3 +36,15 @@ Then each case line of `proofs/Tests/correspond.cases` holds `correspond::check`
 Given `proofs/Tests/correspond.cases`
 When `lake test` runs
 Then `correspondOk` gives every case the recorded verdict, and a changed verdict exits nonzero
+
+## PROOF-4 The Rename Checker Agrees With `renameOk`
+
+`rename` accepts a renamed instruction only when `esp` is neither renamed nor a target, every renamed register is named by an operand, no two locations the instruction uses share an image, and the re-encoded instruction's reads and writes are the images of the old ones. Lean's `renameOk` decides the same over numbered locations, and `renameOk_frame` proves that its acceptance gives `Renamed.Sound`'s `frameNew` for a new form that leaves alone what it does not write. A Rust test grades seeded footprints with `rename`'s check and requires `proofs/Tests/rename.cases` to hold its verdicts, which `REPROBIT_BLESS=1` rewrites; `lake test` grades every case with `renameOk` and fails on any verdict that differs.
+
+Given generated footprints with renames onto `esp`, renames of unnamed registers, renames that merge two used registers, and new footprints that gain, drop or keep locations
+When the Rust test runs
+Then each case line of `proofs/Tests/rename.cases` holds the check's verdict, and the file mixes accepted and refused cases
+
+Given `proofs/Tests/rename.cases`
+When `lake test` runs
+Then `renameOk` gives every case the recorded verdict, and a changed verdict exits nonzero

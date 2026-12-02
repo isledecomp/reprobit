@@ -212,44 +212,73 @@ fn encode(
     point: &Point,
     info: &mut InstructionInfoFactory,
 ) -> Result<Vec<u8>> {
-    let rho = &point.rho;
     let named = explicit(instruction);
-    for from in rho.keys() {
-        ensure!(
-            *from != Register::ESP && rho[from] != Register::ESP,
-            "esp is the stack pointer and is never renamed"
-        );
-        ensure!(named.contains(from), "{from:?} is not named by an operand");
-    }
-    let image = |location: Location| match location {
-        Location::Register(register) => {
-            Location::Register(rho.get(&register).copied().unwrap_or(register))
-        }
-        other => other,
-    };
-    let used: BTreeSet<Location> = point
-        .reads
-        .union(&point.writes)
-        .copied()
-        .chain(named.iter().map(|&register| Location::Register(register)))
-        .collect();
-    let images: BTreeSet<Location> = used.iter().map(|&location| image(location)).collect();
-    ensure!(
-        images.len() == used.len(),
-        "two of its registers would become one"
-    );
-    let changed = renamed(instruction, rho)?;
+    admits(&point.rho, &named, &point.reads, &point.writes)?;
+    let changed = renamed(instruction, &point.rho)?;
     let mut encoder = Encoder::new(32);
     encoder.encode(&changed, instruction.ip())?;
     let bytes = encoder.take_buffer();
     let redecoded = correspond::decode_at(&bytes, instruction.ip())?;
     let (reads, writes) = footprint(info, &redecoded);
-    let mapped = |set: &BTreeSet<Location>| -> BTreeSet<Location> {
-        set.iter().map(|&location| image(location)).collect()
-    };
-    ensure!(
-        reads == mapped(&point.reads) && writes == mapped(&point.writes),
-        "the renamed instruction uses registers its operands do not name"
-    );
+    faithful(&point.rho, (&point.reads, &point.writes), (&reads, &writes))?;
     Ok(bytes)
 }
+
+/// `location` under `rho`; locations other than registers stay.
+fn image(rho: &BTreeMap<Register, Register>, location: Location) -> Location {
+    match location {
+        Location::Register(register) => {
+            Location::Register(rho.get(&register).copied().unwrap_or(register))
+        }
+        other => other,
+    }
+}
+
+/// Before encoding: `rho` leaves `esp` alone, renames only registers an
+/// operand names, and keeps every location the instruction uses apart
+/// (Lean `renameOk`, with `faithful`).
+fn admits(
+    rho: &BTreeMap<Register, Register>,
+    named: &BTreeSet<Register>,
+    reads: &BTreeSet<Location>,
+    writes: &BTreeSet<Location>,
+) -> Result<()> {
+    for (from, to) in rho {
+        ensure!(
+            *from != Register::ESP && *to != Register::ESP,
+            "esp is the stack pointer and is never renamed"
+        );
+        ensure!(named.contains(from), "{from:?} is not named by an operand");
+    }
+    let used: BTreeSet<Location> = reads
+        .union(writes)
+        .copied()
+        .chain(named.iter().map(|&register| Location::Register(register)))
+        .collect();
+    let images: BTreeSet<Location> = used.iter().map(|&location| image(rho, location)).collect();
+    ensure!(
+        images.len() == used.len(),
+        "two of its registers would become one"
+    );
+    Ok(())
+}
+
+/// After encoding: the new form reads and writes exactly `rho` of what the
+/// old one did (Lean `renameOk`, with `admits`).
+fn faithful(
+    rho: &BTreeMap<Register, Register>,
+    (reads, writes): (&BTreeSet<Location>, &BTreeSet<Location>),
+    (new_reads, new_writes): (&BTreeSet<Location>, &BTreeSet<Location>),
+) -> Result<()> {
+    let mapped = |set: &BTreeSet<Location>| -> BTreeSet<Location> {
+        set.iter().map(|&location| image(rho, location)).collect()
+    };
+    ensure!(
+        *new_reads == mapped(reads) && *new_writes == mapped(writes),
+        "the renamed instruction uses registers its operands do not name"
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

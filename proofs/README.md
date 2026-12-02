@@ -19,6 +19,7 @@ catalog's Lean.
 | `ReproBit/Reorder.lean` | `swap_nonconflicting`, `reorder_sound`, `reorderOk_sound` |
 | `ReproBit/Correspondence.lean` | `post_holds`, `run_agrees`, `rename_sound` |
 | `ReproBit/Check.lean` | `correspondOk`, `checks_sound`, `correspondOk_sound` |
+| `ReproBit/Rename.lean` | `renameOk`, `renameOk_esp`, `renameOk_injective`, `renameOk_frame` |
 | `ReproBit/Simulation.lean` | `sum_perm`, `sum_flatten`, `op_swap` |
 
 ## Theorem 1: Register Permutation (`crates/reprobit/src/rewrite.rs`)
@@ -148,7 +149,14 @@ Theorem 2:
 - `rename::encode` requires every renamed register to be an explicit
   operand, `rho` to be injective on the locations the instruction uses, and
   the re-decoded instruction's footprint to equal `rho` of the original's;
-  every write is kept.
+  every write is kept. `renameOk` in `ReproBit/Rename.lean` is the same
+  check over numbered locations: `renameOk_esp` shows `esp` stays put,
+  `renameOk_injective` that used locations stay apart, and `renameOk_frame`
+  that acceptance gives `frameNew` for a new form that leaves alone what it
+  does not write. A differential test ties it to `rename`'s `admits` and
+  `faithful` (PROOF-4): the Rust test grades 600 seeded footprints and
+  requires `proofs/Tests/rename.cases` to hold its verdicts, and `lake test`
+  grades them with `renameOk` and fails on any that differ.
 - `exchange` rewrites a run of two or three instructions that only its first
   enters, which `Point::run` makes one point. Its new form must have the
   same footprint, and each form's kept writes follow from arithmetic:

@@ -14,6 +14,9 @@ namespace ReproBit
 /-- Pairs `(n, o)`: the new program's location `n` holds the old one's `o`. -/
 abbrev Pairs := List (Nat × Nat)
 
+/-- `x` under `rho`, a list of `(from, to)`; every other location maps to itself. -/
+def renOf (rho : List (Nat × Nat)) (x : Nat) : Nat := ((rho.find? (·.1 == x)).map (·.2)).getD x
+
 /-- One point as `correspond::check` sees it, locations numbered. -/
 structure Site where
   /-- Locations the old instruction reads. -/
@@ -32,7 +35,7 @@ structure Site where
 namespace Site
 
 /-- `rho` as a function. -/
-def ren (i : Site) (x : Nat) : Nat := ((i.rho.find? (·.1 == x)).map (·.2)).getD x
+def ren (i : Site) (x : Nat) : Nat := renOf i.rho x
 
 /-- Lean `Post` as a list: the pairs neither side of a write touches, then the
 kept writes. -/

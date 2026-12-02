@@ -87,8 +87,31 @@ def correspondCases : IO Bool := do
     | _ => pure false
   | [] => pure false
 
+/-- PROOF-4: `renameOk` on `<rho> | <named> | <reads>/<writes> | <new reads>/<new writes>`,
+with `esp` from the file's `esp` line. -/
+def renameCase (esp : Nat) : List String → Option Bool
+  | [rho, named, old, new] => do
+    let (reads, writes) ← footprint old
+    let (newReads, newWrites) ← footprint new
+    pure (renameOk esp (← ((rho.splitOn ",").filter (· ≠ "")).mapM pair) (← numbers named)
+      reads writes newReads newWrites)
+  | _ => none
+
+/-- PROOF-4: the cases after `rename.cases`'s `esp` line. -/
+def renameCases : IO Bool := do
+  match ← caseLines "rename.cases" with
+  | header :: lines =>
+    match header.splitOn " | " with
+    | ["esp", number] =>
+      match number.toNat? with
+      | some esp => replay "rename.cases" lines (renameCase esp)
+      | none => pure false
+    | _ => pure false
+  | [] => pure false
+
 /-- The test driver `lake test` runs; exits nonzero when a check fails. -/
 def main : IO UInt32 := do
   let reorder ← replay "reorder.cases" (← caseLines "reorder.cases") reorderCase
   let correspond ← correspondCases
-  pure (if reorder && correspond then 0 else 1)
+  let rename ← renameCases
+  pure (if reorder && correspond && rename then 0 else 1)
