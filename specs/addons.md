@@ -85,7 +85,7 @@ Given a move and an add that reads its result
 When a script reorders them
 Then it gets `nil` and a reason
 
-## ADDON-8: Applies Only the Proposals the Checker Accepts
+## ADDON-8 Lua Proposes and rbit Applies Only What the Checker Accepts
 
 The in-process path calls a script's `propose(built, reference, symbol)`, which returns a list of argument lists. Each one is run through `reprobit_check::rewrite` on a fresh copy of the built object. An accepted proposal is applied; a refused one is reported with the checker's reason and never applied. A script that fails, or returns another shape, is an error.
 
@@ -97,7 +97,7 @@ Given a move and an add that reads its result
 When the script proposes swapping them
 Then the proposal is refused with the checker's reason and nothing is applied
 
-## ADDON-9: A Script Cannot Grade
+## ADDON-9 A Script Cannot Grade Its Own Work
 
 Whether the built function is equivalent to the reference is decided only by `reprobit_check::equivalent`. Of what a script returns, only each proposal's strings are read, so fields such as `equivalent`, `matched` and `grade` change nothing.
 
