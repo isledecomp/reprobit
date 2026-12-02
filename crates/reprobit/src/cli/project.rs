@@ -413,7 +413,13 @@ pub(super) fn status(dir: &Path) -> Result<Outcome> {
         .and_then(|report| report["identical"].as_bool());
     let ready = checks.iter().all(|(_, ok, _)| *ok);
     let next = checks.iter().find(|(_, ok, _)| !ok).map_or_else(
+        // A project with no target is not unready, since `setup` and `score` need none,
+        // but `verify` refuses it, so the next step is to declare one.
         || match verified {
+            _ if loaded.project.targets.is_empty() => {
+                "add a [[target]] with an artifact and a reference to reprobit.toml, for `verify` to compare"
+                    .to_owned()
+            }
             Some(true) => "nothing; the last verification passed".to_owned(),
             Some(false) => {
                 "`rbit diff` to see what differs, or `rbit grind` on a mismatched function"

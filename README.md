@@ -23,7 +23,8 @@ such as a mismatch), or 2 (an error).
   OrbStack; macOS builds run natively where they exist.
 - **Honest matches.** A step sees only its declared inputs, never the original binary.
   `rbit verify` rebuilds from scratch and writes a report that names the compiler's content
-  digest and every input and output.
+  digest and every input and output. A project with no `[[target]]` has nothing to compare,
+  so `verify` fails with a usage error instead of passing, and `rbit status` asks for a target.
 - **Agent surfaces.** [Plugins](docs/agents.md) for Claude Code, Codex, Antigravity, and pi,
   each with the same [skills](plugins/reprobit/skills) and subagents sized to that harness's
   models, and a model-free plugin for any other agent. Agents call the CLI, which costs no

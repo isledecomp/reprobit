@@ -107,6 +107,16 @@ impl World {
         Self::with_pin(None)
     }
 
+    /// A world whose project declares no `[[target]]`.
+    fn without_targets() -> Self {
+        let world = Self::new();
+        let file = world.project().join("reprobit.toml");
+        let text = fs::read_to_string(&file).expect("project file");
+        let (head, _) = text.split_once("[[target]]").expect("a target");
+        fs::write(&file, head).expect("project file");
+        world
+    }
+
     fn project(&self) -> PathBuf {
         self.temp.path().join("project")
     }
