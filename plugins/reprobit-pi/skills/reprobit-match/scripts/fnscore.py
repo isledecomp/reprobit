@@ -7,9 +7,11 @@ The count is the number to drive down: keep an edit only when it falls.
 
 With `--source FILE`, each attempt is logged by the source's hash under
 `.reprobit/logs/fnscore/`. A source already scored exits 3 with `REPEAT`, because
-resubmitting the same code cannot change the result.
+resubmitting the same code cannot change the result. Once the log holds `--budget`
+attempts (25 by default), or 8 attempts in a row failed to lower the best count, it exits
+4 with `STOP` without scoring: finish the function as a draft.
 
-Usage: fnscore.py REFERENCE_OBJECT BUILT_OBJECT SYMBOL [--source FILE] [--rows N]
+Usage: fnscore.py REFERENCE_OBJECT BUILT_OBJECT SYMBOL [--source FILE] [--rows N] [--budget N]
 """
 
 import hashlib
@@ -22,6 +24,8 @@ from pathlib import Path
 from typing import NoReturn
 
 LOG_DIR = Path(".reprobit/logs/fnscore")
+# Attempts in a row without a lower count before the scorer stops a function.
+STALE = 8
 
 
 def fail(message: str) -> NoReturn:
@@ -66,11 +70,24 @@ def history(symbol: str) -> tuple[Path, list[list[str]]]:
     return path, rows
 
 
+def stalled(attempts: list[list[str]]) -> int:
+    """Attempts since the last one that lowered the best count."""
+    best, since = None, 0
+    for _, score in attempts:
+        count = 0 if score == "MATCH" else int(score.split()[1])
+        if best is None or count < best:
+            best, since = count, 0
+        else:
+            since += 1
+    return since
+
+
 def main(argv: list[str]) -> int:
     try:
         rows = int(option(argv, "--rows") or 30)
+        budget = int(option(argv, "--budget") or 25)
     except ValueError:
-        fail("error: --rows needs a number")
+        fail("error: --rows and --budget need a number")
     source = option(argv, "--source")
     if len(argv) != 3:
         print(__doc__.strip(), file=sys.stderr)
@@ -87,6 +104,12 @@ def main(argv: list[str]) -> int:
             if seen == digest:
                 print(f"REPEAT {symbol}: this source is attempt {number} ({score}); change something")
                 return 3
+        if len(attempts) >= budget:
+            print(f"STOP {symbol}: {len(attempts)} attempts used the budget of {budget}; finish as a draft")
+            return 4
+        if stalled(attempts) >= STALE:
+            print(f"STOP {symbol}: {STALE} attempts in a row did not lower the count; finish as a draft")
+            return 4
     result = objdiff(reference, built, symbol)
     left, right = find(result.get("left", {}), symbol), find(result.get("right", {}), symbol)
     if left is None or right is None:

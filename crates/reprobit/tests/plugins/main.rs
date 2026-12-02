@@ -354,3 +354,62 @@ fn every_plugin_manifest_carries_the_crate_version() {
     assert!(seen >= 10, "found only {seen} manifests");
     assert_none(&problems);
 }
+
+/// Runs the universal `fnscore.py` in a scratch directory whose log for `_f` holds `log`,
+/// scoring objects that do not exist; returns the exit code and stdout.
+fn fnscore(log: &[&str], extra: &[&str]) -> (i32, String) {
+    let dir = tempfile::tempdir().expect("scratch dir");
+    let logs = dir.path().join(".reprobit/logs/fnscore");
+    fs::create_dir_all(&logs).expect("log dir");
+    let rows: String = log
+        .iter()
+        .enumerate()
+        .map(|(at, score)| format!("{at:016x}\t{score}\n"))
+        .collect();
+    fs::write(logs.join("_f.tsv"), rows).expect("log");
+    fs::write(dir.path().join("f.c"), "int f(void) { return 1; }\n").expect("source");
+    let script = repo().join("plugins/reprobit/skills/reprobit-match/scripts/fnscore.py");
+    let python = if cfg!(windows) { "python" } else { "python3" };
+    let done = std::process::Command::new(python)
+        .arg(script)
+        .args(["missing-ref.o", "missing-built.o", "_f", "--source", "f.c"])
+        .args(extra)
+        .current_dir(dir.path())
+        .output()
+        .expect("python runs");
+    (
+        done.status.code().expect("exit code"),
+        String::from_utf8_lossy(&done.stdout).into_owned(),
+    )
+}
+
+#[test]
+fn match_1_the_scorer_stops_a_function_at_its_budget() {
+    let log: Vec<String> = (0..25).map(|at| format!("DIFF {}", 30 - at)).collect();
+    let log: Vec<&str> = log.iter().map(String::as_str).collect();
+
+    let (code, out) = fnscore(&log, &[]);
+    assert_eq!(code, 4, "{out}");
+    assert!(out.starts_with("STOP"), "{out}");
+
+    let (code, out) = fnscore(&log, &["--budget", "30"]);
+    assert_eq!(code, 2, "{out}");
+}
+
+#[test]
+fn match_2_the_scorer_stops_a_stalled_function() {
+    let stalled = [
+        "DIFF 5", "DIFF 5", "DIFF 6", "DIFF 7", "DIFF 5", "DIFF 9", "DIFF 6", "DIFF 5", "DIFF 8",
+    ];
+    let (code, out) = fnscore(&stalled, &[]);
+    assert_eq!(code, 4, "{out}");
+    assert!(out.starts_with("STOP"), "{out}");
+
+    let (code, out) = fnscore(
+        &[
+            "DIFF 5", "DIFF 6", "DIFF 6", "DIFF 6", "DIFF 6", "DIFF 6", "DIFF 6", "DIFF 6",
+        ],
+        &[],
+    );
+    assert_eq!(code, 2, "{out}");
+}

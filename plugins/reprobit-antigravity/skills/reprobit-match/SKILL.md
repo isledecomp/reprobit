@@ -24,6 +24,8 @@ python3 scripts/fnscore.py <reference.o> <built.o> <symbol> --source <file.c>
   left and yours on the right.
 - Exit 2: wrong path or symbol. Fix the arguments; the source is not the cause.
 - `REPEAT`, exit 3: this exact source was already scored. Change something before scoring.
+- `STOP`, exit 4: the function used its budget (25 attempts, or `--budget N` from the lead)
+  or 8 attempts in a row did not lower `N`. Finish it as a draft.
 
 With `--source`, the scorer logs each attempt by the source's hash under
 `.reprobit/logs/fnscore/` and prints whether `N` beat the best so far.
@@ -48,8 +50,10 @@ for x86, `distance`, which falls as the function nears a match.
    an ordering script, grind, or the permuter (`rbit tool run decomp-permuter`).
    Take permuter output only when it matches: its partial wins add artifacts that mislead
    the next attempt.
-7. Stop after 8 attempts in a row without a lower `N`, and finish as a draft.
-8. Stop at 25 builds for one function in one job, even while `N` still falls. Retrobench
+7. Stop after 8 attempts in a row without a lower `N`, and finish as a draft. The scorer
+   enforces this with `STOP`.
+8. Stop at 25 builds for one function in one job, even while `N` still falls; the scorer
+   stops at 25 logged attempts unless the lead passes a larger `--budget`. Retrobench
    scores agents on the same budget; the best draft carries over to the next job.
 
 When many orderings are possible (local declarations, stores, statement order), write a
