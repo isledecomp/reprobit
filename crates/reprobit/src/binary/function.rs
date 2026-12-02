@@ -10,9 +10,51 @@ pub(crate) struct Function {
     pub(crate) bytes: Vec<u8>,
     /// `(offset within the function, target symbol name)`.
     pub(crate) relocations: Vec<(u64, String)>,
-    /// `(offset within the function, length)` of each field the linker patches,
-    /// in the order of `relocations`.
-    pub(crate) relocated: Vec<(usize, usize)>,
+    /// Each field the linker patches, in the order of `relocations`.
+    pub(crate) relocated: Vec<Field>,
+}
+
+/// The bits of a function the linker patches: from `offset` within the function, the
+/// bits set in each byte of `clear`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Field {
+    pub(crate) offset: usize,
+    pub(crate) clear: Vec<u8>,
+}
+
+impl Field {
+    /// A field of `width` whole bytes.
+    fn whole(offset: usize, width: usize) -> Self {
+        Self {
+            offset,
+            clear: vec![0xff; width],
+        }
+    }
+}
+
+/// The bits of the 4-byte word a MIPS ELF relocation of type `kind` patches: the
+/// 26-bit jump target, or the 16-bit immediate, with the opcode and registers left
+/// to compare. `None` for a type that patches the whole word.
+fn mips_patched(kind: object::elf::RelocationType) -> Option<u32> {
+    use object::elf;
+    match kind {
+        elf::R_MIPS_26 => Some(0x03ff_ffff),
+        elf::R_MIPS_HI16
+        | elf::R_MIPS_LO16
+        | elf::R_MIPS_GPREL16
+        | elf::R_MIPS_LITERAL
+        | elf::R_MIPS_GOT16
+        | elf::R_MIPS_PC16
+        | elf::R_MIPS_CALL16
+        | elf::R_MIPS_GOT_DISP
+        | elf::R_MIPS_GOT_PAGE
+        | elf::R_MIPS_GOT_OFST
+        | elf::R_MIPS_GOT_HI16
+        | elf::R_MIPS_GOT_LO16
+        | elf::R_MIPS_CALL_HI16
+        | elf::R_MIPS_CALL_LO16 => Some(0x0000_ffff),
+        _ => None,
+    }
 }
 
 /// The defined function symbols of a COFF, ELF, or Mach-O object, in
@@ -89,7 +131,11 @@ pub(crate) fn locate(object_bytes: &[u8], symbol: &str) -> Result<(usize, Functi
         .get(usize::try_from(start)?..usize::try_from(end)?)
         .context("the symbol lies outside its section")?
         .to_vec();
-    let mut relocations: Vec<(u64, String, usize)> = section
+    let mips = matches!(
+        file.architecture(),
+        object::Architecture::Mips | object::Architecture::Mips64
+    );
+    let mut relocations: Vec<(u64, String, usize, Option<u32>)> = section
         .relocations()
         .filter(|(offset, _)| (start..end).contains(offset))
         .map(|(offset, relocation)| {
@@ -106,17 +152,37 @@ pub(crate) fn locate(object_bytes: &[u8], symbol: &str) -> Result<(usize, Functi
                 0 => 4,
                 bytes => bytes,
             };
-            (offset - start, target.unwrap_or_default(), width)
+            let patched = match relocation.flags() {
+                object::RelocationFlags::Elf { r_type } if mips && width == 4 => {
+                    mips_patched(r_type)
+                }
+                _ => None,
+            };
+            (offset - start, target.unwrap_or_default(), width, patched)
         })
         .collect();
     relocations.sort();
     let relocated = relocations
         .iter()
-        .map(|(offset, _, width)| Ok((usize::try_from(*offset)?, *width)))
+        .map(|(offset, _, width, patched)| {
+            let offset = usize::try_from(*offset)?;
+            Ok(match patched {
+                // The relocation patches some bits of one instruction word.
+                Some(bits) => Field {
+                    offset,
+                    clear: match file.endianness() {
+                        object::Endianness::Little => bits.to_le_bytes(),
+                        object::Endianness::Big => bits.to_be_bytes(),
+                    }
+                    .to_vec(),
+                },
+                None => Field::whole(offset, *width),
+            })
+        })
         .collect::<Result<_>>()?;
     let relocations = relocations
         .into_iter()
-        .map(|(offset, target, _)| (offset, target))
+        .map(|(offset, target, ..)| (offset, target))
         .collect();
     let (file_start, _) = section
         .file_range()

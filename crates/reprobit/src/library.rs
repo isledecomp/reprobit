@@ -99,12 +99,11 @@ fn search(code: &[(u64, &[u8])], bytes: &[u8], name: String) -> Option<(Placed, 
         return None;
     }
     let (section, offset) = binary::placement(bytes, &name).ok()?;
-    let mut kept = vec![true; function.bytes.len()];
-    for &(offset, width) in &function.relocated {
-        kept.iter_mut()
-            .skip(offset)
-            .take(width)
-            .for_each(|keep| *keep = false);
+    let mut kept = vec![0xff_u8; function.bytes.len()];
+    for field in &function.relocated {
+        for (keep, clear) in kept.iter_mut().skip(field.offset).zip(&field.clear) {
+            *keep &= !clear;
+        }
     }
     let at = places(code, &function.bytes, &kept);
     let status = match at.len() {
@@ -124,7 +123,7 @@ fn search(code: &[(u64, &[u8])], bytes: &[u8], name: String) -> Option<(Placed, 
         .bytes
         .iter()
         .zip(&kept)
-        .map(|(byte, keep)| keep.then_some(*byte))
+        .map(|(byte, keep)| (*keep != 0).then_some(byte & keep))
         .collect();
     let trace = Trace {
         at,
@@ -409,13 +408,13 @@ fn anchor(member: &mut Member, traces: &[Trace]) {
     }
 }
 
-/// Every address in `code` that equals `bytes` at every position `kept` marks. The
+/// Every address in `code` that equals `bytes` in every bit `kept` marks. The
 /// longest kept run is compared first, because it rejects most
 /// places in one slice comparison.
-fn places(code: &[(u64, &[u8])], bytes: &[u8], kept: &[bool]) -> Vec<u64> {
+fn places(code: &[(u64, &[u8])], bytes: &[u8], kept: &[u8]) -> Vec<u64> {
     let (mut anchor, mut run) = ((0, 0), 0);
     for (index, keep) in kept.iter().enumerate() {
-        run = if *keep { run + 1 } else { 0 };
+        run = if *keep == 0xff { run + 1 } else { 0 };
         if run > anchor.1 {
             anchor = (index + 1 - run, run);
         }
@@ -435,7 +434,7 @@ fn places(code: &[(u64, &[u8])], bytes: &[u8], kept: &[bool]) -> Vec<u64> {
                 .iter()
                 .zip(kept)
                 .zip(&data[start..])
-                .all(|((want, keep), have)| !keep || want == have);
+                .all(|((want, keep), have)| (want ^ have) & keep == 0);
             if equal {
                 found.push(address + start as u64);
             }

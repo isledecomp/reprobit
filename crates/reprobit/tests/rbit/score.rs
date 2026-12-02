@@ -440,6 +440,28 @@ fn score_4_distance_weighs_each_instruction_edit() {
 /// A little-endian MIPS ELF object of `(name, code, jal target)` functions; a target makes
 /// the first word's 26-bit jump field a relocation against that symbol.
 fn mips_object(functions: &[(&str, &[u8], Option<&str>)]) -> Vec<u8> {
+    let functions: Vec<_> = functions
+        .iter()
+        .map(|(name, code, target)| {
+            (
+                *name,
+                *code,
+                target.map(|target| (target, object::elf::R_MIPS_26)),
+            )
+        })
+        .collect();
+    mips_object_with(&functions)
+}
+
+/// `(name, code, (target symbol, relocation type) of the first word)`.
+pub(crate) type MipsFunction<'a> = (
+    &'a str,
+    &'a [u8],
+    Option<(&'a str, object::elf::RelocationType)>,
+);
+
+/// Like [`mips_object`], with the relocation type of each target given.
+pub(crate) fn mips_object_with(functions: &[MipsFunction<'_>]) -> Vec<u8> {
     let mut object = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
     let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
     for (name, code, target) in functions {
@@ -454,7 +476,7 @@ fn mips_object(functions: &[(&str, &[u8], Option<&str>)]) -> Vec<u8> {
             section: write::SymbolSection::Section(text),
             flags: SymbolFlags::None,
         });
-        if let Some(target) = target {
+        if let Some((target, r_type)) = target {
             let symbol = object.add_symbol(write::Symbol {
                 name: target.as_bytes().to_vec(),
                 value: 0,
@@ -472,9 +494,7 @@ fn mips_object(functions: &[(&str, &[u8], Option<&str>)]) -> Vec<u8> {
                         offset: value,
                         symbol,
                         addend: 0,
-                        flags: RelocationFlags::Elf {
-                            r_type: object::elf::R_MIPS_26,
-                        },
+                        flags: RelocationFlags::Elf { r_type: *r_type },
                     },
                 )
                 .expect("relocation");
@@ -598,6 +618,60 @@ fn score_7_functions_are_carved_from_a_linked_binary() {
         .and_then(|symbols| symbols.iter().find(|item| item["name"] == "_off"))
         .expect("_off");
     assert_eq!(off["reference_size"], 8);
+}
+
+/// `lw v0, 0(a0)` and `sw v0, 0(a0)` (little-endian), the offset to be relocated.
+pub(crate) const LOAD_WORD: &[u8] = &[0, 0, 0x82, 0x8c];
+pub(crate) const STORE_WORD: &[u8] = &[0, 0, 0x82, 0xac];
+/// The same, as the linker patched the offset to 0x1234.
+pub(crate) const LOAD_WORD_LINKED: &[u8] = &[0x34, 0x12, 0x82, 0x8c];
+/// `j 0`, the target to be relocated.
+const JUMP_OBJECT: &[u8] = &[0, 0, 0, 0x08];
+
+/// SCORE-11: only the relocated field of a MIPS instruction is masked; its opcode compares.
+#[test]
+fn score_11_a_mips_opcode_difference_is_a_mismatch() {
+    let world = World::new();
+    let reference = mips_object_with(&[
+        (
+            "_jump",
+            CALL_OBJECT,
+            Some(("_callee", object::elf::R_MIPS_26)),
+        ),
+        (
+            "_word",
+            LOAD_WORD,
+            Some(("_data", object::elf::R_MIPS_LO16)),
+        ),
+        (
+            "_field",
+            LOAD_WORD,
+            Some(("_data", object::elf::R_MIPS_LO16)),
+        ),
+    ]);
+    let built = mips_object_with(&[
+        (
+            "_jump",
+            JUMP_OBJECT,
+            Some(("_callee", object::elf::R_MIPS_26)),
+        ),
+        (
+            "_word",
+            STORE_WORD,
+            Some(("_data", object::elf::R_MIPS_LO16)),
+        ),
+        (
+            "_field",
+            LOAD_WORD_LINKED,
+            Some(("_data", object::elf::R_MIPS_LO16)),
+        ),
+    ]);
+
+    let run = score(&world, &reference, &built, &[]);
+
+    assert_eq!(grade_of(&run, "_jump").as_deref(), Some("different"));
+    assert_eq!(grade_of(&run, "_word").as_deref(), Some("different"));
+    assert_eq!(grade_of(&run, "_field").as_deref(), Some("reloc"));
 }
 
 /// SCORE-8: both map formats name the same functions.
