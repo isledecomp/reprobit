@@ -24,11 +24,12 @@ natively in the real current directory. Any other tool (Wine, wibo, Docker, `sub
 like a step, with the tool as the toolchain and the current directory as the build directory:
 
 - The run is given the files and directories that arguments name inside the current
-  directory (an argument is only recognized when it is a whole argument, so `-I include`
-  stages `include/` but `-Iinclude` does not), and the project's header files when the
+  directory (a whole argument, or a path glued to a flag: `-Iinclude`, `-I./inc` and
+  `--out=x` count like `include`; a remainder naming nothing, such as `4,p` of `-O4,p`, is a
+  plain switch), and the project's header files when the
   directory holds a `reprobit.toml`. Nothing else is staged, so it cannot read a reference.
 - An argument that names an existing path outside the current directory (absolute, through
-  `..`, or through a link), or a target's reference, is refused before anything starts. An
+  `..`, or through a link), or a target's reference, is refused (also when glued to a flag) before anything starts. An
   argument naming nothing, such as an output name or a `/Fo` switch, is passed through, but
   an output path that climbs out of the directory with `..` is refused.
 - Files the run creates or changes are written back to the current directory; `--json` lists

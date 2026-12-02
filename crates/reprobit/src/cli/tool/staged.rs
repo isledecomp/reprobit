@@ -137,7 +137,8 @@ fn given(cwd: &Path, project: Option<&Loaded>, args: &[String]) -> Result<Vec<St
         skip.push(loaded.project.state.as_str());
     }
     let mut given = Vec::new();
-    for arg in args.iter().filter(|arg| !arg.is_empty()) {
+    for whole in args.iter().filter(|arg| !arg.is_empty()) {
+        let arg = path_of(cwd, whole);
         let wanted = normalized(&cwd.join(arg));
         let outside = || {
             format!(
@@ -183,6 +184,33 @@ fn given(cwd: &Path, project: Option<&Loaded>, args: &[String]) -> Result<Vec<St
     given.sort();
     given.dedup();
     Ok(given)
+}
+
+/// The path `arg` stands for: `arg` itself when it names something, else the
+/// part after a glued flag (`-Iinclude`, `--out=x`) when that part is absolute
+/// or climbs out of `cwd`, or names something below it, else `arg` (a switch such as `-O4,p`).
+fn path_of<'a>(cwd: &Path, arg: &'a str) -> &'a str {
+    if cwd.join(arg).exists() {
+        return arg;
+    }
+    let rest = match arg.strip_prefix("--") {
+        Some(long) => long.split_once('=').map(|(_, value)| value),
+        None => arg
+            .strip_prefix('-')
+            .filter(|short| !short.starts_with('-'))
+            .and_then(|short| short.char_indices().nth(1).map(|(at, _)| &short[at..])),
+    };
+    match rest {
+        Some(rest)
+            if !rest.is_empty()
+                && (Path::new(rest).is_absolute()
+                    || Path::new(rest).starts_with("..")
+                    || cwd.join(rest).exists()) =>
+        {
+            rest
+        }
+        _ => arg,
+    }
 }
 
 /// `path` with `.` and `..` resolved by name alone.

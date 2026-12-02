@@ -40,3 +40,13 @@ Then it exits 2 and the error names `../outside.c`
 And no container started
 When `rbit --json tool run second:cc main.c` runs
 Then the container was not given `sibling.c`
+
+## TOOLS-5 A Path Glued to a Flag Is Staged and Checked Like a Bare Path
+
+In a staged `rbit tool run`, an argument made of a flag prefix and a path, `-X<path>` (one letter after a single dash) or `--name=<path>`, is handled like the bare path: the path is staged when it names an existing file or directory below the current directory, and the run is refused, before anything starts, when it is absolute or names an existing path outside the current directory, climbs out of it with `..`, or is a target's reference binary. The argument reaches the program as written. A remainder that is not absolute and names nothing below the current directory, such as the `4,p` of `-O4,p`, makes the argument a plain switch.
+
+Given a staged tool, a directory `include/` holding `types.h`, and a file outside the current directory
+When `rbit --json tool run second:cc -Iinclude main.c` runs
+Then the container was given `include/types.h` and the program got `-Iinclude`
+When `rbit --json tool run second:cc -I<outside dir>`, `--out=../outside.c` or `--ref=reference/app.bin` runs
+Then it exits 2 and no container started
