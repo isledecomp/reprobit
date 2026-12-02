@@ -1,5 +1,7 @@
 # Per-project state written by `rbit`.
 .reprobit/
+# Lake output from before the package moved to the root.
+/proofs/.lake/
 
 # >>> bedrock
 # Adapted from github/gitignore@41862c8 (CC0-1.0): Global/macOS, Global/VisualStudioCode,
