@@ -102,3 +102,32 @@ Then `format` is `pe` with platform `win32`, `coff` with no platform, and `macho
 Given a file of zeros
 When `rbit scan` runs on it
 Then it succeeds without `format`
+
+## SCAN-8 Symbols
+
+Each function or data symbol the file defines in its symbol table is listed under `symbols` with its name, address, size and kind, `function` or `data`, by address. At most `--limit` are listed, and `symbols_total` counts all of them.
+
+Given an ELF defining the functions `main` at 0 and `helper` at 8 and the data symbol `table`
+When `rbit scan` runs on it
+Then `symbols` holds `main` then `helper` as `function` and `table` as `data`, each with its size
+And with `--limit 1` it holds one symbol and `symbols_total` is 3
+
+## SCAN-9 Compiler IDs
+
+Each compiler the file names is listed under `compilers` with its catalog family as `name`, such as `gcc`, `mwcc` or `msvc`, the `version` its text gives, the `source` it came from, and that text. The sources are `.comment` lines, each DWARF unit's producer, each entry of a PE's Rich header, and strings that name a compiler, such as a Metrowerks copyright; each text is listed once.
+
+Given an ELF whose `.comment` holds `GCC: (GNU) 2.95.2` and whose DWARF unit's producer is `GNU C 3.2 -O2`
+When `rbit scan` runs on it
+Then `compilers` holds `gcc` version `2.95.2` from `comment` and `gcc` version `3.2` from `dwarf`
+
+Given an MZ file whose Rich header lists product 93 at build 8168 three times
+When `rbit scan` runs on it
+Then `compilers` holds `msvc` version `8168` from `rich`
+
+Given a file holding the string `Metrowerks CodeWarrior C/C++ x86 V2.4`
+When `rbit scan` runs on it
+Then `compilers` holds `mwcc` from `string` with that text
+
+Given a file that names no compiler
+When `rbit scan` runs on it
+Then `compilers` is empty

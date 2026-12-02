@@ -1,5 +1,5 @@
-//! `rbit scan`: crypto constants, tagged imports, debug records, source names, and strings in a
-//! binary.
+//! `rbit scan`: format, crypto constants, tagged imports, debug records, source names, compilers,
+//! symbols, and strings in a binary.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -71,6 +71,24 @@ pub(super) fn scan(binary: &Path, min: usize, limit: usize) -> Result<Outcome> {
     for name in &scan.sources {
         writeln!(text, "source  {name}")?;
     }
+    for compiler in &scan.compilers {
+        let version = compiler
+            .version
+            .as_ref()
+            .map_or_else(String::new, |v| format!(" {v}"));
+        writeln!(
+            text,
+            "compiler {}{version} ({}: {:?})",
+            compiler.name, compiler.source, compiler.text
+        )?;
+    }
+    for symbol in &scan.symbols {
+        writeln!(
+            text,
+            "symbol  {:#x}+{:#x} {} {}",
+            symbol.address, symbol.size, symbol.kind, symbol.name
+        )?;
+    }
     for item in &scan.strings {
         writeln!(
             text,
@@ -80,11 +98,14 @@ pub(super) fn scan(binary: &Path, min: usize, limit: usize) -> Result<Outcome> {
     }
     writeln!(
         text,
-        "{} crypto constants; {} imports, {untagged} untagged; {} debug records; {} source files; {} of {} strings listed",
+        "{} crypto constants; {} imports, {untagged} untagged; {} debug records; {} source files; {} compilers; {} of {} symbols and {} of {} strings listed",
         scan.crypto.len(),
         scan.imports.len(),
         scan.debug.len(),
         scan.sources.len(),
+        scan.compilers.len(),
+        scan.symbols.len(),
+        scan.symbols_total,
         scan.strings.len(),
         scan.strings_total
     )?;

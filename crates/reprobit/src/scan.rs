@@ -6,6 +6,7 @@ use object::{NameOrOrdinal, Object, ObjectSection};
 use serde::Serialize;
 
 mod format;
+mod names;
 
 /// A known table or initial value, as raw bytes or as 32-bit words in either byte order.
 enum Constant {
@@ -323,12 +324,28 @@ pub(crate) struct Scan {
     pub(crate) sources: Vec<String>,
     pub(crate) strings: Vec<Printable>,
     pub(crate) strings_total: usize,
+    /// The first `limit` defined function and data symbols, by address.
+    pub(crate) symbols: Vec<names::Symbol>,
+    pub(crate) symbols_total: usize,
+    pub(crate) compilers: Vec<names::Compiler>,
 }
 
 /// Scans `bytes`, keeping the first `limit` strings of at least `min` characters.
 pub(crate) fn scan(bytes: &[u8], min: usize, limit: usize) -> Scan {
     let runs = runs(bytes, min.max(1));
+    let file = object::File::parse(bytes).ok();
+    let mut symbols = names::symbols(file.as_ref());
+    let symbols_total = symbols.len();
+    symbols.truncate(limit);
+    let compilers = names::compilers(
+        bytes,
+        file.as_ref(),
+        runs.iter().map(|&run| printed(bytes, run).text),
+    );
     Scan {
+        symbols,
+        symbols_total,
+        compilers,
         format: format::format(bytes),
         crypto: crypto(bytes),
         imports: imports(bytes),

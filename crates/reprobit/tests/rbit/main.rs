@@ -34,6 +34,7 @@ mod rewrite;
 mod runners;
 mod scan;
 mod scan_format;
+mod scan_ids;
 mod score;
 mod sweep;
 mod tools;
