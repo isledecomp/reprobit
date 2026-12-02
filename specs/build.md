@@ -100,8 +100,8 @@ Then it fails with an error that names the reserved directory
 
 ## BUILD-24 A Build Root Inside the Source Root
 
-A build root may lie inside the source root, so a step started in the source root can write `build/…` relative paths; staging sources does not delete it.
+A build or temp root may lie inside the source root, so a step started in the source root can write `build/…` relative paths; staging sources does not delete either.
 
-Given `[paths]` of `/work/src` and `/work/src/build`
+Given `[paths]` of `/work/src`, `/work/src/build` and a temp root of `/work/src/tmp`
 When `rbit build` stages the project
-Then the build directory exists in the stage after the sources are copied
+Then the build and temp directories exist in the stage after the sources are copied

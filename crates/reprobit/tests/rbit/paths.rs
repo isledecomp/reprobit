@@ -8,14 +8,17 @@ use super::build::{executable, installed, project};
 use super::{Run, World};
 
 /// A container client that records each `run` as one line per argument,
-/// ended by a line `END`, and then exits without building anything.
+/// ended by a line `END`, lists the stage it is sent into `$DOCKER_LOG.stage`,
+/// and then exits without building anything.
 const RECORDER: &str = "#!/bin/sh\n\
-case \"$1\" in run) { printf '%s\\n' \"$@\"; echo END; } >> \"$DOCKER_LOG\"; cat > /dev/null;; esac\nexit 0\n";
+case \"$1\" in run) { printf '%s\\n' \"$@\"; echo END; } >> \"$DOCKER_LOG\"; tar -t -f - >> \"$DOCKER_LOG.stage\";; esac\nexit 0\n";
 
 /// What the container client was asked to run, split on its arguments.
 struct Launch {
     run: Run,
     args: Vec<String>,
+    /// The entries of the stage sent to the first `run`, without a trailing `/`.
+    stage: Vec<String>,
 }
 
 impl Launch {
@@ -82,7 +85,12 @@ fn launch(paths: &str, step: &str) -> Launch {
         .take_while(|line| *line != "END")
         .map(str::to_owned)
         .collect();
-    Launch { run, args }
+    let stage = fs::read_to_string(log.with_extension("log.stage"))
+        .unwrap_or_default()
+        .lines()
+        .map(|entry| entry.trim_end_matches('/').to_owned())
+        .collect();
+    Launch { run, args, stage }
 }
 
 const POSIX: &str = "source = \"/Users/me/game\"\nbuild = \"/Users/me/game/build\"\ntoolchain = \"/opt/cc\"\ntemp = \"/tmp\"";
@@ -194,4 +202,36 @@ fn build_23_mixed_or_unusable_roots_are_refused() {
     let error = reserved.run.json["error"].as_str().expect("error text");
     assert!(error.contains("`etc`"), "{error}");
     assert!(reserved.args.is_empty(), "no container started");
+}
+
+/// BUILD-24: build and temp roots inside the source root reach the container
+/// beside the staged sources. A step's outputs recreate the build root, so the
+/// temp root is the one nothing else would bring back.
+#[test]
+fn build_24_roots_inside_the_source_root_reach_the_container() {
+    let launch = launch(
+        "source = \"/Users/me/game\"\nbuild = \"/Users/me/game/build\"\ntoolchain = \"/opt/cc\"\ntemp = \"/Users/me/game/tmp\"",
+        "args = [\"src/x.c\"]\ncwd = \"source\"",
+    );
+
+    assert!(
+        launch.args.contains(&"run".to_owned()),
+        "{}\n{}",
+        launch.run.json,
+        launch.run.stderr
+    );
+    for entry in [
+        "Users/me/game/build",
+        "Users/me/game/tmp",
+        "Users/me/game/main.c",
+    ] {
+        assert!(
+            launch
+                .stage
+                .iter()
+                .any(|staged| staged.trim_start_matches("./") == entry),
+            "{entry} not in {:?}",
+            launch.stage
+        );
+    }
 }
