@@ -21,6 +21,18 @@ the toolchain, and a temporary directory.
   `R:\Users\reprobit\AppData\Local\Temp` unless `[paths]` says otherwise. Wine runs in a
   private prefix under `.reprobit/wine` whose only drives are `c:` and the stage, so the
   host filesystem is out of reach. On Windows, `subst` maps the stage to the drive.
+- **Pinning the spellings.** Some compilers (mwccps2 is one) emit code that depends on the
+  path strings they are given: the source, `-I`, and `-o` paths and the working directory.
+  `[paths]` sets all four roots to any strings, of any length, and `cwd` plus `args` set the
+  rest. For a Win32 compiler the roots are either all DOS paths, each with its own drive
+  letter if you like (`S:\src`, `B:\out`; every letter used is mapped to the stage), or, under
+  `runner = "docker"` only, all POSIX paths (`/Users/me/game`). Wine resolves a POSIX path
+  through its `z:` drive, so the container extracts the stage at those literal paths from `/`,
+  mounts the toolchain at its root, and links `z:` to `/`. That is the spelling a compiler gets
+  when it is run straight from a host checkout under Wine. A root may not start in a directory
+  the container keeps (`bin`, `etc`, `usr`, `wine`, `r`, and similar), and `build` may lie
+  inside `source`, so a step with `cwd = "source"` can pass `-o build/x.o`. Mixing DOS and
+  POSIX roots is an error, as are POSIX roots under host Wine, which has no `z:` to spare.
 - **Docker** receives the stage at `/r` as a tar on stdin and returns the build directory
   as a tar on stdout; only the toolchain is mounted, read-only below `/r`. VM file sharing,
   OrbStack's included, can show a new container a stale copy of a host directory that an
