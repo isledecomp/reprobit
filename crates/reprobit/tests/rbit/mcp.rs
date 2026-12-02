@@ -81,6 +81,30 @@ fn an_mcp_reply_carries_its_result_once() {
     assert_eq!(verify["content"].as_array().map(Vec::len), Some(1));
 }
 
+/// ERROR-4: the `verify` tool refuses a project with no target, as the command does.
+#[test]
+fn error_4_the_verify_tool_without_a_target_is_a_usage_error() {
+    let world = World::without_targets();
+    let dir = world.project().to_string_lossy().into_owned();
+    let replies = session(
+        &world,
+        &[(
+            "tools/call",
+            json!({ "name": "verify", "arguments": { "dir": dir } }),
+        )],
+    );
+    let reply = text(&replies[0]);
+    assert_eq!(replies[0]["isError"], true, "{reply}");
+    let error: Value = serde_json::from_str(&reply).expect("error JSON");
+    assert_eq!(error["kind"], "usage", "{reply}");
+    assert!(
+        error["error"]
+            .as_str()
+            .is_some_and(|text| text.contains("[[target]]")),
+        "{reply}"
+    );
+}
+
 /// MCP-2: a result over the budget becomes an error that says how to get it.
 #[test]
 fn an_mcp_reply_over_the_budget_names_the_command_to_run_instead() {

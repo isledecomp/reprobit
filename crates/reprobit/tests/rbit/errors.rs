@@ -46,6 +46,34 @@ fn error_3_a_command_line_that_does_not_parse_is_a_usage_error() {
     }
 }
 
+/// ERROR-4: verify on a project with no target fails instead of passing.
+#[test]
+fn error_4_verify_without_a_target_is_a_usage_error() {
+    let run = World::without_targets().rbit(&["verify"]);
+    assert_eq!(failed(&run), (&json!("usage"), &json!(false)));
+    assert!(
+        run.json["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("[[target]]")),
+        "{}",
+        run.json
+    );
+}
+
+/// ERROR-4: status asks for a target instead of suggesting verify.
+#[test]
+fn error_4_status_without_a_target_says_what_to_add() {
+    let world = World::without_targets();
+    assert_eq!(world.rbit(&["setup"]).code, 0);
+    let run = world.rbit(&["status"]);
+    let next = run.json["next"].as_str().expect("next");
+    assert!(
+        next.contains("[[target]]") && !next.contains("rbit verify"),
+        "{}",
+        run.json
+    );
+}
+
 /// ERROR-3: help is not an error, under `--json` too.
 #[test]
 fn error_3_help_is_not_an_error() {

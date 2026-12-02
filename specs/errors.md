@@ -35,3 +35,15 @@ Then it exits 2 and stdout holds `kind` `usage`, `retryable` false, and an `erro
 Given any directory
 When `rbit --json --help` runs
 Then it prints the help and exits 0
+
+## ERROR-4 A Verify With Nothing To Compare
+
+`verify` is the only command that certifies a match, so on a project with no `[[target]]` it fails as a `usage` error that says what to add, and `status` names that fix as the next step instead of `rbit verify`.
+
+Given a project whose `reprobit.toml` declares no `[[target]]`
+When `rbit --json verify` runs, or an agent calls the `verify` tool
+Then it exits 2, or the reply is an `isError` result, with `kind` `usage`, `retryable` false, and an `error` that names `[[target]]`
+
+Given the same project
+When `rbit --json status` runs
+Then `next` names `[[target]]` and not `rbit verify`

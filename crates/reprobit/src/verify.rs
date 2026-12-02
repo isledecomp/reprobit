@@ -12,6 +12,7 @@ use serde::Serialize;
 use crate::binary::{self, Difference};
 use crate::build::{self, StepReceipt};
 use crate::digest;
+use crate::failure::Usage;
 use crate::project::{Loaded, Target};
 
 /// The trust report. `reprobit report --json` and the MCP server return the same shape.
@@ -61,7 +62,16 @@ pub(crate) struct Comparison {
 }
 
 /// Builds from scratch in `<state>/verify` and compares every target.
+///
+/// # Errors
+///
+/// Fails with a usage error when the project declares no `[[target]]`, since a
+/// verification that compares nothing must not read as a pass.
 pub(crate) fn verify(loaded: &Loaded) -> Result<Report> {
+    ensure!(
+        !loaded.project.targets.is_empty(),
+        Usage("no [[target]] in reprobit.toml: verify has nothing to compare".into())
+    );
     let stage = loaded.state().join("verify");
     if stage.exists() {
         fs::remove_dir_all(&stage)?;

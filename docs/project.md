@@ -33,6 +33,10 @@ outputs = ["obj/transform.obj"]
 reference-object = "reference/obj/transform.obj"  # the original object, for rbit score
 ```
 
+`rbit verify` needs at least one `[[target]]`: with none it has nothing to compare, so it
+fails with a usage error (`no [[target]] in reprobit.toml`) before it builds, and `rbit status`
+names adding a target as the next step. `setup`, `build` and `score` need no target.
+
 ## Steps
 
 Steps run in order, each in the build directory unless `cwd` names another stage directory
