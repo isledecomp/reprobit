@@ -144,6 +144,9 @@ pi install <clone>/plugins/reprobit-pi
 pi has no subagents. The package registers an `rbit` tool, which runs `rbit --json` and keeps
 the last 50 KB or 2000 lines of output, writing the rest to a temporary file.
 
+A scripted `pi -p` run needs `< /dev/null`: started from a background job with stdin left open,
+it printed no events and ran no tool for 7 minutes, and with `/dev/null` the same run finished.
+
 ### Other Harnesses
 
 The universal plugin's agents name no model, so they run on the lead's. For harnesses that
@@ -213,7 +216,9 @@ Every row is a reading of the vendor's page; none is a live probe. Live runs on 
 covered only Claude Code, Codex, Antigravity and Pi with Haiku 5.5 and Gemini 4 Hydrogen, each
 running `rbit --json status`. The Kimi, MiniMax, DeepSeek, GLM, Qwen and Devstral rows are
 unprobed, since Pi lists none of those models here; `reprobit-setup` trials them as served
-before it gives one a role.
+before it gives one a role. Local runs on 2026-12-02 through Ollama, listed in
+[Models](models.md#local-models), cover only those local builds; a 4-bit Qwen3-Coder 30B
+never produced a tool call Pi could run.
 
 | Rule | Vendor | Where ReproBit keeps it |
 | --- | --- | --- |

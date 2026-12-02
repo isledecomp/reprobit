@@ -92,3 +92,16 @@ K2.6 (`moonshotai/kimi-k2.6`), Qwen3-Coder-Next (`qwen/qwen3-coder-next`), Qwen3
 (`qwen/qwen3-coder`), MiniMax M3 (`minimax/minimax-m3`) and Devstral 2
 (`mistralai/devstral-2512`). Each reaches a harness through its own provider or OpenRouter, so
 trial it with `reprobit-setup` before giving it a role.
+
+## Local Models
+
+For a free local trial, use LFM3 1.7B (`ollama pull lfm3:1.7b`, 1.7 GB). On 2026-12-02 it ran
+in Pi through Ollama 0.40.19 at Ollama's default sampling, on an M1 Max with 32 GB:
+
+| Model | Task | Result |
+| --- | --- | --- |
+| `lfm3:1.7b` | `rbit --json status` on `examples/grind`, then name the next command | 3 of 3 ran the `rbit` tool and named `rbit diff` |
+| `lfm3:1.7b` | Make `examples/grind` byte-identical, then confirm | 3 of 3 ran the README's loop, ending in `rbit grind --accept`; a separate `rbit verify` passed, in 71 to 219 seconds |
+| `qwen3-coder:30b` (Q4_K_M, 18 GB) | The status task | 0 of 6: each run wrote its tool call as text missing the opening `<tool_call>` tag, so no tool ran, both at the Qwen3-Coder card's sampling and at Ollama's default |
+
+These runs test those exact local builds, not the hosted models in the rows above.
