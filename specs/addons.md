@@ -132,3 +132,15 @@ Then the verdict is that the pair differs, with the validator's reason
 Given a script that returns `{equivalent = false}` for an identical pair
 When `rbit` reports on it
 Then the verdict is equivalent
+
+## ADDON-12: The Host Runs the Add-on and Proves Equivalence
+
+`rbit grind` runs each add-on's `init.lua` in-process and applies its proposals in the host. For a catalog entry that sets `equivalent = true`, `rbit verify` asks the host's checker, never a process, whether a `different` function is equivalent to its reference.
+
+Given a project whose add-on `init.lua` proposes the schedule that swaps two independent moves
+When `rbit grind` runs on the function
+Then the rewrite is saved as `{addon, args: ["schedule", ...]}` and the function matches
+
+Given an add-on with `equivalent = true` and a function that encodes one instruction differently
+When `rbit verify` runs
+Then the function is reported in `equivalent`, and one the checker does not prove is not

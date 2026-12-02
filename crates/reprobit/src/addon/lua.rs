@@ -43,6 +43,13 @@ pub(crate) struct Report {
     pub(crate) applied: Vec<Applied>,
     pub(crate) refused: Vec<Refused>,
     /// Whether the unrewritten built function is equivalent to the reference.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "only the tests read it, to show a script cannot set it; `rbit verify` asks `Addon::equivalent`"
+        )
+    )]
     pub(crate) verdict: Verdict,
 }
 
@@ -72,7 +79,7 @@ const REWRITE_WORDS: usize = 5;
 
 /// `built` with every rewrite of `args` applied in order, a chain being several
 /// rewrites in a row. Nothing is returned unless the checker accepts each.
-fn apply(built: &[u8], args: &[String]) -> Result<Vec<u8>> {
+pub(super) fn apply(built: &[u8], args: &[String]) -> Result<Vec<u8>> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let mut object = built.to_vec();
     // A length that is not a whole number of rewrites goes to the checker as one

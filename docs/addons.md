@@ -8,14 +8,17 @@ release. `rbit` itself keeps only rewrites that hold for every compiler, such as
 
 ## Protocol
 
-An add-on is a program in any language. Its command is the `bin` named after its id, and
-`rbit` runs it in the project directory with one of these commands:
+An add-on is a Lua script, `init.lua`, that `rbit` runs in-process in a sandbox with no files,
+no `io` and no `os`, and with limits on instructions, memory and time (`--addon-budget`,
+`--addon-memory` and `--addon-timeout` on `rbit grind` raise them when a call stops). The
+script defines `propose(built, reference, symbol)`, which returns a list of argument lists
+and may call `rbit.propose` to get the checker's own search. The host does the rest:
 
-| Command | Does | Output |
-| --- | --- | --- |
-| `<addon> rewrite <object> <args>…` | Edits the object in place | Exit 0, or non-zero with the reason on stderr |
-| `<addon> propose <built> <reference> <symbol>` | Suggests rewrites for one function | A JSON array of argument lists, `[]` for none |
-| `<addon> equivalent <built> <reference> <symbol>` | Proves a function that does not match computes what its reference does | `{"equivalent":true}`, or `{"equivalent":false,"reason":…}`; exit 0 either way |
+| Step | Done by |
+| --- | --- |
+| Suggest rewrites for one function | the script's `propose` |
+| Certify and apply a rewrite | the host's checker, for every proposal |
+| Prove a function that does not match computes what its reference does | the host, for an entry that sets `equivalent = true` |
 
 A step names its rewrites, which run in order after any register renames:
 
@@ -47,8 +50,9 @@ of its rewrites does.
 
 ## Publishing
 
-Release the add-on's binaries per host, then add an entry to a catalog the project loads
-through `REPROBIT_CATALOGS` (see [Catalog](catalog.md#your-own-catalog)):
+Add an entry to a catalog the project loads through `REPROBIT_CATALOGS` (see
+[Catalog](catalog.md#your-own-catalog)). The script is the one download, and the entry pins it
+twice: by the `sha256` of the fetch and by `verify`, which `rbit` checks on every load:
 
 ```toml
 [tools."my-addon"]
@@ -57,19 +61,20 @@ summary = "What it rewrites, for which compiler"
 version = "1.0.0"
 homepage = "https://example.org/my-addon"
 license = "MIT"
-bin = { my-addon = "my-addon" }
+entry = "init.lua"
+equivalent = true
+verify = { "init.lua" = "…" }
 
 [[tools."my-addon".get]]
-host = ["macos-aarch64"]
-url = "https://example.org/my-addon/releases/download/v1.0.0/my-addon-macos-arm64"
+url = "https://example.org/my-addon/init.lua"
 sha256 = "…"
-as = "my-addon"
+as = "init.lua"
 ```
 
 ## `msvc-4x`
 
-[`crates/reprobit-msvc-4x`](../crates/reprobit-msvc-4x) is the reference add-on, for i386 COFF objects from
-MSVC 4.x. Its rewrite `schedule --symbol <name> --order <i,j,…>` writes a function's
+[`catalog/addons/msvc-4x/init.lua`](../catalog/addons/msvc-4x/init.lua) is the reference add-on, for
+i386 COFF objects from MSVC 4.x. It asks the host's search (`rbit.propose`) for the rewrites. Its rewrite `schedule --symbol <name> --order <i,j,…>` writes a function's
 instructions in a new order, numbered from 0 in their current order, and moves each
 relocation with its instruction. It proposes the order that rebuilds the reference when both
 functions hold the same instructions with the same relocations.

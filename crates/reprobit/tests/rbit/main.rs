@@ -143,22 +143,19 @@ impl World {
         self.temp.path().join("home")
     }
 
-    /// Adds the add-on `fake-addon` to the catalog, running `unix`, or `windows` on Windows,
-    /// with `extra` lines in its entry, and lists it in the project's `toolchain.tools`.
-    fn addon(&self, unix: &[u8], windows: &[u8], extra: &str) {
-        let (name, script) = if cfg!(windows) {
-            ("addon.cmd", windows)
-        } else {
-            ("addon", unix)
-        };
-        let mirror = self.temp.path().join("mirror").join(name);
+    /// Adds the add-on `fake-addon` to the catalog, as the script `script` pinned by its
+    /// SHA-256, with `extra` lines in its entry, and lists it in the project's
+    /// `toolchain.tools`.
+    fn addon(&self, script: &[u8], extra: &str) {
+        let mirror = self.temp.path().join("mirror").join("init.lua");
         fs::write(&mirror, script).expect("add-on");
         let catalog = self.temp.path().join("catalog.toml");
+        let sha = hex::encode(Sha256::digest(script));
         let entry = format!(
-            "[tools.fake-addon]\nkind = \"addon\"\nversion = \"1\"\nruns = \"host\"\nbin = {{ fake-addon = \"{name}\" }}\n{extra}\
-             [[tools.fake-addon.get]]\nurl = {url:?}\nsha256 = \"{sha}\"\nas = \"{name}\"\n",
+            "[tools.fake-addon]\nkind = \"addon\"\nversion = \"1\"\nentry = \"init.lua\"\n\
+             verify = {{ \"init.lua\" = \"{sha}\" }}\n{extra}\
+             [[tools.fake-addon.get]]\nurl = {url:?}\nsha256 = \"{sha}\"\nas = \"init.lua\"\n",
             url = mirror.display().to_string(),
-            sha = hex::encode(Sha256::digest(script)),
         );
         fs::write(
             &catalog,

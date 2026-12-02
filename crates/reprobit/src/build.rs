@@ -258,9 +258,8 @@ pub(crate) fn run_step(
                 .with_context(|| format!("step {}", step.id))?;
             fs::write(&path, renamed)?;
         }
-        for (addon, rewrite) in addons.iter().zip(&step.rewrite) {
-            addon
-                .rewrite(&build.join(step.object()?), &rewrite.args)
+        for rewrite in addons.iter().zip(&step.rewrite).map(|(_, rewrite)| rewrite) {
+            Addon::rewrite(&build.join(step.object()?), &rewrite.args)
                 .with_context(|| format!("step {}", step.id))?;
         }
     }

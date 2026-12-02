@@ -125,3 +125,42 @@ fn proof_1_the_catalog_lean_is_the_release_lean_toolchain_pins() {
     }
     assert!(!root.join("proofs/lean-toolchain").exists());
 }
+
+/// ADDON-1: an add-on is a script, `init.lua`, pinned by SHA-256, and the pinned script is
+/// the one the repository ships at `catalog/addons/<id>/init.lua`.
+#[test]
+fn addon_1_every_add_on_is_an_init_lua_pinned_by_sha_256() {
+    use sha2::{Digest, Sha256};
+
+    let catalog = catalog();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/addons");
+    let mut found = 0;
+    for (id, tool) in tools(&catalog) {
+        if tool.get("kind").and_then(|kind| kind.as_str()) != Some("addon") {
+            continue;
+        }
+        found += 1;
+        assert_eq!(
+            tool.get("entry").and_then(|entry| entry.as_str()),
+            Some("init.lua"),
+            "{id}: entry"
+        );
+        let pin = tool
+            .get("verify")
+            .and_then(|verify| verify.get("init.lua"))
+            .and_then(|pin| pin.as_str())
+            .unwrap_or_else(|| panic!("{id}: no SHA-256 pin for init.lua"));
+        let script = fs::read(root.join(id).join("init.lua"))
+            .unwrap_or_else(|error| panic!("{id}: catalog/addons/{id}/init.lua: {error}"));
+        assert_eq!(
+            pin,
+            hex::encode(Sha256::digest(script)),
+            "{id}: the pin is not the shipped script's hash"
+        );
+        assert!(
+            tool.get("bin").is_none(),
+            "{id}: an add-on has no executable"
+        );
+    }
+    assert!(found >= 1, "no add-on in the catalog");
+}

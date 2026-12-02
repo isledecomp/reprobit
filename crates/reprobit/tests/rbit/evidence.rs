@@ -14,6 +14,11 @@ use super::{World, succeeds};
 /// object of `ONE`, `ZERO` and `_h` loading `_a`. The target's reference is the built
 /// object itself when `linked_matches`, else the reference object.
 fn evidence_world(g: &[u8], linked_matches: bool) -> World {
+    evidence_world_for(g, ZERO, linked_matches)
+}
+
+/// [`evidence_world`] with `reference_g` as the reference object's `_g`.
+fn evidence_world_for(g: &[u8], reference_g: &[u8], linked_matches: bool) -> World {
     let world = World::new();
     world.edit(
         "reprobit.toml",
@@ -23,7 +28,7 @@ fn evidence_world(g: &[u8], linked_matches: bool) -> World {
     let built = object(&[("_f", ONE, None), ("_g", g, None), ("_h", LOAD, Some("_b"))]);
     let reference = object(&[
         ("_f", ONE, None),
-        ("_g", ZERO, None),
+        ("_g", reference_g, None),
         ("_h", LOAD, Some("_a")),
     ]);
     fs::write(project.join("main.c"), &built).expect("main.c");
@@ -110,17 +115,18 @@ fn evidence_2_an_identical_target_verifies_its_reloc_functions() {
     );
 }
 
-/// An add-on that proves every function it is asked about, and fails anything else.
-const PROVES: (&[u8], &[u8]) = (
-    b"#!/bin/sh\nif [ \"$1\" = equivalent ]; then echo '{\"equivalent\":true}'; exit 0; fi\nexit 1\n",
-    b"@echo off\r\nif \"%1\"==\"equivalent\" (echo {\"equivalent\":true} & exit /b 0)\r\nexit /b 1\r\n",
-);
+/// The catalog's `msvc-4x` script, whose catalog entry sets `equivalent`; the host proves
+/// equivalence, so the script's text does not matter to the verdict.
+const ADDON: &[u8] = include_bytes!("../../../../catalog/addons/msvc-4x/init.lua");
+
+/// `xor eax, eax; ret` as the reference encodes the xor, `33 c0` where `ZERO` has `31 c0`.
+const ZERO_OTHER_ENCODING: &[u8] = &[0x33, 0xc0, 0xc3];
 
 /// EVIDENCE-3: only the different function is asked about, and it counts apart.
 #[test]
 fn evidence_3_an_equivalent_function_is_reported_apart() {
-    let world = evidence_world(TWO, false);
-    world.addon(PROVES.0, PROVES.1, "equivalent = true\n");
+    let world = evidence_world_for(ZERO, ZERO_OTHER_ENCODING, false);
+    world.addon(ADDON, "equivalent = true\n");
     succeeds(&world.rbit(&["setup"]));
 
     let run = world.rbit(&["verify"]);
@@ -154,11 +160,11 @@ fn evidence_3_an_equivalent_function_is_reported_apart() {
     assert_eq!(names, [&json!("_f")], "{matches}");
 }
 
-/// EVIDENCE-3: an add-on that does not declare the command is not asked.
+/// EVIDENCE-3: a function the checker does not prove stays different, whatever the script says.
 #[test]
-fn evidence_3_an_add_on_without_the_command_is_not_asked() {
+fn evidence_3_a_function_the_checker_does_not_prove_is_not_reported_equivalent() {
     let world = evidence_world(TWO, false);
-    world.addon(PROVES.0, PROVES.1, "");
+    world.addon(ADDON, "equivalent = true\n");
     succeeds(&world.rbit(&["setup"]));
 
     let run = world.rbit(&["verify"]);
@@ -167,18 +173,50 @@ fn evidence_3_an_add_on_without_the_command_is_not_asked() {
     assert_eq!(run.json["progress"]["equivalent"], 0, "{}", run.json);
 }
 
-/// EVIDENCE-3: a failing add-on fails a verification that would otherwise pass.
+/// EVIDENCE-3: an add-on whose entry does not set `equivalent` is not asked.
 #[test]
-fn evidence_3_a_failing_add_on_fails_the_verification() {
-    let world = evidence_world(TWO, true);
-    world.addon(
-        b"#!/bin/sh\nexit 3\n",
-        b"@echo off\r\nexit /b 3\r\n",
-        "equivalent = true\n",
-    );
+fn evidence_3_an_add_on_without_the_flag_is_not_asked() {
+    let world = evidence_world_for(ZERO, ZERO_OTHER_ENCODING, false);
+    world.addon(ADDON, "");
     succeeds(&world.rbit(&["setup"]));
 
     let run = world.rbit(&["verify"]);
 
+    assert_eq!(run.json["equivalent"], json!([]), "{}", run.json);
+    assert_eq!(run.json["progress"]["equivalent"], 0, "{}", run.json);
+}
+
+/// Every `init.lua` under `world`'s home, which holds the installed add-on's.
+fn installed_scripts(world: &World) -> Vec<std::path::PathBuf> {
+    let mut pending = vec![world.home()];
+    let mut found = Vec::new();
+    while let Some(dir) = pending.pop() {
+        for entry in fs::read_dir(dir).expect("reads the home").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.file_name().is_some_and(|name| name == "init.lua") {
+                found.push(path);
+            }
+        }
+    }
+    assert!(!found.is_empty(), "no installed init.lua");
+    found
+}
+
+/// ADDON-1, EVIDENCE-3: an installed script that no longer matches its pin fails a
+/// verification that would otherwise pass.
+#[test]
+fn evidence_3_a_changed_add_on_script_fails_the_verification() {
+    let world = evidence_world(TWO, true);
+    world.addon(ADDON, "equivalent = true\n");
+    succeeds(&world.rbit(&["setup"]));
+    for script in installed_scripts(&world) {
+        fs::write(script, b"function propose() return {} end\n").expect("edits");
+    }
+
+    let run = world.rbit(&["verify"]);
+
     assert_ne!(run.code, 0, "{}\n{}", run.json, run.stderr);
+    assert!(run.stderr.contains("pins"), "{}\n{}", run.json, run.stderr);
 }

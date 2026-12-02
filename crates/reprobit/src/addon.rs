@@ -1,38 +1,27 @@
 //! Add-ons: catalog tools of kind `addon` that rewrite a step's object after
 //! it compiles and propose rewrites to `rbit grind`, so the community can
 //! extend `ReproBit` for one compiler, such as MSVC 4.x, without a release.
-//! An add-on is a program in any language that answers two commands, run in
-//! the project directory:
 //!
-//! - `<addon> rewrite <object> <args>…` edits the object in place, or exits
-//!   non-zero with the reason on stderr.
-//! - `<addon> propose <built> <reference> <symbol>` prints a JSON array of
-//!   argument lists, each a rewrite that may make `symbol` in the built
-//!   object match the reference.
-//! - `<addon> equivalent <built> <reference> <symbol>`, for an add-on whose
-//!   catalog entry sets `equivalent`, prints whether it proves `symbol` in
-//!   the built object computes what the reference's does.
+//! An add-on is the `init.lua` its catalog entry pins by SHA-256. The host runs
+//! it in-process in the sandbox of [`crate::script`]: the script's `propose`
+//! returns candidate rewrites and the host certifies and applies each one, the
+//! rewrites of a step run in the host, and whether a function is equivalent to
+//! its reference is decided by the host, for an add-on whose catalog entry sets
+//! `equivalent`.
 
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Output;
+use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
-use reprobit_common::addon::{EQUIVALENT, PROPOSE, REWRITE};
-use serde::Deserialize;
 
 use crate::catalog::{Catalog, Tool};
 use crate::project::Loaded;
+use crate::script::{Limits, Script};
 use crate::{digest, tools};
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "grind calls the Lua path once a catalog add-on ships an init.lua"
-    )
-)]
 mod lua;
+
+pub(crate) use lua::Report;
 
 /// The file an add-on's script must be.
 const ENTRY: &str = "init.lua";
@@ -43,13 +32,6 @@ const ENTRY: &str = "init.lua";
 ///
 /// When the catalog entry names no `init.lua` or no pin for it, the script cannot
 /// be read, or its SHA-256 differs from the pin.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "grind reads the script through this once it runs in-process"
-    )
-)]
 fn read_script(tool: &Tool, root: &Path) -> Result<Vec<u8>> {
     ensure!(
         tool.entry.as_deref() == Some(ENTRY),
@@ -69,25 +51,24 @@ fn read_script(tool: &Tool, root: &Path) -> Result<Vec<u8>> {
     Ok(source)
 }
 
-/// An installed add-on the project lists.
+/// An installed add-on the project lists, whose script has matched its pin.
 pub(crate) struct Addon {
     id: String,
-    command: PathBuf,
-    root: PathBuf,
+    source: Vec<u8>,
+    limits: Limits,
     /// The install's content digest, so a changed add-on invalidates the cache.
     pub(crate) tree: String,
-    /// The add-on answers `equivalent`.
+    /// The catalog entry sets `equivalent`: the host proves functions equivalent for it.
     pub(crate) proves: bool,
-}
-
-/// The add-on's answer to `equivalent`; a refusal's reason is not needed here.
-#[derive(Deserialize)]
-struct Verdict {
-    equivalent: bool,
 }
 
 impl Addon {
     /// Opens add-on `id`, which `toolchain.tools` must list.
+    ///
+    /// # Errors
+    ///
+    /// When the add-on is not listed or installed, is not of kind `addon`, or its
+    /// script is missing, unpinned or differs from its pin.
     pub(crate) fn open(catalog: &Catalog, loaded: &Loaded, id: &str) -> Result<Self> {
         ensure!(
             loaded.project.toolchain.tools.iter().any(|tool| tool == id),
@@ -100,11 +81,12 @@ impl Addon {
             "{id} is a {}, not an add-on",
             installed.tool.kind
         );
-        let name = installed.tool.bin.contains_key(id).then_some(id);
+        let source = read_script(&installed.tool, &installed.root)
+            .with_context(|| format!("add-on {id}"))?;
         Ok(Self {
             id: id.to_owned(),
-            command: tools::command(&installed, name)?,
-            root: loaded.root.clone(),
+            source,
+            limits: Limits::default(),
             tree: installed.receipt.tree,
             proves: installed.tool.equivalent,
         })
@@ -127,69 +109,43 @@ impl Addon {
         &self.id
     }
 
-    /// Rewrites `object` in place.
-    pub(crate) fn rewrite(&self, object: &Path, args: &[String]) -> Result<()> {
-        self.run(
-            &[
-                &[REWRITE.as_ref(), object.as_os_str()][..],
-                &args.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
-            ]
-            .concat(),
-        )
-        .map(drop)
+    /// Rewrites `object` in place, once the checker accepts every rewrite of `args`.
+    ///
+    /// # Errors
+    ///
+    /// When the object cannot be read or written, or the checker refuses a rewrite.
+    pub(crate) fn rewrite(object: &Path, args: &[String]) -> Result<()> {
+        let bytes =
+            fs::read(object).with_context(|| format!("cannot read {}", object.display()))?;
+        let rewritten = lua::apply(&bytes, args)?;
+        fs::write(object, rewritten).with_context(|| format!("cannot write {}", object.display()))
     }
 
-    /// The rewrites the add-on proposes for `symbol`.
-    pub(crate) fn propose(
-        &self,
-        built: &Path,
-        reference: &Path,
-        symbol: &str,
-    ) -> Result<Vec<Vec<String>>> {
-        let output = self.run(&[
-            PROPOSE.as_ref(),
-            built.as_os_str(),
-            reference.as_os_str(),
-            symbol.as_ref(),
-        ])?;
-        serde_json::from_slice(&output.stdout).with_context(|| {
-            format!(
-                "add-on {} proposed something other than a JSON array of argument lists",
-                self.id
-            )
-        })
+    /// What the script proposes for `symbol`: the rewrites the checker accepts, each with
+    /// the object it makes, and the ones it refuses.
+    ///
+    /// # Errors
+    ///
+    /// When an object cannot be read, the script fails or stops at a limit (the error
+    /// is then a [`crate::script::Halt`]), or returns something other than a list of
+    /// argument lists.
+    pub(crate) fn propose(&self, built: &Path, reference: &Path, symbol: &str) -> Result<Report> {
+        let read =
+            |path: &Path| fs::read(path).with_context(|| format!("cannot read {}", path.display()));
+        let script = Script::load(&self.source, ENTRY, self.limits)?;
+        lua::propose(&script, &read(built)?, &read(reference)?, symbol)
+            .with_context(|| format!("add-on {}", self.id))
     }
 
-    /// Whether the add-on proves `symbol` in `built` computes what it does in `reference`.
-    pub(crate) fn equivalent(&self, built: &Path, reference: &Path, symbol: &str) -> Result<bool> {
-        let output = self.run(&[
-            EQUIVALENT.as_ref(),
-            built.as_os_str(),
-            reference.as_os_str(),
-            symbol.as_ref(),
-        ])?;
-        let verdict: Verdict = serde_json::from_slice(&output.stdout).with_context(|| {
-            format!(
-                "add-on {} answered equivalent with something other than {{\"equivalent\": bool}}",
-                self.id
-            )
-        })?;
-        Ok(verdict.equivalent)
-    }
-
-    fn run(&self, args: &[&std::ffi::OsStr]) -> Result<Output> {
-        let output = tools::launch(&self.command)
-            .args(args)
-            .current_dir(&self.root)
-            .output()
-            .with_context(|| format!("cannot start add-on {}", self.id))?;
-        ensure!(
-            output.status.success(),
-            "add-on {} failed: {}",
-            self.id,
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-        Ok(output)
+    /// Whether the checker proves `symbol` in `built` computes what it does in `reference`.
+    ///
+    /// # Errors
+    ///
+    /// When an object cannot be read, or `symbol` is not in one of them.
+    pub(crate) fn equivalent(built: &Path, reference: &Path, symbol: &str) -> Result<bool> {
+        let read =
+            |path: &Path| fs::read(path).with_context(|| format!("cannot read {}", path.display()));
+        Ok(reprobit_check::equivalent(&read(built)?, &read(reference)?, symbol)?.is_none())
     }
 }
 

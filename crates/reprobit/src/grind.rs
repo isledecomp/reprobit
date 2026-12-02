@@ -16,6 +16,7 @@ use crate::failure;
 use crate::limits::{Limits, Meter, Stop};
 use crate::project::{Loaded, Prelude, Rewrite, Step};
 use crate::rewrite::{self, Registers};
+use crate::script::Halt;
 use crate::ui;
 use crate::{accept, build};
 use crate::{binary, score, verify};
@@ -125,10 +126,6 @@ pub(crate) fn grind(
         .filter(|addon| families.is_empty() || families.iter().any(|family| family == addon.id()))
         .collect();
     let reference_path = loaded.root.join(reference_object);
-    let proposal = loaded.state().join("grind").join(format!(
-        "proposal.{}",
-        object.rsplit('.').next().unwrap_or("obj")
-    ));
     let current_prelude = current.prelude.clone();
     let queue = std::iter::once(current_prelude.clone()).chain(
         candidates(families)
@@ -154,15 +151,19 @@ pub(crate) fn grind(
             Err(_) => None,
             Ok(function) => match matching_registers(&built, &function, &wanted, renames) {
                 Some(registers) => Some((registers, Vec::new())),
-                None => propose(
+                None => match propose(
                     &addons,
                     &stage.build().join(&object),
                     &reference_path,
-                    &proposal,
                     symbol,
                     &wanted,
-                )?
-                .map(|rewrite| (Registers::new(), vec![rewrite])),
+                )? {
+                    Ok(rewrite) => rewrite.map(|rewrite| (Registers::new(), vec![rewrite])),
+                    Err(stop) => {
+                        outcome.stop = Some(stop);
+                        break;
+                    }
+                },
             },
         };
         if let Some((registers, rewrite)) = fix {
@@ -264,31 +265,44 @@ fn matching_registers(
         })
 }
 
-/// The first add-on rewrite that makes `symbol` in `built` match `wanted`,
-/// tried on a copy at `scratch`.
+/// The first add-on rewrite, accepted by the checker, that makes `symbol` in
+/// `built` match `wanted`, or the [`Stop`] a script ran into.
 fn propose(
     addons: &[Addon],
     built: &Path,
     reference: &Path,
-    scratch: &Path,
     symbol: &str,
     wanted: &binary::Function,
-) -> Result<Option<Rewrite>> {
+) -> Result<Result<Option<Rewrite>, Stop>> {
     for addon in addons {
-        for args in addon.propose(built, reference, symbol)? {
-            fs::copy(built, scratch)?;
-            if addon.rewrite(scratch, &args).is_ok()
-                && binary::function(&fs::read(scratch)?, symbol)
-                    .is_ok_and(|function| &function == wanted)
-            {
-                return Ok(Some(Rewrite {
+        let report = match addon.propose(built, reference, symbol) {
+            Ok(report) => report,
+            Err(error) => {
+                return match error.downcast::<Halt>() {
+                    Ok(Halt::Stopped(stop)) => Ok(Err(stop)),
+                    Ok(halt) => Err(halt.into()),
+                    Err(error) => Err(error),
+                };
+            }
+        };
+        for refused in &report.refused {
+            ui::note(&format!(
+                "add-on {} proposed `{}`, which the checker refused: {}",
+                addon.id(),
+                refused.args.join(" "),
+                refused.reason
+            ));
+        }
+        for applied in report.applied {
+            if binary::function(&applied.object, symbol).is_ok_and(|function| &function == wanted) {
+                return Ok(Ok(Some(Rewrite {
                     addon: addon.id().to_owned(),
-                    args,
-                }));
+                    args: applied.args,
+                })));
             }
         }
     }
-    Ok(None)
+    Ok(Ok(None))
 }
 
 /// What `rbit repair` changed.

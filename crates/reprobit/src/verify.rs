@@ -264,8 +264,7 @@ fn equivalents(
         };
         let (built, reference) = (directory.join(step.object()?), loaded.root.join(reference));
         for addon in &addons {
-            if addon
-                .equivalent(&built, &reference, &item.name)
+            if Addon::equivalent(&built, &reference, &item.name)
                 .with_context(|| format!("{} in step {}", item.name, step.id))?
             {
                 found.push(Equivalent {

@@ -576,24 +576,19 @@ fn a_register_rename_carries_into_codeview_records_without_touching_shared_ones(
     );
 }
 
+/// The script the catalog's `msvc-4x` add-on ships.
+const MSVC_4X: &[u8] = include_bytes!("../../../../catalog/addons/msvc-4x/init.lua");
+
 #[test]
 fn grind_saves_an_add_on_rewrite_that_makes_the_function_match() {
+    // `mov eax, 1; mov ecx, 2; ret`, and the reference with the independent moves swapped.
     let world = object_world(
         "main.obj",
-        &coff_function(SAVES_ESI_FIRST),
-        &coff_function(SAVES_EDI_FIRST),
+        &coff_function(&[0xb8, 1, 0, 0, 0, 0xb9, 2, 0, 0, 0, 0xc3]),
+        &coff_function(&[0xb9, 2, 0, 0, 0, 0xb8, 1, 0, 0, 0, 0xc3]),
     );
-    fs::write(
-        world.project().join("fixed.obj"),
-        coff_function(SAVES_EDI_FIRST),
-    )
-    .expect("fixed");
-    // Proposes one rewrite, which copies a project file over the object.
-    world.addon(
-        b"#!/bin/sh\nif [ \"$1\" = propose ]; then echo '[[\"copy\",\"fixed.obj\"]]'; exit 0; fi\ncp \"$4\" \"$2\"\n",
-        b"@echo off\r\nif \"%1\"==\"propose\" (echo [[\"copy\",\"fixed.obj\"]] & exit /b 0)\r\ncopy /b /y \"%~4\" \"%~2\" >nul\r\n",
-        "",
-    );
+    // The catalog's msvc-4x script, which proposes the schedule the host then certifies.
+    world.addon(MSVC_4X, "");
     succeeds(&world.rbit(&["setup"]));
     let grind = [
         "grind",
@@ -610,16 +605,18 @@ fn grind_saves_an_add_on_rewrite_that_makes_the_function_match() {
 
     let found = world.rbit(&grind);
 
-    assert_eq!(
-        succeeds(&found)["found"]["rewrite"],
-        json!([{ "addon": "fake-addon", "args": ["copy", "fixed.obj"] }])
-    );
+    let rewrite = succeeds(&found)["found"]["rewrite"].clone();
+    let [saved] = rewrite.as_array().expect("a list").as_slice() else {
+        panic!("one rewrite is saved: {rewrite}");
+    };
+    assert_eq!(saved["addon"], "fake-addon", "{rewrite}");
+    assert_eq!(saved["args"][0], "schedule", "{rewrite}");
     let verified = world.rbit(&["verify"]);
     let adjustment = succeeds(&verified)["steps"][0]["adjustments"][0]
         .as_str()
         .expect("listed");
     assert!(
-        adjustment.starts_with("rewrite fake-addon copy fixed.obj"),
+        adjustment.starts_with("rewrite fake-addon schedule"),
         "{adjustment}"
     );
 }
