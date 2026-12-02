@@ -179,7 +179,7 @@ lets approve read-only tools alone.
 | Any other | `{"command": "rbit", "args": ["mcp"]}` in its MCP settings |
 
 The plugin starts `rbit mcp --tools status,setup,build,diff,verify,score,grind,locate,tool_list,triage,claim,submit`:
-the project loop and the worker loop in 6,110 bytes of tool list, against 9,436 bytes for all 21 tools. `--tools`
+the project loop and the worker loop in 6,110 bytes of tool list, against 10,444 bytes for all 22 tools. `--tools`
 names any subset; an unknown name stops the server with exit 2 and the list of tools.
 
 `rbit mcp` serves the commands as MCP tools over stdio, one JSON-RPC message per line. It
@@ -194,6 +194,7 @@ line and returns that command's JSON once, as compact text.
 | `score`, `locate`, `behave`, `objdiff` | Per-function grades, library objects in a binary, behaviour checks, `objdiff.json` |
 | `space`, `gc` | `rbit space` and `rbit gc` with `dir`, `keep_days`, and for `gc` `images` and `dry_run` |
 | `grind` | `rbit grind` with `step`, `symbol`, `reference_object`, `family`, `limit`, `stall`, `timeout`, `accept` |
+| `flags` | `rbit flags` with `step`, `symbol`, `reference_object`, `flag`, `limit`, `stall`, `timeout`: one flag change per compile, reported and never saved |
 | `tool_list`, `tool_info`, `tool_install`, `tool_remove` | The catalog commands |
 | `schema` | `rbit schema project` or `catalog` |
 

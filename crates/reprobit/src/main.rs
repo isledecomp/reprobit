@@ -11,6 +11,7 @@ mod cli;
 mod digest;
 mod failure;
 mod fetch;
+mod flags;
 mod grind;
 mod home;
 mod import;

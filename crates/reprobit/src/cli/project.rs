@@ -177,6 +177,67 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
     })
 }
 
+/// What `rbit flags` sweeps.
+#[derive(Debug, clap::Args)]
+pub(crate) struct FlagArgs {
+    /// Project directory.
+    #[arg(default_value = ".")]
+    pub(super) dir: PathBuf,
+    /// The compile step to sweep.
+    #[arg(long)]
+    step: String,
+    /// The function's symbol, such as _transform.
+    #[arg(long)]
+    symbol: String,
+    /// The reference object holding the original function; default the step's
+    /// reference-object.
+    #[arg(long)]
+    reference_object: Option<PathBuf>,
+    /// A flag to try adding; repeat it. Default: a built-in list for the step's flag style.
+    #[arg(long = "flag", allow_hyphen_values = true)]
+    candidates: Vec<String>,
+    #[command(flatten)]
+    limits: super::LimitArgs,
+}
+
+pub(super) fn flags(args: &FlagArgs) -> Result<Outcome> {
+    let symbol = args.symbol.as_str();
+    let outcome = crate::flags::sweep(
+        &Loaded::open(&args.dir)?,
+        &crate::flags::Sweep {
+            step: &args.step,
+            symbol,
+            reference_object: args.reference_object.as_deref(),
+            candidates: &args.candidates,
+            limits: args.limits.into(),
+        },
+    )?;
+    let text = match (&outcome.found, outcome.already_matches, outcome.stop) {
+        (_, true, _) => format!("{symbol} already matches; nothing to change"),
+        (Some(change), _, _) => format!(
+            "{symbol} matches {} after {} compiles. A flag changes the whole unit: \
+             edit the step, then run `rbit verify`",
+            crate::flags::describe(Some(change)),
+            outcome.tried
+        ),
+        (None, false, stop) => format!(
+            "No single flag change matched {symbol} in {} compiles; {}",
+            outcome.tried,
+            match stop {
+                Some(Stop::Budget) => "the budget ran out; raise --limit",
+                Some(Stop::Stall) => "the distance stopped falling; raise --stall",
+                Some(Stop::Timeout) => "the sweep timed out; raise --timeout",
+                Some(Stop::Exhausted) | None => "no change is left; pass other --flag values",
+            }
+        ),
+    };
+    Ok(Outcome {
+        ok: outcome.found.is_some() || outcome.already_matches,
+        json: serde_json::to_value(&outcome)?,
+        text,
+    })
+}
+
 pub(super) fn repair(loaded: &Loaded) -> Result<Outcome> {
     let repair = search::repair(loaded)?;
     let mut text = match repair.dropped.as_slice() {

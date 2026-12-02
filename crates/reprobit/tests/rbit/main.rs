@@ -17,6 +17,8 @@ mod behave;
 #[cfg(unix)]
 mod build;
 mod errors;
+#[cfg(unix)]
+mod flags;
 mod locate;
 mod mcp;
 #[cfg(unix)]

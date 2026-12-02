@@ -175,7 +175,7 @@ pub(crate) fn grind(
             outcome.stop = None;
             break;
         }
-        if let Some(stop) = meter.record(distance(&reference, &built, symbol)) {
+        if let Some(stop) = meter.record(score::distance(&reference, &built, symbol)) {
             outcome.stop = Some(stop);
             break;
         }
@@ -198,25 +198,8 @@ fn save(loaded: &Loaded, step_id: &str, symbol: &str, found: &Match) -> Result<(
     Ok(())
 }
 
-/// How far `symbol` in `built` is from `reference`: the instruction distance on x86, else the
-/// share of bytes that differ, in hundredths of a percent.
-fn distance(reference: &[u8], built: &[u8], symbol: &str) -> Option<u64> {
-    let summary = score::score(reference, built, &[symbol.to_owned()]).ok()?;
-    let scored = summary.symbols.first()?;
-    scored.distance.or_else(|| {
-        let differing = (100.0 - scored.matching_percent) * 100.0;
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a share from 0 to 10000 fits a u64"
-        )]
-        let differing = differing.round() as u64;
-        Some(differing)
-    })
-}
-
 /// The reference object to grind against: the one given, else the step's `reference-object`.
-fn reference_of<'a>(step: &'a Step, given: Option<&'a Path>) -> Result<&'a Path> {
+pub(crate) fn reference_of<'a>(step: &'a Step, given: Option<&'a Path>) -> Result<&'a Path> {
     match (given, step.reference_object.as_deref()) {
         (Some(path), _) => Ok(path),
         (None, Some(named)) => Ok(Path::new(named)),

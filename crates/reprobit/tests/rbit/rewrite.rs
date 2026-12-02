@@ -75,16 +75,16 @@ fn i386_object(
 
 /// `push esi; push edi; mov esi, [esp+12]; mov edi, esi; add edi, 1;
 /// mov eax, edi; pop edi; pop esi; ret`
-const SAVES_ESI_FIRST: &[u8] = &[
+pub(crate) const SAVES_ESI_FIRST: &[u8] = &[
     0x56, 0x57, 0x8b, 0x74, 0x24, 0x0c, 0x8b, 0xfe, 0x83, 0xc7, 0x01, 0x8b, 0xc7, 0x5f, 0x5e, 0xc3,
 ];
 /// The same function with `esi` and `edi` exchanged.
-const SAVES_EDI_FIRST: &[u8] = &[
+pub(crate) const SAVES_EDI_FIRST: &[u8] = &[
     0x57, 0x56, 0x8b, 0x7c, 0x24, 0x0c, 0x8b, 0xf7, 0x83, 0xc6, 0x01, 0x8b, 0xc6, 0x5e, 0x5f, 0xc3,
 ];
 
 /// A COFF object whose only function, `_f`, is `code`.
-fn coff_function(code: &[u8]) -> Vec<u8> {
+pub(crate) fn coff_function(code: &[u8]) -> Vec<u8> {
     i386_object(BinaryFormat::Coff, &[("_f", code)], Vec::new())
 }
 

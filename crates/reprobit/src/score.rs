@@ -135,6 +135,23 @@ pub(crate) fn score(reference: &[u8], built: &[u8], symbols: &[String]) -> Resul
     Ok(total(scored))
 }
 
+/// How far `symbol` in `built` is from `reference`: the instruction distance on x86, else the
+/// share of bytes that differ, in hundredths of a percent.
+pub(crate) fn distance(reference: &[u8], built: &[u8], symbol: &str) -> Option<u64> {
+    let summary = score(reference, built, &[symbol.to_owned()]).ok()?;
+    let scored = summary.symbols.first()?;
+    scored.distance.or_else(|| {
+        let differing = (100.0 - scored.matching_percent) * 100.0;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a share from 0 to 10000 fits a u64"
+        )]
+        let differing = differing.round() as u64;
+        Some(differing)
+    })
+}
+
 /// Grades the functions `built` defines that `map` places in the linked binary
 /// `image`, each against the bytes carved at its address. `symbols` narrows them
 /// when not empty. A function the map omits is not graded.

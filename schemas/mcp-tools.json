@@ -273,6 +273,58 @@
   },
   {
     "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Sweep a compile step's flags one change at a time until one function matches; reports the change, saves nothing.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "flag": {
+          "description": "Flags to try adding; default a built-in list.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "description": "Most changes past the step as it is; default 64.",
+          "type": "integer"
+        },
+        "reference_object": {
+          "description": "Reference object path; default the step's reference-object.",
+          "type": "string"
+        },
+        "stall": {
+          "description": "Most changes in a row that do not lower the distance; default 32.",
+          "type": "integer"
+        },
+        "step": {
+          "description": "Compile step id.",
+          "type": "string"
+        },
+        "symbol": {
+          "description": "Function symbol.",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Most seconds; default 600.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "name": "flags"
+  },
+  {
+    "annotations": {
       "readOnlyHint": true
     },
     "description": "The functions worth a worker's time next: twins of matched functions, then near misses, then the rest, each with its reason and attempts left.",

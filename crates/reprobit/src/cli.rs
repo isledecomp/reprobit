@@ -108,19 +108,15 @@ pub(crate) enum Command {
         /// Families to try: shape, pad, forward, extern, registers, or an add-on id. Default: all.
         #[arg(long = "family")]
         families: Vec<String>,
-        /// Most candidates to compile past the current one.
-        #[arg(long, default_value_t = 64)]
-        limit: usize,
-        /// Most candidates in a row that do not lower the best instruction distance.
-        #[arg(long, default_value_t = 32)]
-        stall: usize,
-        /// Most seconds to search.
-        #[arg(long, default_value_t = 600)]
-        timeout: u64,
+        #[command(flatten)]
+        limits: LimitArgs,
         /// Save the match into reprobit.toml.
         #[arg(long)]
         accept: bool,
     },
+    /// Sweep a compile step's flags one change at a time until one function matches its
+    /// reference object. Reports the change; saves nothing.
+    Flags(project::FlagArgs),
     /// Grade each function of a built object against its reference object: exact, reloc
     /// (only relocation targets differ), different, or missing. With no objects, grade
     /// every step that names a reference-object.
@@ -289,6 +285,31 @@ pub(crate) enum Command {
     },
 }
 
+/// The limits of a search loop, such as grind or the flag sweep.
+#[derive(Debug, Clone, Copy, clap::Args)]
+pub(crate) struct LimitArgs {
+    /// Most compiles past the step as it is.
+    #[arg(long, default_value_t = 64)]
+    limit: usize,
+    /// Most compiles in a row that do not lower the best instruction distance.
+    #[arg(long, default_value_t = 32)]
+    stall: usize,
+    /// Most seconds to search.
+    #[arg(long, default_value_t = 600)]
+    timeout: u64,
+}
+
+impl From<LimitArgs> for crate::limits::Limits {
+    /// The step as it is compiles once before the `limit` changes.
+    fn from(args: LimitArgs) -> Self {
+        Self {
+            attempts: args.limit.saturating_add(1),
+            stall: args.stall,
+            timeout: args.timeout,
+        }
+    }
+}
+
 /// A command's result.
 #[derive(Debug)]
 pub(crate) struct Outcome {
@@ -339,6 +360,7 @@ impl Command {
             | Self::Behave { dir, .. }
             | Self::Objdiff { dir }
             | Self::Import { dir, .. } => Some(dir.clone()),
+            Self::Flags(args) => Some(args.dir.clone()),
             Self::Tool(ToolCommand::Install { .. } | ToolCommand::Run { .. }) => {
                 Some(PathBuf::from("."))
             }
@@ -376,9 +398,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
             symbol,
             reference_object,
             families,
-            limit,
-            stall,
-            timeout,
+            limits,
             accept,
         } => {
             let search = project::Search {
@@ -386,15 +406,12 @@ fn dispatch(command: Command) -> Result<Outcome> {
                 symbol,
                 reference_object,
                 families,
-                limits: crate::limits::Limits {
-                    attempts: limit.saturating_add(1),
-                    stall,
-                    timeout,
-                },
+                limits: limits.into(),
                 accept,
             };
             project::grind(&dir, &search)
         }
+        Command::Flags(args) => project::flags(&args),
         Command::Score {
             objects,
             dir,
