@@ -352,6 +352,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "attempts": {
+          "description": "Attempts allowed in all; raise to hand on a stopped function.",
+          "type": "integer"
+        },
         "dir": {
           "description": "Absolute project path; default: the server's working directory.",
           "type": "string"
@@ -359,6 +363,10 @@
         "name": {
           "description": "The function; default the first one triage lists that no claim holds.",
           "type": "string"
+        },
+        "stall": {
+          "description": "Attempts in a row without progress before a stop.",
+          "type": "integer"
         },
         "timeout": {
           "description": "Seconds the claim holds.",

@@ -1,4 +1,4 @@
-//! WORK-1 to WORK-5: a worker claims a function, gets its context, and submits source for
+//! WORK-1 to WORK-8: a worker claims a function, gets its context, and submits source for
 //! a typed verdict.
 
 use std::fs;
@@ -243,4 +243,72 @@ fn work_6_the_loop_runs_over_mcp() {
     assert_eq!(held["name"], "_near");
     assert_eq!(judged["verdict"], "exact");
     assert!(listed["functions"].is_array(), "{listed}");
+}
+
+/// `count` attempts at `_near`, each lower than the last, so none stalls.
+fn falling(count: u64) -> Vec<Value> {
+    (0..count)
+        .map(|at| json!({"unit": "compile.main", "name": "_near", "verdict": "different", "distance": 100 - at}))
+        .collect()
+}
+
+#[test]
+fn work_7_a_stop_after_a_near_miss_routes_to_the_permuter() {
+    let world = built_world();
+    log(&world, &falling(24));
+    let held = claim(&world, &["--name", "_near"]);
+    let near = object(&[("_near", TWO, None)]);
+    assert_eq!(verdict(&submit(&world, &held, &near)), "near");
+
+    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+
+    assert_eq!(verdict(&run), "stop");
+    assert_eq!(run.json["next"], "permute", "{}", run.json);
+    assert_eq!(run.json["best"]["distance"], 1, "{}", run.json);
+    let saved = run.json["best"]["source"].as_str().expect("best source");
+    assert_eq!(fs::read(saved).expect("saved source"), near);
+}
+
+#[test]
+fn work_7_a_stop_far_from_the_reference_escalates() {
+    let world = built_world();
+    let at = |distance: u64| json!({"unit": "compile.main", "name": "_near", "verdict": "different", "distance": distance});
+    log(&world, &(50..75).map(at).collect::<Vec<_>>());
+    let held = claim(&world, &["--name", "_near"]);
+
+    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+
+    assert_eq!(verdict(&run), "stop");
+    assert_eq!(run.json["next"], "escalate", "{}", run.json);
+    assert_eq!(run.json["best"]["distance"], 50, "{}", run.json);
+    assert_eq!(run.json["best"]["source"], Value::Null, "{}", run.json);
+}
+
+#[test]
+fn work_8_a_lead_raises_the_attempt_budget() {
+    let world = built_world();
+    log(&world, &falling(25));
+    let held = claim(&world, &["--name", "_near", "--attempts", "30"]);
+
+    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+
+    assert_eq!(
+        held["budget"],
+        json!({"attempts": 25, "limit": 30, "left": 5})
+    );
+    assert_eq!(verdict(&run), "exact");
+}
+
+#[test]
+fn work_8_a_lead_raises_the_stall_limit() {
+    let world = built_world();
+    let at = |distance: u64| json!({"unit": "compile.main", "name": "_near", "distance": distance});
+    let mut lines = vec![at(5)];
+    lines.extend([6; 8].map(at));
+    log(&world, &lines);
+    let held = claim(&world, &["--name", "_near", "--stall", "20"]);
+
+    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+
+    assert_eq!(verdict(&run), "exact");
 }

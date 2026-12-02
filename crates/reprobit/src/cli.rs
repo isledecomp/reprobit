@@ -196,20 +196,7 @@ pub(crate) enum Command {
     },
     /// Claim the next function triage lists, or the one named, and print its context: source,
     /// reference assembly, data, callers, twin, and earlier attempts. Claims never collide.
-    Claim {
-        /// Project directory.
-        #[arg(default_value = ".")]
-        dir: PathBuf,
-        /// The function's unit (compile step id); default any unit.
-        #[arg(long)]
-        unit: Option<String>,
-        /// The function to claim; default the first one triage lists that no claim holds.
-        #[arg(long)]
-        name: Option<String>,
-        /// Seconds the claim holds before another worker may take the function.
-        #[arg(long, default_value_t = crate::work::TIMEOUT)]
-        timeout: u64,
-    },
+    Claim(work::ClaimArgs),
     /// Compile a source for a claimed function in a stage of the claim's own and print the
     /// verdict: exact, reloc, near, different, missing, error, repeat, or stop.
     Submit {
@@ -443,19 +430,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
         } => locate::locate(&binary, &libraries, all),
         Command::Scan { binary, min, limit } => scan::scan(&binary, min, limit),
         Command::Triage { dir, limit } => work::triage(&Loaded::open(&dir)?, limit),
-        Command::Claim {
-            dir,
-            unit,
-            name,
-            timeout,
-        } => work::claim(
-            &Loaded::open(&dir)?,
-            &work::Wanted {
-                unit,
-                name,
-                timeout,
-            },
-        ),
+        Command::Claim(args) => work::claim(&args),
         Command::Submit { dir, claim, source } => {
             work::submit(&Loaded::open(&dir)?, &claim, &source)
         }

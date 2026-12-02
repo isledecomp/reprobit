@@ -94,3 +94,27 @@ The MCP server serves `triage`, `claim` and `submit`, each replying with the JSO
 Given a built unit with `_near` one immediate off
 When an MCP session calls `claim` with `name` `_near`, and another calls `submit` with that claim and a source that builds it exactly
 Then the claim reply names `_near` and the submit reply's `verdict` is `exact`
+
+## WORK-7 A Stop Names the Next Route
+
+A `stop` verdict carries `next`, `permute` when the function's best logged attempt was a near miss and `escalate`, a hand-off to a stronger model, otherwise, and `best` with that attempt's `distance` and its saved `source`, so the next worker starts from the best draft.
+
+Given a function with 24 logged attempts, each closer than the last, and a submission that builds it one immediate off
+When another source is submitted for it
+Then the verdict is `stop` with `next` `permute`, `best.distance` 1, and `best.source` a file holding the near-miss source
+
+Given a function whose 25 logged attempts were all `different` at distance 50 or more
+When a source is submitted for it
+Then the verdict is `stop` with `next` `escalate` and `best.distance` 50
+
+## WORK-8 A Lead Raises a Claim's Limits
+
+`rbit claim --attempts N --stall M` gives the claim those limits in place of 25 and 8, so a lead hands a stopped function to a stronger model with more room, and the claim's `budget` reports them.
+
+Given a function with 25 logged attempts, each closer than the last
+When `rbit claim --name _near --attempts 30` runs and a source that builds it exactly is submitted
+Then the claim's `budget` is `{attempts: 25, limit: 30, left: 5}` and the verdict is `exact`
+
+Given a function whose log stalled for 8 attempts
+When `rbit claim --name _near --stall 20` runs and a source that builds it exactly is submitted
+Then the verdict is `exact`

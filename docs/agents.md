@@ -18,6 +18,14 @@ runs counts against the limits, since its `compile.sh` builds through `rbit`. An
 `found` only when `rbit` rebuilds it to the reference bytes, so a permuter score of 0 alone
 proves nothing.
 
+Workers run `rbit triage`, `rbit claim` and `rbit submit --claim ID --source FILE`.
+`submit` answers with a typed `verdict`: `exact`, `reloc`, `near` or `different` with
+`distance`, `repeat`, `error`, or `stop` once the claim's attempts, stall or time run out.
+A `stop` names where the function goes next in `next`: `permute` when its best attempt was
+a near miss, and `escalate`, a hand-off to a stronger model, otherwise. `best` gives that
+attempt's `distance` and its kept `source`, so the next worker starts from it. The lead
+raises a claim's limits with `rbit claim --attempts N --stall M --timeout SECONDS`.
+
 ## Skills
 
 The skills live in [`plugins/reprobit/skills/`](../plugins/reprobit/skills) and use only
@@ -186,7 +194,7 @@ lets approve read-only tools alone.
 | Any other | `{"command": "rbit", "args": ["mcp"]}` in its MCP settings |
 
 The plugin starts `rbit mcp --tools status,setup,build,diff,verify,score,grind,locate,tool_list,triage,claim,submit`:
-the project loop and the worker loop in 6,110 bytes of tool list, against 10,444 bytes for all 22 tools. `--tools`
+the project loop and the worker loop in 6,311 bytes of tool list, against 10,645 bytes for all 22 tools. `--tools`
 names any subset; an unknown name stops the server with exit 2 and the list of tools.
 
 `rbit mcp` serves the commands as MCP tools over stdio, one JSON-RPC message per line. It
@@ -202,6 +210,7 @@ line and returns that command's JSON once, as compact text.
 | `space`, `gc` | `rbit space` and `rbit gc` with `dir`, `keep_days`, and for `gc` `images` and `dry_run` |
 | `grind` | `rbit grind` with `step`, `symbol`, `reference_object`, `family`, `limit`, `stall`, `timeout`, `accept` |
 | `flags` | `rbit flags` with `step`, `symbol`, `reference_object`, `flag`, `limit`, `stall`, `timeout`: one flag change per compile, reported and never saved |
+| `triage`, `claim`, `submit` | The worker loop; `claim` takes `unit`, `name`, `timeout`, `attempts` and `stall` |
 | `tool_list`, `tool_info`, `tool_install`, `tool_remove` | The catalog commands |
 | `schema` | `rbit schema project` or `catalog` |
 

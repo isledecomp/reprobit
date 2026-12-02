@@ -299,6 +299,20 @@ pub(super) const TOOLS: &[Spec] = &[
                 false,
                 "Seconds the claim holds.",
             ),
+            (
+                "attempts",
+                Arg::Flag,
+                "integer",
+                false,
+                "Attempts allowed in all; raise to hand on a stopped function.",
+            ),
+            (
+                "stall",
+                Arg::Flag,
+                "integer",
+                false,
+                "Attempts in a row without progress before a stop.",
+            ),
         ],
     ),
     (

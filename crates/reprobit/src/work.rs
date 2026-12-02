@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::digest;
+use crate::limits::Limits;
 
 /// Attempts a function gets before triage stops offering it.
 pub(crate) const ATTEMPTS: usize = 25;
@@ -89,6 +90,18 @@ pub(crate) fn stalled(lines: &[Value]) -> usize {
     since
 }
 
+/// Where a submitted source with SHA-256 `hash` is kept.
+pub(crate) fn kept(state: &Path, hash: &str) -> PathBuf {
+    state.join("work").join("sources").join(hash)
+}
+
+/// Keeps a submitted source under its SHA-256 `hash`, so a later worker can start from it.
+pub(crate) fn keep(state: &Path, hash: &str, text: &[u8]) -> Result<()> {
+    let path = kept(state, hash);
+    fs::create_dir_all(path.parent().context("sources directory")?)?;
+    fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))
+}
+
 /// Seconds since the Unix epoch.
 pub(crate) fn now() -> u64 {
     SystemTime::now()
@@ -103,6 +116,22 @@ pub(crate) struct Claim {
     pub(crate) key: Key,
     /// The Unix time after which another worker may take the function.
     pub(crate) expires: u64,
+    /// Attempts the function may have logged before a submission stops.
+    #[serde(default = "attempts_default")]
+    pub(crate) attempts: usize,
+    /// Attempts in a row without a lower distance before a submission stops.
+    #[serde(default = "stall_default")]
+    pub(crate) stall: usize,
+}
+
+/// The limit of a claim written before claims carried their own.
+const fn attempts_default() -> usize {
+    ATTEMPTS
+}
+
+/// The stall of a claim written before claims carried their own.
+const fn stall_default() -> usize {
+    STALL
 }
 
 /// The directory holding `key`'s claims.
@@ -141,9 +170,9 @@ fn read(path: &Path) -> Result<Claim> {
     serde_json::from_str(&text).with_context(|| format!("{} is invalid", path.display()))
 }
 
-/// Claims `key` for `timeout` seconds, returning its id, or `None` when a live claim holds
-/// it or another worker took it first.
-pub(crate) fn take(state: &Path, key: &Key, timeout: u64) -> Result<Option<String>> {
+/// Claims `key` for `limits.timeout` seconds, with its attempt and stall limits, returning
+/// its id, or `None` when a live claim holds it or another worker took it first.
+pub(crate) fn take(state: &Path, key: &Key, limits: Limits) -> Result<Option<String>> {
     let dir = claims(state, key);
     let number = match newest(&dir)? {
         Some((_, true)) => return Ok(None),
@@ -154,7 +183,9 @@ pub(crate) fn take(state: &Path, key: &Key, timeout: u64) -> Result<Option<Strin
     let path = dir.join(number.to_string());
     let claim = Claim {
         key: key.clone(),
-        expires: now().saturating_add(timeout),
+        expires: now().saturating_add(limits.timeout),
+        attempts: limits.attempts,
+        stall: limits.stall,
     };
     // Written whole beside it, then linked into place: the link fails when another worker
     // took the number first, and a reader never sees a half-written claim.

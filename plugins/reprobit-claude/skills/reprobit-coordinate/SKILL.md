@@ -17,7 +17,9 @@ of large functions took 2 to 4.5 hours and matched none, because nothing capped 
 3. A job is one source file and 1 to 4 functions in it.
 4. Functions over 0x400 bytes go to the strongest model you have, or get split into parts.
 5. Drafts that stayed at the same `N` after a job go to the permuter
-   (`rbit permute`) instead of another worker.
+   (`rbit permute`) instead of another worker. A worker's `submit` that ends in `stop`
+   names the route in `next`: `permute` for a near miss, `escalate` for a stronger model,
+   and `best.source` is the draft to start from.
 6. Before writing a function, look for a matched one with the same instructions apart from
    addresses (a twin). Copy its source and score; twins are the cheapest matches.
 
@@ -70,7 +72,8 @@ decompilations refuse AI-written code; then keep the work local and tell the use
 - On a $20 plan, run 1 worker at a time on the cheaper model and keep the lead's own context
   small; on higher plans raise to 3.
 - Workers on a cheap model handle drafts with low `N` and functions under 0x400 bytes.
-  Escalate a function to the strong model after one cheap job left it unchanged.
+  Escalate a function to the strong model after one cheap job left it unchanged, with a
+  new claim that raises its limits: `rbit claim --name F --attempts 40 --stall 12`.
 
 ## Progress
 

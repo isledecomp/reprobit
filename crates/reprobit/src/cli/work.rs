@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde::Serialize;
@@ -14,6 +14,7 @@ use super::Outcome;
 use super::score::{graded, one, symbol_map};
 use crate::binary::{self, Function};
 use crate::catalog::Catalog;
+use crate::limits::Limits;
 use crate::project::{Loaded, Step};
 use crate::score::{self, Grade, Scored, Twin};
 use crate::work::{self, Key};
@@ -77,11 +78,11 @@ fn reason(item: &Scored) -> Reason {
     }
 }
 
-fn budget(attempts: usize) -> Budget {
+fn budget(attempts: usize, limit: usize) -> Budget {
     Budget {
         attempts,
-        limit: work::ATTEMPTS,
-        left: work::ATTEMPTS.saturating_sub(attempts),
+        limit,
+        left: limit.saturating_sub(attempts),
     }
 }
 
@@ -100,7 +101,7 @@ fn entries(loaded: &Loaded) -> Result<(Vec<Entry>, usize)> {
             unit: item.unit.clone().unwrap_or_default(),
             name: item.name.clone(),
         };
-        let budget = budget(spent.get(&key).map_or(0, Vec::len));
+        let budget = budget(spent.get(&key).map_or(0, Vec::len), work::ATTEMPTS);
         if budget.left == 0 {
             stopped += 1;
             continue;
@@ -154,13 +155,41 @@ pub(super) fn triage(loaded: &Loaded, limit: usize) -> Result<Outcome> {
 }
 
 /// What `rbit claim` asks for.
-pub(super) struct Wanted {
-    pub(super) unit: Option<String>,
-    pub(super) name: Option<String>,
-    pub(super) timeout: u64,
+#[derive(Debug, clap::Args)]
+pub(crate) struct ClaimArgs {
+    /// Project directory.
+    #[arg(default_value = ".")]
+    dir: PathBuf,
+    /// The function's unit (compile step id); default any unit.
+    #[arg(long)]
+    unit: Option<String>,
+    /// The function to claim; default the first one triage lists that no claim holds.
+    #[arg(long)]
+    name: Option<String>,
+    /// Seconds the claim holds before another worker may take the function.
+    #[arg(long, default_value_t = work::TIMEOUT)]
+    timeout: u64,
+    /// Attempts the function may have logged in all before a submission stops; a lead
+    /// raises it to hand a stopped function on.
+    #[arg(long, default_value_t = work::ATTEMPTS)]
+    attempts: usize,
+    /// Attempts in a row without a lower distance before a submission stops.
+    #[arg(long, default_value_t = work::STALL)]
+    stall: usize,
 }
 
-pub(super) fn claim(loaded: &Loaded, wanted: &Wanted) -> Result<Outcome> {
+impl ClaimArgs {
+    fn limits(&self) -> Limits {
+        Limits {
+            attempts: self.attempts,
+            stall: self.stall,
+            timeout: self.timeout,
+        }
+    }
+}
+
+pub(super) fn claim(wanted: &ClaimArgs) -> Result<Outcome> {
+    let loaded = &Loaded::open(&wanted.dir)?;
     let state = loaded.state();
     let (entries, _) = entries(loaded)?;
     let picked = match &wanted.name {
@@ -175,7 +204,7 @@ pub(super) fn claim(loaded: &Loaded, wanted: &Wanted) -> Result<Outcome> {
                 .into(),
         });
     };
-    let context = context(loaded, &key, entry.as_ref())?;
+    let context = context(loaded, &key, entry.as_ref(), wanted.attempts)?;
     let text = format!(
         "Claimed {}: {} as {id}; submit with `rbit submit --claim {id} --source FILE`\n",
         key.unit, key.name
@@ -194,7 +223,7 @@ pub(super) fn claim(loaded: &Loaded, wanted: &Wanted) -> Result<Outcome> {
 /// A claim on `name`, with its triage entry when it has one.
 fn named(
     loaded: &Loaded,
-    wanted: &Wanted,
+    wanted: &ClaimArgs,
     name: &str,
     entries: &[Entry],
 ) -> Result<Option<(String, Key, Option<Entry>)>> {
@@ -207,7 +236,7 @@ fn named(
         name: name.to_owned(),
     };
     Ok(
-        work::take(&loaded.state(), &key, wanted.timeout)?.map(|id| {
+        work::take(&loaded.state(), &key, wanted.limits())?.map(|id| {
             let entry = entries.iter().find(|entry| entry.key() == key).cloned();
             (id, key, entry)
         }),
@@ -217,7 +246,7 @@ fn named(
 /// A claim on the first of `entries`, in `wanted.unit` if given, that no claim holds.
 fn next(
     state: &Path,
-    wanted: &Wanted,
+    wanted: &ClaimArgs,
     entries: &[Entry],
 ) -> Result<Option<(String, Key, Option<Entry>)>> {
     let open = entries.iter().filter(|entry| {
@@ -232,7 +261,7 @@ fn next(
             continue;
         }
         // Another worker may take it between the check and the claim; then try the next.
-        if let Some(id) = work::take(state, &key, wanted.timeout)? {
+        if let Some(id) = work::take(state, &key, wanted.limits())? {
             return Ok(Some((id, key, Some(entry.clone()))));
         }
     }
@@ -273,7 +302,7 @@ fn source_of(step: &Step) -> Option<&str> {
 }
 
 /// What a worker needs to start on `key`.
-fn context(loaded: &Loaded, key: &Key, entry: Option<&Entry>) -> Result<Value> {
+fn context(loaded: &Loaded, key: &Key, entry: Option<&Entry>, limit: usize) -> Result<Value> {
     let step = loaded.step(&key.unit)?;
     let (reference, callers, bitness) = reference(loaded, step, &key.name)?;
     let assembly = reference
@@ -307,7 +336,7 @@ fn context(loaded: &Loaded, key: &Key, entry: Option<&Entry>) -> Result<Value> {
         "data": data,
         "callers": callers,
         "twin": twin,
-        "budget": budget(attempts.len()),
+        "budget": budget(attempts.len(), limit),
         "attempts": attempts,
         "grade": entry.map(|entry| entry.grade),
         "distance": entry.and_then(|entry| entry.distance),
@@ -394,18 +423,27 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
     let lines = work::attempts(&state)?.remove(&key).unwrap_or_default();
     let stop = if work::now() >= claim.expires {
         Some("timeout")
-    } else if lines.len() >= work::ATTEMPTS {
+    } else if lines.len() >= claim.attempts {
         Some("budget")
-    } else if work::stalled(&lines) >= work::STALL {
+    } else if work::stalled(&lines) >= claim.stall {
         Some("stall")
     } else {
         None
     };
     if let Some(reason) = stop {
         work::close(&state, id)?;
+        let (next, best) = route(&state, &lines);
         return Ok(verdict(
-            json!({ "verdict": "stop", "reason": reason, "attempts": lines.len() }),
-            format!("STOP {}: {reason}; finish it as a draft\n", key.name),
+            json!({ "verdict": "stop", "reason": reason, "attempts": lines.len(), "next": next, "best": best }),
+            format!(
+                "STOP {}: {reason}; finish it as a draft, then {}\n",
+                key.name,
+                if next == "permute" {
+                    "run `rbit permute` on the best source"
+                } else {
+                    "hand it to a stronger model with `rbit claim --attempts`"
+                }
+            ),
         ));
     }
     let text = read(source)?;
@@ -417,6 +455,7 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
         ));
     }
     let file = source_of(&step).with_context(|| format!("step {} reads no source", step.id))?;
+    work::keep(&state, &hash, &text)?;
     let object = step.object()?.to_owned();
     let catalog = Catalog::load()?;
     let compiler = build::compiler(loaded, &catalog)?;
@@ -467,6 +506,31 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
             .map_or_else(String::new, |distance| format!(", distance {distance}"))
     );
     Ok(verdict(json, text))
+}
+
+/// Where a stopped function goes next, `permute` after a near miss and `escalate`
+/// otherwise, and its best attempt: the lowest distance logged, with its kept source.
+fn route(state: &Path, lines: &[Value]) -> (&'static str, Value) {
+    let Some(best) = lines
+        .iter()
+        .filter(|line| line["distance"].is_u64())
+        .min_by_key(|line| line["distance"].as_u64())
+    else {
+        return ("escalate", Value::Null);
+    };
+    let next = if best["verdict"] == "near" {
+        "permute"
+    } else {
+        "escalate"
+    };
+    let source = best["source"]
+        .as_str()
+        .map(|hash| work::kept(state, hash))
+        .filter(|path| path.is_file());
+    (
+        next,
+        json!({ "distance": best["distance"], "source": source }),
+    )
 }
 
 fn verdict(json: Value, text: String) -> Outcome {
