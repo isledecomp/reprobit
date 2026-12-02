@@ -15,6 +15,10 @@ Given a script that defines a function `propose` returning `{ { "schedule" } }`
 When the host loads it and calls `propose`
 Then the call returns that table as JSON
 
+Given an installed add-on whose `init.lua` hashes to something other than the catalog's pin
+When the host reads the script
+Then it is refused naming both digests, and nothing runs
+
 ## ADDON-2 The Sandbox Has No Way Out
 
 A script sees no `io`, `os`, `debug`, `package` or `require`, no `load`, `loadfile` or `dofile`, and no `string.dump`, so it can neither touch files nor run bytecode.

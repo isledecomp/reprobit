@@ -13,6 +13,7 @@
 //!   catalog entry sets `equivalent`, prints whether it proves `symbol` in
 //!   the built object computes what the reference's does.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
@@ -20,9 +21,9 @@ use anyhow::{Context, Result, ensure};
 use reprobit_common::addon::{EQUIVALENT, PROPOSE, REWRITE};
 use serde::Deserialize;
 
-use crate::catalog::Catalog;
+use crate::catalog::{Catalog, Tool};
 use crate::project::Loaded;
-use crate::tools;
+use crate::{digest, tools};
 
 #[cfg_attr(
     not(test),
@@ -32,6 +33,41 @@ use crate::tools;
     )
 )]
 mod lua;
+
+/// The file an add-on's script must be.
+const ENTRY: &str = "init.lua";
+
+/// The source of the add-on `tool` installed at `root`, once it hashes to the catalog's pin.
+///
+/// # Errors
+///
+/// When the catalog entry names no `init.lua` or no pin for it, the script cannot
+/// be read, or its SHA-256 differs from the pin.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "grind reads the script through this once it runs in-process"
+    )
+)]
+fn read_script(tool: &Tool, root: &Path) -> Result<Vec<u8>> {
+    ensure!(
+        tool.entry.as_deref() == Some(ENTRY),
+        "the add-on's catalog entry must set entry = \"{ENTRY}\""
+    );
+    let pin = tool
+        .verify
+        .get(ENTRY)
+        .with_context(|| format!("the add-on's catalog entry has no SHA-256 pin for {ENTRY}"))?;
+    let path = root.join(ENTRY);
+    let source = fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?;
+    let actual = digest::bytes(&source);
+    ensure!(
+        actual == *pin,
+        "{ENTRY} has SHA-256 {actual}, but the catalog pins {pin}"
+    );
+    Ok(source)
+}
 
 /// An installed add-on the project lists.
 pub(crate) struct Addon {
@@ -156,3 +192,6 @@ impl Addon {
         Ok(output)
     }
 }
+
+#[cfg(test)]
+mod tests;

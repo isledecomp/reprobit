@@ -238,6 +238,14 @@
           },
           "default": {}
         },
+        "entry": {
+          "description": "The script an `addon` runs, relative to its install, always `init.lua`. Its\n`verify` entry pins the script's SHA-256.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "env": {
           "description": "Environment for the tool's commands, with the placeholders a step's\n`env` takes, such as `${TOOLCHAIN}` and `${TEMP}`.",
           "type": "object",

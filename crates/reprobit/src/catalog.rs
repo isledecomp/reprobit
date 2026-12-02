@@ -61,6 +61,10 @@ pub(crate) struct Tool {
     /// Command names mapped to paths inside the install.
     #[serde(default)]
     pub(crate) bin: BTreeMap<String, String>,
+    /// The script an `addon` runs, relative to its install, always `init.lua`. Its
+    /// `verify` entry pins the script's SHA-256.
+    #[serde(default)]
+    pub(crate) entry: Option<String>,
     /// An add-on that answers `equivalent`, which `rbit verify` then asks about each
     /// function that does not match; add-ons released before the command leave it unset.
     #[serde(default)]
