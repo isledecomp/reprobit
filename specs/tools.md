@@ -19,3 +19,24 @@ A tool with no `bin` map, run without a command name, fails and names the files 
 Given an install whose only executable is `bin/tool.exe` and whose catalog entry has no `bin` map
 When `rbit tool which` names no command
 Then it exits 2 and the error names `tool.exe`
+
+## TOOLS-3 A Tool That Needs a Runner Runs from the Command Line
+
+`rbit tool run <tool> [args...]` runs a tool that does not run on the host through the runner a project step would use for it (the `runner` of the `reprobit.toml` in the current directory, else `auto`), staged like a step: the tool is the toolchain, the current directory is the working directory, and the files the run writes there are written back to the current directory; a tool that runs on the host runs natively with the real current directory.
+
+Given a tool with `runs = "linux-x86_64"`, `runner = "docker"`, and a file `main.c` in the current directory
+When `rbit --json tool run second:cc main.c out.o` runs
+Then a container starts with the tool's install mounted as the toolchain
+And the container was given `main.c`
+And the `out.o` the run wrote is in the current directory
+
+## TOOLS-4 A Staged Run Sees Only the Files It Is Given
+
+A staged `rbit tool run` gives the run only the files and directories its arguments name inside the current directory, plus the project's header files when the current directory holds a `reprobit.toml`; it refuses, before starting anything, an argument that names an existing path outside the current directory (absolute, through `..`, or through a link), an argument that climbs out of it with `..`, or a target's reference binary, and passes any other argument that names no file on unchanged (an output name or a switch).
+
+Given a staged tool, a `sibling.c` next to `main.c` that no argument names, and a file outside the current directory
+When `rbit --json tool run second:cc main.c ../outside.c` runs
+Then it exits 2 and the error names `../outside.c`
+And no container started
+When `rbit --json tool run second:cc main.c` runs
+Then the container was not given `sibling.c`

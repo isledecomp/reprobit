@@ -140,7 +140,13 @@ fn build_7_a_second_tool_runs_in_its_own_container() {
 }
 
 fn set_up_run(world: &World) {
-    world.edit("reprobit.toml", &project("", ""));
+    world.edit(
+        "reprobit.toml",
+        &project(
+            "",
+            "[[step]]\nid = \"one\"\nprogram = \"cc\"\nargs = [\"${SOURCE}/main.c\", \"app.bin\"]\ninputs = [\"source/main.c\"]\noutputs = [\"app.bin\"]\n",
+        ),
+    );
     for name in ["main.c", "sibling.c"] {
         fs::write(world.project().join(name), format!("// {name}\n")).expect("file");
     }
