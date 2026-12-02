@@ -24,3 +24,15 @@ Then each line of `proofs/Tests/reorder.cases` holds `schedule::check`'s verdict
 Given `proofs/Tests/reorder.cases`
 When `lake test` runs
 Then `reorderOk` gives every case the verdict the file records, and a changed verdict exits nonzero
+
+## PROOF-3 The Correspondence Checker Agrees With `correspondOk`
+
+`correspond::check` in `reprobit-msvc-4x` computes `σ` as a fixpoint and checks reads and exits; Lean's `correspondOk` computes the same fixpoint over the same points and checks them, and `correspondOk_sound` proves that its acceptance gives `Checked`, the hypothesis of `run_agrees`. A Rust test grades seeded point graphs with `correspond::check` and requires `proofs/Tests/correspond.cases` to hold its verdicts, which `REPROBIT_BLESS=1` rewrites; `lake test` grades every case with `correspondOk` and fails on any verdict that differs.
+
+Given generated graphs with renames, clobbered writes, joins, loops, extra entries and exits
+When the Rust test runs
+Then each case line of `proofs/Tests/correspond.cases` holds `correspond::check`'s verdict, and the file mixes accepted and refused cases
+
+Given `proofs/Tests/correspond.cases`
+When `lake test` runs
+Then `correspondOk` gives every case the recorded verdict, and a changed verdict exits nonzero

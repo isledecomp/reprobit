@@ -3,30 +3,14 @@
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
-use std::path::Path;
 
 use super::{Instruction, Location, check};
+use crate::cases::{Rng, agree, list};
 
 /// Generated cases; enough that each kind of order appears many times.
 const CASES: usize = 400;
 /// Abstract locations a footprint draws from; few, so pairs conflict often.
 const LOCATIONS: u32 = 4;
-
-/// xorshift64, so the cases are the same on every run and platform.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-
-    fn below(&mut self, bound: usize) -> usize {
-        usize::try_from(self.next() % u64::try_from(bound).expect("bound")).expect("index")
-    }
-}
 
 fn footprint(rng: &mut Rng) -> BTreeSet<Location> {
     (0..LOCATIONS)
@@ -64,10 +48,6 @@ fn order(count: usize, rng: &mut Rng) -> Vec<usize> {
     order
 }
 
-fn list(items: impl Iterator<Item = String>) -> String {
-    items.collect::<Vec<_>>().join(",")
-}
-
 fn locations(set: &BTreeSet<Location>) -> String {
     list(set.iter().map(|location| match location {
         Location::Flag(index) => index.to_string(),
@@ -94,7 +74,7 @@ fn cases() -> String {
             text,
             "{} | {footprints} | {}",
             u8::from(check(&instructions, &order).is_ok()),
-            list(order.iter().map(usize::to_string))
+            list(&order)
         )
         .expect("write to a string");
     }
@@ -104,19 +84,5 @@ fn cases() -> String {
 /// PROOF-2: the committed cases hold `check`'s verdicts, for `lake test` to compare.
 #[test]
 fn proof_2_check_verdicts_match_the_cases_lean_replays() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../proofs/Tests/reorder.cases");
-    let generated = cases();
-    let verdicts: Vec<&str> = generated.lines().map(|line| &line[..1]).collect();
-    assert!(
-        verdicts.contains(&"0") && verdicts.contains(&"1"),
-        "the cases need accepted and refused orders"
-    );
-    if std::env::var_os("REPROBIT_BLESS").is_some() {
-        std::fs::write(&path, &generated).expect("write the cases");
-    }
-    let committed = std::fs::read_to_string(&path).expect("proofs/Tests/reorder.cases");
-    assert!(
-        committed == generated,
-        "schedule::check changed a verdict in proofs/Tests/reorder.cases; if intended, rerun with REPROBIT_BLESS=1, then `just lean::test` must still pass"
-    );
+    agree("reorder.cases", &cases());
 }

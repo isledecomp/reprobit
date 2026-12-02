@@ -435,3 +435,6 @@ fn name(location: Location) -> String {
         other => format!("{other:?}"),
     }
 }
+
+#[cfg(test)]
+mod tests;

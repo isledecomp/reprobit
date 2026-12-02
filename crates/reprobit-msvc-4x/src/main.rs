@@ -13,6 +13,8 @@
 //! - `rbit-msvc-4x rewrite <object> region --symbol <name> --rewrite <i,j,…[/i:from:to,…]>`
 //! - `rbit-msvc-4x propose <built> <reference> <name>`
 
+#[cfg(test)]
+mod cases;
 mod coff;
 mod correspond;
 mod exchange;

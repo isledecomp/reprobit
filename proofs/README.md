@@ -18,6 +18,7 @@ catalog's Lean.
 | `ReproBit/Permutation.lean` | `run_equivariant`, `callee_saved` |
 | `ReproBit/Reorder.lean` | `swap_nonconflicting`, `reorder_sound`, `reorderOk_sound` |
 | `ReproBit/Correspondence.lean` | `post_holds`, `run_agrees`, `rename_sound` |
+| `ReproBit/Check.lean` | `correspondOk`, `checks_sound`, `correspondOk_sound` |
 | `ReproBit/Simulation.lean` | `sum_perm`, `sum_flatten`, `op_swap` |
 
 ## Theorem 1: Register Permutation (`crates/reprobit/src/rewrite.rs`)
@@ -130,6 +131,16 @@ each place another section enters; `run_agrees` covers a run from any of
 them. It checks `reads` and `exit`, observing the registers a caller sees at
 a `ret` and all general registers at other exits, a superset of the `ret`
 set, so `Checked` holds with `obs` as the `ret` set.
+
+`correspondOk` in `ReproBit/Check.lean` is the same check over numbered
+points: the fixpoint from identity pairs at the start and each entry, then
+reads, edges and exits. `correspondOk_sound` proves that its acceptance gives
+`Checked` for every program whose points it describes, with only identity
+pairs at the start and each entry, which is what `rename_sound` needs. A
+differential test ties it to `correspond::check` (PROOF-3): the Rust test
+grades 600 seeded point graphs and requires `proofs/Tests/correspond.cases` to
+hold its verdicts, and `lake test` grades them with `correspondOk` and fails
+on any that differ.
 
 `Renamed.Sound` is an obligation on the Rust code, as `Respects` is for
 Theorem 2:
