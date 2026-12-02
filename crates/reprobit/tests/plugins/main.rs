@@ -383,6 +383,7 @@ fn fnscore(log: &[&str], extra: &[&str]) -> (i32, String) {
     )
 }
 
+/// MATCH-1: the scorer refuses an attempt past the function's budget.
 #[test]
 fn match_1_the_scorer_stops_a_function_at_its_budget() {
     let log: Vec<String> = (0..25).map(|at| format!("DIFF {}", 30 - at)).collect();
@@ -396,6 +397,7 @@ fn match_1_the_scorer_stops_a_function_at_its_budget() {
     assert_eq!(code, 2, "{out}");
 }
 
+/// MATCH-2: the scorer refuses an attempt after 8 that did not improve.
 #[test]
 fn match_2_the_scorer_stops_a_stalled_function() {
     let stalled = [
