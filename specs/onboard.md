@@ -41,3 +41,19 @@ Then `splitter` is `dtk` and `config.yml` sets `object: reference/` and the DOL'
 Given a 32-bit x86 PE
 When `rbit onboard` runs
 Then it has no `splitter` and writes neither config
+
+## ONBOARD-4 The Split Runs Through the Catalog
+
+With `--split`, `rbit onboard` installs the splitter from the catalog and runs it in the project directory, `splat split splat.yaml` or `dtk dol split config.yml split`, stopped after `--timeout` seconds, 600 by default; it reports `split` with the tool, the arguments, the exit status and `timed_out`, and a split that fails or runs out of time fails the command while the skeleton stays.
+
+Given a catalog whose `splat` records its arguments and exits 0
+When `rbit onboard game.elf --dir out --split` runs on the PS2 ELF of ONBOARD-1
+Then it succeeds, the tool ran in `out` with `split splat.yaml`, and `split` reports status 0
+
+Given a `splat` that exits 3
+When `rbit onboard --split` runs
+Then it fails with `split` reporting status 3, and `out/reprobit.toml` exists
+
+Given a `splat` that runs longer than `--timeout 1`
+When `rbit onboard --split --timeout 1` runs
+Then it fails with `split` reporting `timed_out`

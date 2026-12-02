@@ -16,7 +16,7 @@ const POLL: Duration = Duration::from_millis(10);
 ///
 /// A write error on stdin counts only when the program succeeded, since a
 /// program that failed may stop reading early and its status says why.
-pub(super) fn run(
+pub(crate) fn run(
     mut command: Command,
     stdin: Option<Vec<u8>>,
     limit: Duration,

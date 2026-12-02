@@ -5,15 +5,20 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use serde_json::json;
+use std::time::Duration;
 
+use serde_json::{Value, json};
+
+use super::Outcome;
 use super::project::ignore_state;
-use super::{Outcome, done};
 use crate::catalog::Catalog;
 use crate::onboard;
 use crate::project::FILE;
+use crate::runner::child;
+use crate::tools;
 
-pub(super) fn onboard(binary: &Path, dir: &Path) -> Result<Outcome> {
+/// Makes `dir` a project for `binary`, then, given a timeout in seconds, splits it.
+pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<Outcome> {
     let manifest = dir.join(FILE);
     if manifest.exists() {
         bail!("{} already exists", manifest.display());
@@ -103,5 +108,42 @@ pub(super) fn onboard(binary: &Path, dir: &Path) -> Result<Outcome> {
     if let Some(splitter) = splitter {
         json["splitter"] = json!(splitter);
     }
-    Ok(done(json, text))
+    let mut ok = true;
+    if let (Some(timeout), Some(tool)) = (split, splitter) {
+        let ran = run_split(tool, dir, timeout)?;
+        ok = ran["status"] == 0 && ran["timed_out"] == false;
+        write!(
+            text,
+            "\nSplit with {tool}: {}",
+            if ok { "done" } else { "failed" }
+        )?;
+        json["split"] = ran;
+    }
+    Ok(Outcome { ok, json, text })
+}
+
+/// Runs `tool`'s split in `dir`, stopped after `timeout` seconds: its arguments, exit status
+/// and whether it ran out of time.
+fn run_split(tool: &str, dir: &Path, timeout: u64) -> Result<Value> {
+    let args: &[&str] = if tool == "dtk" {
+        &["dol", "split", "config.yml", "split"]
+    } else {
+        &["split", "splat.yaml"]
+    };
+    let installed = tools::install(&Catalog::load()?, tool)?;
+    let mut command = tools::launch(&tools::command(&installed, None)?);
+    command.args(args).current_dir(dir);
+    let output = child::run(command, None, Duration::from_secs(timeout))
+        .with_context(|| format!("cannot start {tool}"))?;
+    Ok(json!({
+        "tool": tool,
+        "args": args,
+        "status": output.as_ref().and_then(|output| output.status.code()),
+        "timed_out": output.is_none(),
+        "log": output.map(|output| format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )),
+    }))
 }

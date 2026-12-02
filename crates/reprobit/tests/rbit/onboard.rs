@@ -1,5 +1,6 @@
 //! ONBOARD-1 to ONBOARD-3: `rbit onboard` turns a binary into a project skeleton.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
@@ -200,4 +201,78 @@ fn onboard_3_a_dol_gets_a_dtk_config_and_a_pe_gets_none() {
     let (world, found) = onboard("app.exe", &pe_importing(&["Frobnicate"]));
     assert_eq!(found.get("splitter"), None);
     assert!(!exists(&world, "splat.yaml") && !exists(&world, "config.yml"));
+}
+
+/// A catalog `splat` that writes its arguments to `split.args` in its working directory,
+/// then runs `tail`, a script fragment for the host shell.
+fn fake_splat(world: &World, tail: &str) {
+    let (file, script) = if cfg!(windows) {
+        (
+            "splat.cmd",
+            format!("@echo off\r\necho %*> split.args\r\n{tail}\r\n"),
+        )
+    } else {
+        (
+            "splat",
+            format!("#!/bin/sh\necho \"$@\" > split.args\n{tail}\n"),
+        )
+    };
+    let mirror = world.temp.path().join("mirror").join(file);
+    fs::write(&mirror, &script).expect("script");
+    let catalog = world.temp.path().join("catalog.toml");
+    let mut text = fs::read_to_string(&catalog).expect("catalog");
+    write!(
+        text,
+        "\n[tools.splat]\nkind = \"tool\"\nsummary = \"Records its arguments\"\nversion = \"1\"\nbin = {{ splat = \"{file}\" }}\n\
+         [[tools.splat.get]]\nurl = {url:?}\nsha256 = \"{pin}\"\nas = \"{file}\"\n",
+        url = mirror.display().to_string(),
+        pin = hex::encode(Sha256::digest(script.as_bytes())),
+    )
+    .expect("write to a string");
+    fs::write(&catalog, text).expect("catalog");
+}
+
+/// Runs `rbit onboard game.elf --dir out --split <extra>` with `splat` ending on `tail`.
+fn split(tail: &str, extra: &[&str]) -> (World, super::Run) {
+    let world = World::new();
+    fake_splat(&world, tail);
+    fs::write(world.project().join("game.elf"), ps2_elf()).expect("binary");
+    let mut args = vec!["onboard", "game.elf", "--dir", "out", "--split"];
+    args.extend(extra);
+    let run = world.rbit(&args);
+    (world, run)
+}
+
+#[test]
+fn onboard_4_split_runs_the_catalog_splitter_in_the_project() {
+    let (world, run) = split("exit 0", &[]);
+
+    let found = succeeds(&run);
+    assert_eq!(found["split"]["tool"], "splat");
+    assert_eq!(found["split"]["status"], 0);
+    assert_eq!(found["split"]["timed_out"], false);
+    assert_eq!(read(&world, "split.args").trim(), "split splat.yaml");
+}
+
+#[test]
+fn onboard_4_a_failed_split_fails_and_keeps_the_skeleton() {
+    let (world, run) = split(if cfg!(windows) { "exit /b 3" } else { "exit 3" }, &[]);
+
+    assert_ne!(run.code, 0);
+    assert_eq!(run.json["split"]["status"], 3, "{}", run.json);
+    assert!(exists(&world, "reprobit.toml"));
+}
+
+#[test]
+fn onboard_4_a_split_past_its_timeout_is_stopped() {
+    let wait = if cfg!(windows) {
+        "ping -n 30 127.0.0.1 >nul"
+    } else {
+        "sleep 30"
+    };
+
+    let (_world, run) = split(wait, &["--timeout", "1"]);
+
+    assert_ne!(run.code, 0);
+    assert_eq!(run.json["split"]["timed_out"], true, "{}", run.json);
 }

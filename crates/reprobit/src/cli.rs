@@ -199,6 +199,12 @@ pub(crate) enum Command {
         /// Project directory to create; it must hold no reprobit.toml yet.
         #[arg(long, default_value = ".")]
         dir: PathBuf,
+        /// Then run the splitter from the catalog in the project directory.
+        #[arg(long)]
+        split: bool,
+        /// Seconds the split may run before it is stopped.
+        #[arg(long, default_value_t = 600)]
+        timeout: u64,
     },
     /// List the functions worth a worker's time next: twins of matched functions, then near
     /// misses, then the rest, each with the attempts it has left. Writes nothing.
@@ -450,7 +456,12 @@ fn dispatch(command: Command) -> Result<Outcome> {
             limit,
             draft,
         } => scan::scan(&binary, min, limit, draft),
-        Command::Onboard { binary, dir } => onboard::onboard(&binary, &dir),
+        Command::Onboard {
+            binary,
+            dir,
+            split,
+            timeout,
+        } => onboard::onboard(&binary, &dir, split.then_some(timeout)),
         Command::Triage { dir, limit } => work::triage(&Loaded::open(&dir)?, limit),
         Command::Claim(args) => work::claim(&args),
         Command::Submit { dir, claim, source } => {

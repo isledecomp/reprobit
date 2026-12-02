@@ -19,7 +19,7 @@ use anyhow::{Context, Result, bail};
 use crate::project::Step;
 use crate::tools::{self, on_path};
 
-mod child;
+pub(crate) mod child;
 mod container;
 mod prefix;
 mod stage;
