@@ -24,6 +24,15 @@ use crate::catalog::Catalog;
 use crate::project::Loaded;
 use crate::tools;
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "grind calls the Lua path once a catalog add-on ships an init.lua"
+    )
+)]
+mod lua;
+
 /// An installed add-on the project lists.
 pub(crate) struct Addon {
     id: String,

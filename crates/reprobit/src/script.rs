@@ -16,11 +16,13 @@ use std::time::{Duration, Instant};
 
 use mlua::chunk::ChunkMode;
 use mlua::thread::ThreadStatus;
-use mlua::{Function, IntoLuaMulti, Lua, LuaOptions, LuaSerdeExt, StdLib, Value, VmState};
+use mlua::{FromLua, Function, IntoLuaMulti, Lua, LuaOptions, LuaSerdeExt, StdLib, Value, VmState};
 
 use crate::limits::Stop;
 
-mod api;
+pub(crate) mod api;
+#[cfg(test)]
+pub(crate) mod fixtures;
 
 /// What one call may spend.
 #[derive(Debug, Clone, Copy)]
@@ -170,13 +172,26 @@ impl Script {
         name: &str,
         args: impl IntoLuaMulti,
     ) -> Result<serde_json::Value, Halt> {
-        let function: Function = self
-            .lua
+        let value = self.run(self.function(name)?, args)?;
+        Ok(self.lua.from_value(value)?)
+    }
+
+    /// Calls the global function `name` with `args` and reads its result as `T`, so the
+    /// host takes only the parts of a returned table it asks for.
+    pub(crate) fn call_as<T: FromLua>(
+        &self,
+        name: &str,
+        args: impl IntoLuaMulti,
+    ) -> Result<T, Halt> {
+        let value = self.run(self.function(name)?, args)?;
+        Ok(T::from_lua(value, &self.lua)?)
+    }
+
+    fn function(&self, name: &str) -> Result<Function, Halt> {
+        self.lua
             .globals()
             .get(name)
-            .map_err(|_| Halt::Failed(format!("the add-on defines no function `{name}`")))?;
-        let value = self.run(function, args)?;
-        Ok(self.lua.from_value(value)?)
+            .map_err(|_| Halt::Failed(format!("the add-on defines no function `{name}`")))
     }
 
     /// Runs `function` in a fresh thread whose hook stops it on a limit.

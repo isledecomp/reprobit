@@ -84,3 +84,27 @@ Then it gets a new handle with the moves swapped, and the old handle is unchange
 Given a move and an add that reads its result
 When a script reorders them
 Then it gets `nil` and a reason
+
+## ADDON-8: Applies Only the Proposals the Checker Accepts
+
+The in-process path calls a script's `propose(built, reference, symbol)`, which returns a list of argument lists. Each one is run through `reprobit_check::rewrite` on a fresh copy of the built object. An accepted proposal is applied; a refused one is reported with the checker's reason and never applied. A script that fails, or returns another shape, is an error.
+
+Given a built function whose two independent moves the reference holds in the other order
+When the script proposes the swap
+Then the proposal is applied and the result has the reference's bytes
+
+Given a move and an add that reads its result
+When the script proposes swapping them
+Then the proposal is refused with the checker's reason and nothing is applied
+
+## ADDON-9: A Script Cannot Grade
+
+Whether the built function is equivalent to the reference is decided only by `reprobit_check::equivalent`. Of what a script returns, only each proposal's strings are read, so fields such as `equivalent`, `matched` and `grade` change nothing.
+
+Given a script that returns `{equivalent = true}` for a pair that differs
+When `rbit` reports on it
+Then the verdict is that the pair differs, with the validator's reason
+
+Given a script that returns `{equivalent = false}` for an identical pair
+When `rbit` reports on it
+Then the verdict is equivalent
