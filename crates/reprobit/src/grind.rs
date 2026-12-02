@@ -185,24 +185,38 @@ pub(crate) fn grind(
         }
     }
     stage.finish();
-    if accept && let Some(found) = &outcome.found {
-        let mut changed = step;
-        changed.prelude.clone_from(&found.prelude);
-        if found.registers.is_empty() {
-            changed.registers.remove(symbol);
-        } else {
-            changed
-                .registers
-                .insert(symbol.to_owned(), found.registers.clone());
-        }
-        changed.rewrite.extend(found.rewrite.iter().cloned());
-        outcome.regressed = accept::regressions(loaded, &changed, &reference)?;
-        if outcome.regressed.is_empty() {
-            save(loaded, step_id, symbol, found)?;
-            outcome.accepted = true;
-        }
+    if accept {
+        settle(loaded, step, &reference, &mut outcome)?;
     }
     Ok(outcome)
+}
+
+/// Saves the outcome's match unless it would cost another function of the unit its match.
+fn settle(loaded: &Loaded, step: Step, reference: &[u8], outcome: &mut Outcome) -> Result<()> {
+    let Some(found) = &outcome.found else {
+        return Ok(());
+    };
+    let id = step.id.clone();
+    outcome.regressed =
+        accept::regressions(loaded, &applied(step, &outcome.symbol, found), reference)?;
+    if outcome.regressed.is_empty() {
+        save(loaded, &id, &outcome.symbol, found)?;
+        outcome.accepted = true;
+    }
+    Ok(())
+}
+
+/// `step` with `found` made for `symbol`, as `save` would write it.
+fn applied(mut step: Step, symbol: &str, found: &Match) -> Step {
+    step.prelude.clone_from(&found.prelude);
+    if found.registers.is_empty() {
+        step.registers.remove(symbol);
+    } else {
+        step.registers
+            .insert(symbol.to_owned(), found.registers.clone());
+    }
+    step.rewrite.extend(found.rewrite.iter().cloned());
+    step
 }
 
 /// Writes `found` for `symbol` into the step in `reprobit.toml`.
