@@ -14,3 +14,8 @@ workspace = true
 anyhow.workspace = true
 iced-x86.workspace = true
 reprobit-common.workspace = true
+
+[dev-dependencies]
+object = { workspace = true, features = ["write"] }
+serde_json.workspace = true
+tempfile.workspace = true

@@ -829,7 +829,10 @@ version = "0.5.0"
 dependencies = [
  "anyhow",
  "iced-x86",
+ "object",
  "reprobit-common",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
