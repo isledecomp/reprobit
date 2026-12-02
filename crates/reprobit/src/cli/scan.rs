@@ -1,4 +1,5 @@
-//! `rbit scan`: crypto constants, tagged imports, and strings in a binary.
+//! `rbit scan`: crypto constants, tagged imports, debug records, source names, and strings in a
+//! binary.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -33,6 +34,20 @@ pub(super) fn scan(binary: &Path, min: usize, limit: usize) -> Result<Outcome> {
             )?;
         }
     }
+    for item in &scan.debug {
+        let place = item.section.as_deref().unwrap_or_default();
+        let version = item
+            .version
+            .map_or_else(String::new, |v| format!(" version {v}"));
+        let said = item
+            .text
+            .as_ref()
+            .map_or_else(String::new, |t| format!(" {t:?}"));
+        writeln!(text, "debug   {} {place}{version}{said}", item.kind)?;
+    }
+    for name in &scan.sources {
+        writeln!(text, "source  {name}")?;
+    }
     for item in &scan.strings {
         writeln!(
             text,
@@ -42,9 +57,11 @@ pub(super) fn scan(binary: &Path, min: usize, limit: usize) -> Result<Outcome> {
     }
     writeln!(
         text,
-        "{} crypto constants; {} imports, {untagged} untagged; {} of {} strings listed",
+        "{} crypto constants; {} imports, {untagged} untagged; {} debug records; {} source files; {} of {} strings listed",
         scan.crypto.len(),
         scan.imports.len(),
+        scan.debug.len(),
+        scan.sources.len(),
         scan.strings.len(),
         scan.strings_total
     )?;

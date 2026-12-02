@@ -199,7 +199,7 @@ fn scan_5_an_elf_lists_its_debug_sections() {
     );
 }
 
-/// SCAN-5: a PE's CodeView record gives the PDB path the linker wrote.
+/// SCAN-5: a PE's `CodeView` record gives the PDB path the linker wrote.
 #[test]
 fn scan_5_a_pe_names_its_pdb() {
     let mut file = pe_importing(&["CreateFileA"]);

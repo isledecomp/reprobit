@@ -1,7 +1,8 @@
-//! Landmarks read from a binary's bytes alone: crypto constants, tagged imports, and strings.
+//! Landmarks read from a binary's bytes alone: crypto constants, tagged imports, strings, the
+//! debug records a build left behind, and the source file names in its strings.
 //! The idea of three byte-only passes in replica (GPL-3.0); none of its code.
 
-use object::{NameOrOrdinal, Object};
+use object::{NameOrOrdinal, Object, ObjectSection};
 use serde::Serialize;
 
 /// A known table or initial value, as raw bytes or as 32-bit words in either byte order.
@@ -292,24 +293,151 @@ pub(crate) struct Printable {
     pub(crate) text: String,
 }
 
+/// One debug record: which kind, where, and what it says.
+#[derive(Debug, Serialize)]
+pub(crate) struct Debug {
+    /// `dwarf`, `dwarf1`, `mdebug`, `stabs`, `comment` or `pdb`.
+    pub(crate) kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) section: Option<String>,
+    /// The DWARF version of the first unit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) version: Option<u16>,
+    /// A `.comment` line, or the PDB path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) text: Option<String>,
+}
+
 /// Everything `rbit scan` reports.
 #[derive(Debug, Serialize)]
 pub(crate) struct Scan {
     pub(crate) crypto: Vec<Found>,
     pub(crate) imports: Vec<Import>,
+    pub(crate) debug: Vec<Debug>,
+    /// Distinct source file names in the strings, by first offset.
+    pub(crate) sources: Vec<String>,
     pub(crate) strings: Vec<Printable>,
     pub(crate) strings_total: usize,
 }
 
 /// Scans `bytes`, keeping the first `limit` strings of at least `min` characters.
 pub(crate) fn scan(bytes: &[u8], min: usize, limit: usize) -> Scan {
-    let (strings, strings_total) = strings(bytes, min.max(1), limit);
+    let runs = runs(bytes, min.max(1));
     Scan {
         crypto: crypto(bytes),
         imports: imports(bytes),
-        strings,
-        strings_total,
+        debug: debug(bytes),
+        sources: sources(bytes, &runs),
+        strings: runs
+            .iter()
+            .take(limit)
+            .map(|&run| printed(bytes, run))
+            .collect(),
+        strings_total: runs.len(),
     }
+}
+
+/// Sections that carry debug records, by the kind each names.
+const DEBUG_SECTIONS: &[(&str, &str)] = &[
+    (".debug_info", "dwarf"),
+    (".debug", "dwarf1"),
+    (".mdebug", "mdebug"),
+    (".stab", "stabs"),
+];
+
+/// The debug records of an ELF, COFF or PE file, in section order, then its PDB path.
+fn debug(bytes: &[u8]) -> Vec<Debug> {
+    let Ok(file) = object::File::parse(bytes) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for section in file.sections() {
+        let Ok(name) = section.name() else { continue };
+        let data = section.data().unwrap_or_default();
+        if name == ".comment" {
+            for line in data.split(|&byte| byte == 0) {
+                let text = String::from_utf8_lossy(line).trim().to_owned();
+                if !text.is_empty()
+                    && !found
+                        .iter()
+                        .any(|item: &Debug| item.text.as_ref() == Some(&text))
+                {
+                    found.push(Debug {
+                        kind: "comment",
+                        section: Some(name.to_owned()),
+                        version: None,
+                        text: Some(text),
+                    });
+                }
+            }
+            continue;
+        }
+        let Some(&(_, kind)) = DEBUG_SECTIONS.iter().find(|(prefix, _)| {
+            name == *prefix
+                || name
+                    .strip_prefix(prefix)
+                    .is_some_and(|rest| rest.starts_with('.'))
+        }) else {
+            continue;
+        };
+        found.push(Debug {
+            kind,
+            section: Some(name.to_owned()),
+            version: (kind == "dwarf")
+                .then(|| dwarf_version(data, file.is_little_endian()))
+                .flatten(),
+            text: None,
+        });
+    }
+    if let Ok(Some(pdb)) = file.pdb_info() {
+        found.push(Debug {
+            kind: "pdb",
+            section: None,
+            version: None,
+            text: Some(String::from_utf8_lossy(pdb.path()).into_owned()),
+        });
+    }
+    found
+}
+
+/// The version of the first unit in `.debug_info`: a u16 after the unit length, which is 4
+/// bytes, or 12 when its first word is `0xffffffff` (64-bit DWARF).
+fn dwarf_version(data: &[u8], little: bool) -> Option<u16> {
+    let at = if data.get(..4)? == [0xff; 4] { 12 } else { 4 };
+    let pair: [u8; 2] = data.get(at..at + 2)?.try_into().ok()?;
+    Some(if little {
+        u16::from_le_bytes(pair)
+    } else {
+        u16::from_be_bytes(pair)
+    })
+}
+
+/// Extensions of C, C++ and assembly sources and headers.
+const SOURCE_EXTENSIONS: &[&str] = &["c", "cc", "cpp", "cxx", "h", "hpp", "s", "asm"];
+
+/// Each distinct source file name in the strings, such as an assertion's `__FILE__`.
+fn sources(bytes: &[u8], runs: &[(usize, usize, bool)]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for &run in runs {
+        let text = printed(bytes, run).text;
+        let tokens = text.split(|c: char| {
+            !(c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '\\' | ':' | '+' | '-'))
+        });
+        for token in tokens {
+            let token = token.trim_end_matches(['.', ':']);
+            let Some((stem, extension)) = token.rsplit_once('.') else {
+                continue;
+            };
+            let named = !stem.is_empty() && !stem.ends_with(['/', '\\', ':']);
+            if named
+                && SOURCE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+                && !names.iter().any(|seen| seen == token)
+            {
+                names.push(token.to_owned());
+            }
+        }
+    }
+    names
 }
 
 fn crypto(bytes: &[u8]) -> Vec<Found> {
@@ -399,9 +527,9 @@ const fn printable(byte: u8) -> bool {
     matches!(byte, b'\t' | 0x20..=0x7e)
 }
 
-/// The printable runs in ASCII and UTF-16LE, by offset: the first `limit`, and the count of all.
-fn strings(bytes: &[u8], min: usize, limit: usize) -> (Vec<Printable>, usize) {
-    // (offset, characters, wide); text is built only for the runs kept.
+/// The printable runs in ASCII and UTF-16LE of at least `min` characters, by offset, as
+/// `(offset, characters, wide)`; text is built only for the runs read.
+fn runs(bytes: &[u8], min: usize) -> Vec<(usize, usize, bool)> {
     let mut runs: Vec<(usize, usize, bool)> = Vec::new();
     let mut start = 0;
     for (offset, &byte) in bytes.iter().chain([&0]).enumerate() {
@@ -431,23 +559,22 @@ fn strings(bytes: &[u8], min: usize, limit: usize) -> (Vec<Printable>, usize) {
         }
     }
     runs.sort_unstable();
-    let total = runs.len();
-    let kept = runs
-        .into_iter()
-        .take(limit)
-        .map(|(offset, length, wide)| Printable {
-            offset,
-            encoding: if wide { "utf-16le" } else { "ascii" },
-            text: if wide {
-                bytes[offset..offset + length * 2]
-                    .iter()
-                    .step_by(2)
-                    .map(|&b| char::from(b))
-                    .collect()
-            } else {
-                String::from_utf8_lossy(&bytes[offset..offset + length]).into_owned()
-            },
-        })
-        .collect();
-    (kept, total)
+    runs
+}
+
+/// The text of one run.
+fn printed(bytes: &[u8], (offset, length, wide): (usize, usize, bool)) -> Printable {
+    Printable {
+        offset,
+        encoding: if wide { "utf-16le" } else { "ascii" },
+        text: if wide {
+            bytes[offset..offset + length * 2]
+                .iter()
+                .step_by(2)
+                .map(|&b| char::from(b))
+                .collect()
+        } else {
+            String::from_utf8_lossy(&bytes[offset..offset + length]).into_owned()
+        },
+    }
 }

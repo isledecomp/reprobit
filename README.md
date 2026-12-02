@@ -70,7 +70,7 @@ rbit score --regressions               # fail only when a function that matched 
 rbit objdiff                           # write objdiff.json for objdiff and objdiff-cli report
 rbit locate game.elf libsdk.a          # which library functions the binary links, and where
 rbit behave                            # recompiled targets: same command, same output?
-rbit scan game.exe                     # crypto tables, imports by purpose, strings; no disassembler
+rbit scan game.exe                     # crypto tables, imports, debug data, source names, strings
 rbit repair                            # after an edit, drop preludes no longer needed
 rbit import compile_commands.json      # compile steps from CMake, Ninja, Meson, or Bear
 rbit space                             # what ReproBit holds on disk, and what gc frees

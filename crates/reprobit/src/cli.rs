@@ -163,8 +163,8 @@ pub(crate) enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// List a binary's crypto constants, imports tagged by purpose, and strings, from its bytes
-    /// alone; no disassembler.
+    /// List a binary's crypto constants, imports tagged by purpose, debug records, source file
+    /// names, and strings, from its bytes alone; no disassembler.
     Scan {
         /// The binary to read.
         binary: PathBuf,
