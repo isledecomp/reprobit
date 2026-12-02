@@ -7,7 +7,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 
-use super::{Outcome, done};
+use super::{Outcome, done, shown};
 use serde_json::Value;
 
 use crate::catalog::Catalog;
@@ -69,8 +69,12 @@ pub(super) fn scan(binary: &Path, min: usize, limit: usize, draft: bool) -> Resu
     for symbol in &scan.symbols {
         writeln!(
             text,
-            "symbol  {:#x}+{:#x} {} {}",
-            symbol.address, symbol.size, symbol.kind, symbol.name
+            "symbol  {:#x}+{:#x} {} {}{}",
+            symbol.address,
+            symbol.size,
+            symbol.kind,
+            symbol.name,
+            shown(symbol.demangled.as_deref())
         )?;
     }
     for item in &scan.strings {

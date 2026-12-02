@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
-use super::Outcome;
+use super::{Outcome, shown};
 use crate::library::{self, Status};
 
 pub(super) fn locate(binary: &Path, libraries: &[PathBuf], all: bool) -> Result<Outcome> {
@@ -50,16 +50,18 @@ pub(super) fn locate(binary: &Path, libraries: &[PathBuf], all: bool) -> Result<
                 (Status::Found | Status::Absent, _) => {}
                 (Status::Ambiguous, _) if !item.shared.is_empty() => writeln!(
                     text,
-                    "ambiguous  {}: {} (shared with {})",
+                    "ambiguous  {}: {}{} (shared with {})",
                     member.name,
                     item.name,
+                    shown(item.demangled.as_deref()),
                     item.shared.join(", ")
                 )?,
                 (Status::Ambiguous, places) => writeln!(
                     text,
-                    "ambiguous  {}: {} ({} places)",
+                    "ambiguous  {}: {}{} ({} places)",
                     member.name,
                     item.name,
+                    shown(item.demangled.as_deref()),
                     places.unwrap_or_default()
                 )?,
             }

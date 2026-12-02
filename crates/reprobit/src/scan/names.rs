@@ -9,6 +9,9 @@ use serde::Serialize;
 #[derive(Debug, Serialize)]
 pub(crate) struct Symbol {
     pub(crate) name: String,
+    /// The name as the language writes it, when the symbol is mangled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) demangled: Option<String>,
     pub(crate) address: u64,
     pub(crate) size: u64,
     /// `function` or `data`.
@@ -44,6 +47,7 @@ pub(crate) fn symbols(file: Option<&object::File<'_>>) -> Vec<Symbol> {
             };
             let name = symbol.name().ok().filter(|name| !name.is_empty())?;
             Some(Symbol {
+                demangled: crate::demangle::readable(name),
                 name: name.to_owned(),
                 address: symbol.address(),
                 size: symbol.size(),

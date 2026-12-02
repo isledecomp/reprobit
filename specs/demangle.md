@@ -68,3 +68,23 @@ Then the output is an array of one object with the keys `symbol`, `mangled`, `sc
 Given a symbol whose flags the scheme does not encode
 When it runs
 Then each of those flags is null rather than false
+
+## DEMANGLE-6 Both Names In Reports
+
+`rbit scan`, `rbit triage`, `rbit claim` and `rbit locate` show a mangled symbol's demangled name beside its raw name: a `demangled` field in `--json` and `(name)` after a space following the symbol in the text. A symbol no scheme reads, or one whose demangled text equals it, carries no `demangled` field and no parenthesis.
+
+Given an object defining the CodeWarrior symbol `Execute__5RavenFv` and the plain symbol `_plain`
+When `rbit scan` lists its symbols
+Then `Execute__5RavenFv` has `demangled` `Raven::Execute(void)`, `_plain` has no `demangled`, and the text reads `Execute__5RavenFv (Raven::Execute(void))`
+
+Given a built unit with `Execute__5RavenFv` and `_plain`, neither matching
+When `rbit triage` runs
+Then `Execute__5RavenFv` carries `demangled` `Raven::Execute(void)` in JSON and text, and `_plain` carries none
+
+Given the same unit
+When `rbit claim --name Execute__5RavenFv` runs
+Then the claim's `demangled` is `Raven::Execute(void)`, the text names it beside the raw name, and a claim on `_plain` has `demangled` null
+
+Given a library member defining `Execute__5RavenFv` and `_plain`
+When `rbit locate` runs on a binary holding both
+Then `Execute__5RavenFv` has `demangled` `Raven::Execute(void)` in the member's functions, and the text shows it beside the raw name

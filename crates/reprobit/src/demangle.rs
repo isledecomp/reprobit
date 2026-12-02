@@ -74,6 +74,11 @@ pub(crate) fn demangle(symbol: &str) -> Reading {
     }
 }
 
+/// The demangled name of `symbol`, when a scheme reads it and the text differs from the symbol.
+pub(crate) fn readable(symbol: &str) -> Option<String> {
+    demangle(symbol).demangled.filter(|name| name != symbol)
+}
+
 /// A function that takes only `void` takes nothing.
 fn without_void(mut params: Vec<String>) -> Vec<String> {
     if params == ["void"] {

@@ -10,8 +10,8 @@ use anyhow::{Context, Result};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::Outcome;
 use super::score::{graded, one, symbol_map};
+use super::{Outcome, shown};
 use crate::binary::{self, Function};
 use crate::catalog::Catalog;
 use crate::decode::{self, Isa};
@@ -46,6 +46,8 @@ struct Budget {
 struct Entry {
     unit: Option<String>,
     name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    demangled: Option<String>,
     reason: Reason,
     grade: Grade,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -108,6 +110,7 @@ fn entries(loaded: &Loaded) -> Result<(Vec<Entry>, usize)> {
             continue;
         }
         entries.push(Entry {
+            demangled: crate::demangle::readable(&item.name),
             reason: reason(&item),
             unit: item.unit,
             name: item.name,
@@ -137,9 +140,10 @@ pub(super) fn triage(loaded: &Loaded, limit: usize) -> Result<Outcome> {
             .map_or_else(String::new, |twin| format!(", copy {}", twin.name));
         writeln!(
             text,
-            "{:<9}  {unit}: {} ({} attempts left{twin})",
+            "{:<9}  {unit}: {}{} ({} attempts left{twin})",
             format!("{:?}", entry.reason).to_lowercase(),
             entry.name,
+            shown(entry.demangled.as_deref()),
             entry.budget.left
         )?;
     }
@@ -207,8 +211,10 @@ pub(super) fn claim(wanted: &ClaimArgs) -> Result<Outcome> {
     };
     let context = context(loaded, &key, entry.as_ref(), wanted.attempts)?;
     let text = format!(
-        "Claimed {}: {} as {id}; submit with `rbit submit --claim {id} --source FILE`\n",
-        key.unit, key.name
+        "Claimed {}: {}{} as {id}; submit with `rbit submit --claim {id} --source FILE`\n",
+        key.unit,
+        key.name,
+        shown(crate::demangle::readable(&key.name).as_deref())
     );
     let mut json = json!({ "claim": id });
     if let (Value::Object(json), Value::Object(context)) = (&mut json, context) {
@@ -332,6 +338,7 @@ fn context(loaded: &Loaded, key: &Key, entry: Option<&Entry>, limit: usize) -> R
     Ok(json!({
         "unit": key.unit,
         "name": key.name,
+        "demangled": crate::demangle::readable(&key.name),
         "source": source_of(step),
         "assembly": assembly,
         "data": data,

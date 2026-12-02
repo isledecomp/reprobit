@@ -27,6 +27,9 @@ pub(crate) enum Status {
 #[derive(Debug, Serialize)]
 pub(crate) struct Placed {
     pub(crate) name: String,
+    /// The name as the language writes it, when the symbol is mangled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) demangled: Option<String>,
     pub(crate) status: Status,
     pub(crate) size: usize,
     /// The binary's address of the function, when `found`.
@@ -112,6 +115,7 @@ fn search(code: &[(u64, &[u8])], bytes: &[u8], name: String) -> Option<(Placed, 
         _ => Status::Ambiguous,
     };
     let placed = Placed {
+        demangled: crate::demangle::readable(&name),
         size: function.bytes.len(),
         address: at.first().copied().filter(|_| at.len() == 1),
         places: (at.len() > 1).then_some(at.len()),

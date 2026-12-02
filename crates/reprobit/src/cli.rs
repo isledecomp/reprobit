@@ -341,6 +341,11 @@ pub(crate) struct Outcome {
     pub(crate) text: String,
 }
 
+/// ` (name)` after a raw symbol, for the demangled name of a mangled one; empty when there is none.
+fn shown(demangled: Option<&str>) -> String {
+    demangled.map_or_else(String::new, |name| format!(" ({name})"))
+}
+
 fn done(json: Value, text: String) -> Outcome {
     Outcome {
         ok: true,
