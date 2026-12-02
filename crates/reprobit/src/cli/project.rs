@@ -182,6 +182,7 @@ pub(super) fn grind(dir: &Path, wanted: &Search) -> Result<Outcome> {
                 Some(Stop::Stall) =>
                     "the distance stopped falling; raise --stall or try other families",
                 Some(Stop::Timeout) => "the search timed out; raise --timeout",
+                Some(Stop::Memory) => "an add-on outgrew its memory limit",
                 Some(Stop::Exhausted | Stop::Gate) | None =>
                     "no candidate is left; try other families",
             }
@@ -258,7 +259,7 @@ pub(super) fn flags(args: &FlagArgs) -> Result<Outcome> {
                 Some(Stop::Budget) => "the budget ran out; raise --limit",
                 Some(Stop::Stall) => "the distance stopped falling; raise --stall",
                 Some(Stop::Timeout) => "the sweep timed out; raise --timeout",
-                Some(Stop::Exhausted | Stop::Gate) | None =>
+                Some(Stop::Exhausted | Stop::Gate | Stop::Memory) | None =>
                     "no change is left; pass other --flag values",
             }
         ),
@@ -323,7 +324,7 @@ pub(super) fn permute(args: &PermuteArgs) -> Result<Outcome> {
                 Some(Stop::Budget) => "the budget ran out; raise --limit",
                 Some(Stop::Stall) => "its best score stopped falling; raise --stall",
                 Some(Stop::Timeout) => "it timed out; raise --timeout",
-                Some(Stop::Exhausted) | None => {
+                Some(Stop::Exhausted | Stop::Memory) | None => {
                     "the permuter stopped without an output that rebuilds to the reference"
                 }
             }

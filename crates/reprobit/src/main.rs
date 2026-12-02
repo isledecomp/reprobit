@@ -27,6 +27,14 @@ mod rewrite;
 mod runner;
 mod scan;
 mod score;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "add-ons call the Lua host once the host API lands"
+    )
+)]
+mod script;
 mod space;
 mod tools;
 mod ui;
