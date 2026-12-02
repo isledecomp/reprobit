@@ -13,6 +13,7 @@ use crate::project::{Loaded, Project};
 mod behave;
 mod locate;
 mod objdiff;
+mod onboard;
 mod project;
 mod scan;
 mod score;
@@ -188,6 +189,16 @@ pub(crate) enum Command {
         /// names, and the file as the target's reference.
         #[arg(long)]
         draft: bool,
+    },
+    /// Turn a binary into a project skeleton: the scan's drafted reprobit.toml, the binary as
+    /// its reference, a splat symbol map, an m2ctx-style context, and the splat or dtk config
+    /// its platform needs.
+    Onboard {
+        /// The binary.
+        binary: PathBuf,
+        /// Project directory to create; it must hold no reprobit.toml yet.
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
     },
     /// List the functions worth a worker's time next: twins of matched functions, then near
     /// misses, then the rest, each with the attempts it has left. Writes nothing.
@@ -439,6 +450,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
             limit,
             draft,
         } => scan::scan(&binary, min, limit, draft),
+        Command::Onboard { binary, dir } => onboard::onboard(&binary, &dir),
         Command::Triage { dir, limit } => work::triage(&Loaded::open(&dir)?, limit),
         Command::Claim(args) => work::claim(&args),
         Command::Submit { dir, claim, source } => {

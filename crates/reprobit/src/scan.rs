@@ -11,6 +11,7 @@ mod names;
 
 pub(crate) use draft::draft;
 pub(crate) use format::Format;
+pub(crate) use names::{Compiler, Symbol};
 
 /// A known table or initial value, as raw bytes or as 32-bit words in either byte order.
 enum Constant {
@@ -329,28 +330,26 @@ pub(crate) struct Scan {
     pub(crate) strings: Vec<Printable>,
     pub(crate) strings_total: usize,
     /// The first `limit` defined function and data symbols, by address.
-    pub(crate) symbols: Vec<names::Symbol>,
+    pub(crate) symbols: Vec<Symbol>,
     pub(crate) symbols_total: usize,
-    pub(crate) compilers: Vec<names::Compiler>,
+    pub(crate) compilers: Vec<Compiler>,
 }
 
 /// Scans `bytes`, keeping the first `limit` strings of at least `min` characters.
 pub(crate) fn scan(bytes: &[u8], min: usize, limit: usize) -> Scan {
     let runs = runs(bytes, min.max(1));
-    let file = object::File::parse(bytes).ok();
-    let mut symbols = names::symbols(file.as_ref());
+    let Recon {
+        format,
+        mut symbols,
+        compilers,
+    } = recon(bytes, &runs);
     let symbols_total = symbols.len();
     symbols.truncate(limit);
-    let compilers = names::compilers(
-        bytes,
-        file.as_ref(),
-        runs.iter().map(|&run| printed(bytes, run).text),
-    );
     Scan {
         symbols,
         symbols_total,
         compilers,
-        format: format::format(bytes),
+        format,
         crypto: crypto(bytes),
         imports: imports(bytes),
         debug: debug(bytes),
@@ -361,6 +360,33 @@ pub(crate) fn scan(bytes: &[u8], min: usize, limit: usize) -> Scan {
             .map(|&run| printed(bytes, run))
             .collect(),
         strings_total: runs.len(),
+    }
+}
+
+/// What a project needs from a binary: its container, every symbol it defines, and the
+/// compilers it names.
+pub(crate) struct Recon {
+    pub(crate) format: Option<Format>,
+    pub(crate) symbols: Vec<Symbol>,
+    pub(crate) compilers: Vec<Compiler>,
+}
+
+/// The [`Recon`] of `bytes`, with compiler strings of at least 4 characters, as `rbit scan`
+/// reads them by default.
+pub(crate) fn identify(bytes: &[u8]) -> Recon {
+    recon(bytes, &runs(bytes, 4))
+}
+
+fn recon(bytes: &[u8], runs: &[(usize, usize, bool)]) -> Recon {
+    let file = object::File::parse(bytes).ok();
+    Recon {
+        format: format::format(bytes),
+        symbols: names::symbols(file.as_ref()),
+        compilers: names::compilers(
+            bytes,
+            file.as_ref(),
+            runs.iter().map(|&run| printed(bytes, run).text),
+        ),
     }
 }
 

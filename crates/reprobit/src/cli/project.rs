@@ -459,6 +459,26 @@ fn differences_text(targets: &[check::Comparison]) -> Result<String> {
     Ok(text)
 }
 
+/// Adds `/.reprobit/` to `dir`'s `.gitignore`, unless a line already ignores it.
+pub(super) fn ignore_state(dir: &Path) -> Result<()> {
+    let ignore = dir.join(".gitignore");
+    let existing = fs::read_to_string(&ignore).unwrap_or_default();
+    if !existing.lines().any(|line| line.trim() == "/.reprobit/") {
+        fs::write(
+            &ignore,
+            format!(
+                "{existing}{}/.reprobit/\n",
+                if existing.is_empty() || existing.ends_with('\n') {
+                    ""
+                } else {
+                    "\n"
+                }
+            ),
+        )?;
+    }
+    Ok(())
+}
+
 pub(super) fn init(dir: &Path, compiler: &str, name: Option<String>) -> Result<Outcome> {
     let path = dir.join(FILE);
     if path.exists() {
@@ -484,21 +504,7 @@ name = \"{name}\"\n\n[toolchain]\ncompiler = \"{compiler}\"\n\n\
 # per binary to reproduce. See docs/project.md.\n"
         ),
     )?;
-    let ignore = dir.join(".gitignore");
-    let existing = fs::read_to_string(&ignore).unwrap_or_default();
-    if !existing.lines().any(|line| line.trim() == "/.reprobit/") {
-        fs::write(
-            &ignore,
-            format!(
-                "{existing}{}/.reprobit/\n",
-                if existing.is_empty() || existing.ends_with('\n') {
-                    ""
-                } else {
-                    "\n"
-                }
-            ),
-        )?;
-    }
+    ignore_state(dir)?;
     Ok(done(
         json!({ "created": path }),
         format!(

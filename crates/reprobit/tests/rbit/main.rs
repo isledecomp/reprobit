@@ -24,6 +24,7 @@ mod evidence;
 mod flags;
 mod locate;
 mod mcp;
+mod onboard;
 #[cfg(unix)]
 mod paths;
 #[cfg(unix)]

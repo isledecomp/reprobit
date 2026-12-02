@@ -20,6 +20,7 @@ mod library;
 mod limits;
 #[cfg(feature = "mcp")]
 mod mcp;
+mod onboard;
 mod permute;
 mod project;
 mod rewrite;
