@@ -1,6 +1,6 @@
 # Decoders
 
-ReproBit decodes the instructions of every architecture a catalog compiler or a decomp.me platform targets, each through a maintained decoder crate: x86 (iced-x86), MIPS with the PS1 GTE, PS2 R5900, PSP Allegrex and N64 RSP extensions (rabbitizer), PowerPC with Gekko paired singles and Xenon VMX128 (powerpc), ARM and Thumb (unarm), AArch64 (yaxpeax-arm) and SH-2/SH-4 (yaxpeax-superh). Distance, triage, the permute gate and claims use the same decoded instructions on each.
+ReproBit decodes the instructions of every architecture a catalog compiler or a decomp.me platform targets, each through a maintained decoder crate: x86 in 16-, 32- and 64-bit modes (iced-x86; 16-bit code from MS-DOS OMF objects, which an in-house reader opens), MIPS with the PS1 GTE, PS2 R5900, PSP Allegrex and N64 RSP extensions (rabbitizer), PowerPC with Gekko paired singles and Xenon VMX128 (powerpc), ARM and Thumb (unarm), AArch64 (yaxpeax-arm) and SH-2/SH-4 (yaxpeax-superh). Distance, triage, the permute gate and claims use the same decoded instructions on each.
 
 ## DECODE-1 Distance On Every Architecture
 
@@ -37,3 +37,27 @@ Then the function's reason is `near`
 Given the same pair on MIPS
 When `rbit permute` runs on the function
 Then the gate lets it through with `near` true
+
+## DECODE-5 An OMF Object Gives Its Functions
+
+ReproBit reads an OMF-86 object, the format of the MS-DOS catalog compilers, as code segments (LEDATA and LIDATA bytes per SEGDEF) with the PUBDEF symbols of code segments as functions, and decodes them as 16-bit x86.
+
+Given an OMF object whose `_TEXT` segment of class `CODE` holds two public functions
+When it is scored against itself
+Then both functions are graded `exact`, each with the bytes from its PUBDEF offset up to the next public offset or the segment's end, and `distance` is 0
+
+## DECODE-6 A Fixup Masks Its Field
+
+Each FIXUPP fixup of a function's bytes is a relocation at its offset, as wide as its location type, so the bytes the linker patches never count as a difference.
+
+Given two OMF objects whose function calls `_g` through a near `call`, and the call's 2-byte field holds different values
+When the function is scored
+Then its grade is `reloc`, and when the call targets another symbol its grade is `different`
+
+## DECODE-7 A Malformed OMF Object Is Refused
+
+An OMF object with a record cut short, a name index past its list, or a fixup before any data record fails with a typed error, never a panic.
+
+Given a file that starts as an OMF object and ends inside a record
+When it is scored
+Then `rbit score` exits with an error that names the OMF object, and no symbol is graded
