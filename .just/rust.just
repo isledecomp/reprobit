@@ -28,9 +28,16 @@ setup:
 format: hold
     cargo fmt --all
 
-# Fail if the Rust code is not formatted.
+# Fail if the Rust code is not formatted. The pre-commit hook checks only the staged files,
+# which rustfmt reads with the edition rustfmt.toml sets; a full run formats each crate.
 format-check: hold
-    cargo fmt --all --check
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ "${BEDROCK_FILES:-}" == staged ]]; then
+        just rust::files | xargs -0 -r rustfmt --check
+    else
+        cargo fmt --all --check
+    fi
 
 # Build every target without running anything.
 typecheck: hold
@@ -43,8 +50,8 @@ build-targets: hold
     #!/usr/bin/env bash
     set -euo pipefail
     targets=$(sed -n 's/^targets *= *\[\(.*\)\]/\1/p' rust-toolchain.toml | tr -d '" ' | tr ',' ' ')
-    for target in $targets; do
-        cargo build --workspace --locked --target "$target"
+    for target in ${targets}; do
+        cargo build --workspace --locked --target "${target}"
     done
 
 # Run Clippy, the rustdoc lints, and cargo-deny.
@@ -70,11 +77,13 @@ guard:
 # Run every Rust check CI runs.
 verify: format-check typecheck lint guard test
 
-# The Rust checks the pre-commit hook runs.
-pre-commit: format-check lint guard
+# The Rust check the pre-commit hook runs: formatting only, so a commit stays
+# fast. CI runs `verify`, which lints, type-checks, guards, and tests.
+pre-commit: format-check
 
-# The Rust checks the pre-push hook runs: verify without the tests, which CI runs.
-pre-push: format-check typecheck lint guard
+[private]
+files:
+    {{ quote(replace(just_executable(), '\', '/')) }} files '*.rs'
 
 [private]
 deny:

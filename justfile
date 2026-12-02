@@ -32,10 +32,14 @@ mod? php ".just/php.just"
 mod? dart ".just/dart.just"
 mod? lua ".just/lua.just"
 mod? elixir ".just/elixir.just"
+mod? agda ".just/agda.just"
+mod? isabelle ".just/isabelle.just"
+mod? lean ".just/lean.just"
+mod? rocq ".just/rocq.just"
 
 import? "project.just"
 
-languages := "typescript rust swift cpp jvm go haxe dotnet shell python ruby php dart lua elixir"
+languages := "typescript rust swift cpp jvm go haxe dotnet shell python ruby php dart lua elixir agda isabelle lean rocq"
 
 # The bedrock release bedrock_version in .editorconfig pins; "source" runs the CLI from this checkout.
 bedrock_version := `sed -n 's/^bedrock_version = //p' .editorconfig 2>/dev/null | tail -n 1 || true`
@@ -79,46 +83,40 @@ guard: (bedrock "guard")
 # Run every check CI runs.
 verify: (bedrock "guard" "base") lint-markdown lint-hooks (each "verify")
 
-# The checks the pre-commit hook runs, for the languages the commit touches.
-pre-commit: (bedrock "guard" "base")
+# The checks the pre-commit hook runs, for the languages the commit touches: the staged
+# Markdown and each language's formatting, which stay fast on a large repository. CI runs
+# `verify`, which lints, type-checks, guards, and tests, so a slow check never holds up a
+# commit or a push.
+pre-commit:
     #!/usr/bin/env bash
     set -euo pipefail
+    just={{ quote(replace(just_executable(), '\', '/')) }}
     staged="$(git diff --cached --name-only --diff-filter=ACMR)"
     # Lint the Markdown the commit holds: the staged copies and the staged configs, checked
     # out into a scratch tree, so neither an untracked draft nor an unstaged edit decides
     # the result. The leading ":" makes each a literal path, and --no-globs drops the
     # config's **/*.md.
     markdown=()
-    while IFS= read -r path; do markdown+=("$path"); done < <(grep '\.md$' <<<"$staged" || true)
+    while IFS= read -r path; do markdown+=("${path}"); done < <(grep '\.md$' <<<"${staged}" || true)
     if (( ${#markdown[@]} > 0 )); then
         scratch="$(mktemp -d)"
-        trap 'rm -rf "$scratch"' EXIT
+        trap 'rm -rf "${scratch}"' EXIT
         configs=()
-        while IFS= read -r path; do configs+=("$path"); done < <(git ls-files -- ':(glob)**/.markdownlint*')
-        git checkout-index --prefix="$scratch/" -- ${configs[@]+"${configs[@]}"} "${markdown[@]}"
-        if [[ -d node_modules ]]; then ln -s "$PWD/node_modules" "$scratch/node_modules"; fi
-        {{ quote(replace(just_executable(), '\', '/')) }} --justfile "$PWD/justfile" --working-directory "$scratch" \
+        while IFS= read -r path; do configs+=("${path}"); done < <(git ls-files -- ':(glob)**/.markdownlint*' || true)
+        git checkout-index --prefix="${scratch}/" -- ${configs[@]+"${configs[@]}"} "${markdown[@]}"
+        if [[ -d node_modules ]]; then ln -s "${PWD}/node_modules" "${scratch}/node_modules"; fi
+        "${just}" --justfile "${PWD}/justfile" --working-directory "${scratch}" \
             lint-markdown --no-globs "${markdown[@]/#/:}"
     fi
-    if grep -qx 'lefthook\.yml' <<<"$staged"; then {{ quote(replace(just_executable(), '\', '/')) }} lint-hooks; fi
+    if grep -qx 'lefthook\.yml' <<<"${staged}"; then "${just}" lint-hooks; fi
     # The file checks see only the staged files; see `files`.
-    for language in $({{ quote(replace(just_executable(), '\', '/')) }} bedrock languages --staged); do
-        if [[ -f ".just/$language.just" ]]; then
-            BEDROCK_FILES=staged {{ quote(replace(just_executable(), '\', '/')) }} slot "$language::pre-commit"
+    languages="$("${just}" bedrock languages --staged)"
+    for language in ${languages}; do
+        if [[ -f ".just/${language}.just" ]]; then
+            BEDROCK_FILES=staged "${just}" slot "${language}::pre-commit"
         fi
     done
-
-# Verify without the tests, which CI runs, for the languages whose files the commits no
-# remote has yet change.
-[doc("The checks the pre-push hook runs.")]
-pre-push: (bedrock "guard" "base") lint-markdown lint-hooks
-    #!/usr/bin/env bash
-    set -euo pipefail
-    for language in $({{ quote(replace(just_executable(), '\', '/')) }} bedrock languages --unpushed); do
-        if [[ -f ".just/$language.just" ]]; then
-            {{ quote(replace(just_executable(), '\', '/')) }} slot "$language::pre-push"
-        fi
-    done
+    BEDROCK_FILES=staged "${just}" run-project pre-commit
 
 # Run the bedrock CLI this repo pins, such as `just bedrock update`.
 [positional-arguments]
@@ -132,17 +130,17 @@ install-bedrock:
     #!/usr/bin/env bash
     set -euo pipefail
     version="{{ bedrock_version }}"
-    if [[ -z "$version" ]]; then
+    if [[ -z "${version}" ]]; then
         echo ".editorconfig has no bedrock_version. Run bedrock adopt." >&2
         exit 1
     fi
     # bedrock's own checkout builds itself; `go run` would turn each exit code into 1.
-    if [[ "$version" == source ]]; then
+    if [[ "${version}" == source ]]; then
         exec go build -o "{{ bedrock_bin }}" ./cmd/bedrock
     fi
     if [[ -x "{{ bedrock_bin }}" ]]; then exit 0; fi
-    {{ quote(replace(just_executable(), '\', '/')) }} download "bedrock $version" \
-        "https://github.com/xsyetopz/bedrock/releases/download/v$version" \
+    {{ quote(replace(just_executable(), '\', '/')) }} download "bedrock ${version}" \
+        "https://github.com/xsyetopz/bedrock/releases/download/v${version}" \
         "{{ bedrock_asset }}" SHA256SUMS "{{ bedrock_bin }}"
 
 [private]
@@ -154,10 +152,24 @@ install-lefthook:
         "https://github.com/evilmartians/lefthook/releases/download/v{{ lefthook_version }}" \
         "{{ lefthook_asset }}" lefthook_checksums.txt "{{ lefthook_bin }}"
 
-# The hooks call the lefthook binary that installed them by its full path, so it needs no PATH
-# entry. --reset-hooks-path unsets the core.hooksPath that bedrock releases before 0.5 set.
+# Runs the lefthook this justfile pins. lefthook.yml names it as the hooks' lefthook, which they
+# would otherwise look up on PATH first.
+[private]
+[positional-arguments]
+lefthook *args: install-lefthook
+    @exec "{{ lefthook_bin }}" "$@"
+
+# lefthook install rewrites only the hooks lefthook.yml lists, so every hook lefthook wrote
+# goes first, and a hook an older lefthook.yml listed stops running. --reset-hooks-path unsets the
+# core.hooksPath that bedrock releases before 0.5 set.
 [private]
 install-hooks: install-lefthook
+    #!/usr/bin/env bash
+    set -euo pipefail
+    hooks="$(git rev-parse --path-format=absolute --git-path hooks)"
+    for hook in "${hooks}"/*; do
+        if [[ -f "${hook}" ]] && grep -q 'call_lefthook run "' "${hook}"; then rm -f "${hook}"; fi
+    done
     "{{ lefthook_bin }}" install --reset-hooks-path
 
 # Downloads `asset` from `url` to `bin`, checked against the `sums` file published beside it.
@@ -166,21 +178,21 @@ download name url asset sums bin:
     #!/usr/bin/env bash
     set -euo pipefail
     dir="$(dirname "{{ bin }}")"
-    mkdir -p "$dir"
-    tmp="$(mktemp "$dir/.download.XXXXXX")"
-    trap 'rm -f "$tmp" "$tmp.sums"' EXIT
+    mkdir -p "${dir}"
+    tmp="$(mktemp "${dir}/.download.XXXXXX")"
+    trap 'rm -f "${tmp}" "${tmp}.sums"' EXIT
     echo "Downloading {{ name }} ({{ asset }})" >&2
-    curl --fail --silent --show-error --location --retry 3 -o "$tmp" "{{ url }}/{{ asset }}"
-    curl --fail --silent --show-error --location --retry 3 -o "$tmp.sums" "{{ url }}/{{ sums }}"
-    expected="$(awk -v asset="{{ asset }}" '$2 == asset { print $1 }' "$tmp.sums")"
-    actual="$(shasum -a 256 "$tmp" | cut -d ' ' -f 1)"
-    if [[ -z "$expected" || "$expected" != "$actual" ]]; then
+    curl --fail --silent --show-error --location --retry 3 -o "${tmp}" "{{ url }}/{{ asset }}"
+    curl --fail --silent --show-error --location --retry 3 -o "${tmp}.sums" "{{ url }}/{{ sums }}"
+    expected="$(awk -v asset="{{ asset }}" '$2 == asset { print $1 }' "${tmp}.sums")"
+    actual="$(shasum -a 256 "${tmp}" | cut -d ' ' -f 1)"
+    if [[ -z "${expected}" || "${expected}" != "${actual}" ]]; then
         echo "{{ name }}: checksum mismatch for {{ asset }}" >&2
         exit 1
     fi
-    chmod +x "$tmp"
+    chmod +x "${tmp}"
     # A rename is atomic, so parallel worktrees never run a half-written binary.
-    mv -f "$tmp" "{{ bin }}"
+    mv -f "${tmp}" "{{ bin }}"
 
 # Lists the files a tool checks, NUL-separated, that match the git pathspecs, such as
 # `just files '*.swift'`. A file is listed when git tracks it or would, so ignored build
@@ -200,21 +212,31 @@ files +pathspecs:
         list=(git ls-files -z --cached --others --exclude-standard)
     fi
     "${list[@]}" -- "$@" "${generated[@]}" | while IFS= read -r -d '' path; do
-        if [[ -f "$path" && ! -L "$path" ]]; then printf '%s\0' "$path"; fi
+        if [[ -f "${path}" && ! -L "${path}" ]]; then printf '%s\0' "${path}"; fi
     done
 
 [private]
 each recipe:
     #!/usr/bin/env bash
     set -euo pipefail
+    just={{ quote(replace(just_executable(), '\', '/')) }}
     for language in {{ languages }}; do
-        if [[ -f ".just/$language.just" ]]; then
-            {{ quote(replace(just_executable(), '\', '/')) }} slot "$language::{{ recipe }}"
+        if [[ -f ".just/${language}.just" ]]; then
+            "${just}" slot "${language}::{{ recipe }}"
         fi
     done
-    # project.just extends a task with a recipe named project-<task>.
-    case " $({{ quote(replace(just_executable(), '\', '/')) }} --summary) " in
-        *" project-{{ recipe }} "*) {{ quote(replace(just_executable(), '\', '/')) }} slot "project-{{ recipe }}" ;;
+    "${just}" run-project "{{ recipe }}"
+
+# project.just extends a task with a recipe named project-<task>; this runs it, when it exists.
+[private]
+run-project task:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just={{ quote(replace(just_executable(), '\', '/')) }}
+    summary="$("${just}" --summary)"
+    case " ${summary} " in
+        *" project-{{ task }} "*) "${just}" slot "project-{{ task }}" ;;
+        *) ;;
     esac
 
 # Runs `just <args>` in one of the machine's check slots; see `hold-slot`. exec keeps the
@@ -224,8 +246,9 @@ each recipe:
 slot +args:
     #!/usr/bin/env bash
     set -euo pipefail
-    {{ quote(replace(just_executable(), '\', '/')) }} hold-slot $$
-    exec {{ quote(replace(just_executable(), '\', '/')) }} "$@"
+    just={{ quote(replace(just_executable(), '\', '/')) }}
+    "${just}" hold-slot $$
+    exec "${just}" "$@"
 
 # Holds one of the machine's BEDROCK_SLOTS slots, 2 unless set, for process `pid`, a just
 # run, until it exits, and lowers its CPU priority. Every checkout, worktree, and agent
@@ -240,34 +263,49 @@ hold-slot pid:
     set -euo pipefail
     pid={{ pid }}
     dir=/tmp/bedrock-slots
-    mkdir -p "$dir" 2>/dev/null || true
-    if grep -qxF "$BEDROCK_RUN" "$dir"/*/run 2>/dev/null; then exit 0; fi
+    mkdir -p "${dir}" 2>/dev/null || true
+    # shellcheck disable=SC2154 # just exports BEDROCK_RUN to every recipe
+    if grep -qxF "${BEDROCK_RUN}" "${dir}"/*/run 2>/dev/null; then exit 0; fi
     # A holder kill cannot signal belongs to another user and still counts as alive.
     alive() { [[ "$(kill -0 "$1" 2>&1 || true)" != *"No such process"* ]]; }
+    # Frees slot $1 if dead holder $2 still holds it. The waiters and the holder's own watcher
+    # all clean up a dead holder's slot, and one removing it by path alone could remove the
+    # slot a new run just took; `<slot>.reap` lets one cleaner at a time read the pid and
+    # remove, and is cleared once a minute old, after a cleaner that died inside it.
+    reap() {
+        find "$1.reap" -maxdepth 0 -mmin +1 -exec rmdir {} + 2>/dev/null || true
+        mkdir "$1.reap" 2>/dev/null || return 0
+        if [[ "$(cat "$1/pid" 2>/dev/null || true)" == "$2" ]]; then rm -rf "$1"; fi
+        rmdir "$1.reap" 2>/dev/null || true
+    }
     slots="${BEDROCK_SLOTS:-2}"
     waited=
     while :; do
         for ((i = 0; i < slots; i++)); do
-            slot="$dir/$i"
-            if mkdir "$slot" 2>/dev/null; then
-                echo "$pid" >"$slot/pid"
-                echo "$BEDROCK_RUN" >"$slot/run"
+            slot="${dir}/${i}"
+            if mkdir "${slot}" 2>/dev/null; then
+                echo "${pid}" >"${slot}/pid"
+                echo "${BEDROCK_RUN}" >"${slot}/run"
                 # A sandbox may refuse; the run then keeps its priority.
-                renice -n 10 -p "$pid" >/dev/null 2>&1 || true
+                renice -n 10 -p "${pid}" >/dev/null 2>&1 || true
                 # Frees the slot once the run exits, however it ends. A sandbox that ends a
                 # command's processes with it ends this too; the next run takes that slot over.
-                nohup bash -c "$(declare -f alive)"'; while alive "$1"; do sleep 1; done; rm -rf "$2"' \
-                    _ "$pid" "$slot" >/dev/null 2>&1 &
+                # The trap ignores a terminal's hangup as nohup would, but macOS nohup exits with
+                # "can't detach from console" in an agent sandbox, which left every slot held.
+                # shellcheck disable=SC2016 # the child shell, not this one, expands $1 and $2
+                bash -c "trap '' HUP; $(declare -f alive reap)"'; while alive "$1"; do sleep 1; done; reap "$2" "$1"' \
+                    _ "${pid}" "${slot}" >/dev/null 2>&1 &
                 exit 0
             fi
-            holder="$(cat "$slot/pid" 2>/dev/null || true)"
-            if [[ -n "$holder" ]] && ! alive "$holder"; then
-                rm -rf "$slot"
+            holder="$(cat "${slot}/pid" 2>/dev/null || true)"
+            # shellcheck disable=SC2310 # alive is one test, so set -e has nothing to skip in it
+            if [[ -n "${holder}" ]] && ! alive "${holder}"; then
+                reap "${slot}" "${holder}"
                 continue 2
             fi
         done
-        if [[ -z "$waited" ]]; then
-            echo "All $slots of the machine's check slots are busy (BEDROCK_SLOTS); waiting for one." >&2
+        if [[ -z "${waited}" ]]; then
+            echo "All ${slots} of the machine's check slots are busy (BEDROCK_SLOTS); waiting for one." >&2
             waited=1
         fi
         sleep 1

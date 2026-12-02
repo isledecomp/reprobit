@@ -1,7 +1,10 @@
 # Managed by bedrock. `just setup` installs these hooks with the lefthook the justfile
 # pins. Each hook runs one just recipe, so `just pre-commit` checks by hand what a commit
-# would; put project checks in project.just and machine-local hooks in lefthook-local.yml.
+# would. CI runs the full checks, so no hook runs on push. Put project checks in
+# project.just and machine-local hooks in lefthook-local.yml.
 assert_lefthook_installed: true
+# The hooks run the pinned lefthook through just, not whichever lefthook PATH finds first.
+lefthook: just lefthook
 
 pre-commit:
   jobs:
@@ -12,8 +15,3 @@ commit-msg:
   jobs:
     - name: conventional commits
       run: just bedrock commit-msg {1}
-
-pre-push:
-  jobs:
-    - name: checks
-      run: just pre-push
