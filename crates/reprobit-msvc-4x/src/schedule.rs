@@ -460,3 +460,6 @@ pub(crate) fn check(instructions: &[Instruction], order: &[usize]) -> Result<()>
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

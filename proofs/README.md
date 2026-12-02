@@ -65,7 +65,11 @@ Each instruction has a read list and a write list.
   `reorderOk_sound`: if it returns `true`, the reordered program
   `π.map (P[·]!)` computes the same final state as `P` from every initial
   state. `schedule::check` in `crates/reprobit-msvc-4x/src/schedule.rs` is this
-  function over the add-on's footprints.
+  function over the add-on's footprints. A differential test ties the two
+  (PROOF-2): the Rust test grades 400 seeded footprint cases with
+  `schedule::check` and requires `proofs/Tests/reorder.cases` to hold its
+  verdicts (`REPROBIT_BLESS=1` rewrites it), and `lake test` grades the same
+  cases with `reorderOk` and fails on any verdict that differs.
 
 The `Respects` hypothesis is a modelling obligation on each instruction set's
 footprint table: the Rust footprint function must list every location an
