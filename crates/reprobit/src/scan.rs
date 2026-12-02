@@ -5,8 +5,12 @@
 use object::{NameOrOrdinal, Object, ObjectSection};
 use serde::Serialize;
 
+mod draft;
 mod format;
 mod names;
+
+pub(crate) use draft::draft;
+pub(crate) use format::Format;
 
 /// A known table or initial value, as raw bytes or as 32-bit words in either byte order.
 enum Constant {
@@ -316,7 +320,7 @@ pub(crate) struct Debug {
 pub(crate) struct Scan {
     /// The container, when the file is in a format `format` reads.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) format: Option<format::Format>,
+    pub(crate) format: Option<Format>,
     pub(crate) crypto: Vec<Found>,
     pub(crate) imports: Vec<Import>,
     pub(crate) debug: Vec<Debug>,

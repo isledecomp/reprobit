@@ -184,6 +184,10 @@ pub(crate) enum Command {
         /// Most strings to list, first by offset; `strings_total` counts them all.
         #[arg(long, default_value_t = 200)]
         limit: usize,
+        /// Add `draft`: a `reprobit.toml` with the catalog compiler that matches what the file
+        /// names, and the file as the target's reference.
+        #[arg(long)]
+        draft: bool,
     },
     /// List the functions worth a worker's time next: twins of matched functions, then near
     /// misses, then the rest, each with the attempts it has left. Writes nothing.
@@ -429,7 +433,12 @@ fn dispatch(command: Command) -> Result<Outcome> {
             libraries,
             all,
         } => locate::locate(&binary, &libraries, all),
-        Command::Scan { binary, min, limit } => scan::scan(&binary, min, limit),
+        Command::Scan {
+            binary,
+            min,
+            limit,
+            draft,
+        } => scan::scan(&binary, min, limit, draft),
         Command::Triage { dir, limit } => work::triage(&Loaded::open(&dir)?, limit),
         Command::Claim(args) => work::claim(&args),
         Command::Submit { dir, claim, source } => {

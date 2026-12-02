@@ -41,3 +41,4 @@ zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2
 [dev-dependencies]
 object = { workspace = true, features = ["write"] }
 tempfile.workspace = true
+toml = "1.2.3"

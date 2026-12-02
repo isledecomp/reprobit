@@ -1,0 +1,90 @@
+//! SCAN-10: `rbit scan --draft` proposes a `reprobit.toml` from what the scan found.
+
+use std::fs;
+
+use object::{Architecture, BinaryFormat, Endianness, SectionKind, elf, write};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+use super::scan::pe_importing;
+use super::{World, succeeds};
+
+/// Runs `rbit scan <name> <extra>` on `bytes` saved as `name`.
+fn scan_as(name: &str, bytes: &[u8], extra: &[&str]) -> Value {
+    let world = World::new();
+    fs::write(world.project().join(name), bytes).expect("binary");
+    let mut args = vec!["scan", name, "--limit", "0"];
+    args.extend(extra);
+    succeeds(&world.rbit(&args)).clone()
+}
+
+/// A PS2 ELF whose `.comment` names GCC 2.95.2.
+fn ps2_gcc_elf() -> Vec<u8> {
+    let mut file = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
+    file.flags = object::FileFlags::Elf {
+        os_abi: elf::OsAbi(0),
+        abi_version: 0,
+        e_flags: elf::FileFlags(0x0092_0000),
+    };
+    let text = file.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
+    file.append_section_data(text, &[0; 8], 4);
+    let comment = file.add_section(Vec::new(), b".comment".to_vec(), SectionKind::OtherString);
+    file.append_section_data(comment, b"\0GCC: (GNU) 2.95.2\0", 1);
+    file.write().expect("elf")
+}
+
+#[test]
+fn scan_10_a_named_compiler_picks_the_platform_compilers_and_drafts_the_project() {
+    let elf = ps2_gcc_elf();
+
+    let draft = scan_as("game.elf", &elf, &["--draft"])["draft"].clone();
+
+    assert_eq!(draft["name"], "game");
+    assert_eq!(draft["platform"], "ps2");
+    assert_eq!(
+        draft["candidates"],
+        json!([
+            "decompme/ps2/ee-gcc2.95.2-273a",
+            "decompme/ps2/ee-gcc2.95.2-274",
+            "decompme/ps2/iop-gcc2.95.2-102",
+        ])
+    );
+    assert_eq!(draft["compiler"], "decompme/ps2/ee-gcc2.95.2-273a");
+    let project: toml::Table = draft["toml"]
+        .as_str()
+        .expect("toml")
+        .parse()
+        .expect("parses");
+    assert_eq!(project["name"].as_str(), Some("game"));
+    assert_eq!(
+        project["toolchain"]["compiler"].as_str(),
+        Some("decompme/ps2/ee-gcc2.95.2-273a")
+    );
+    let target = &project["target"][0];
+    assert_eq!(target["reference"].as_str(), Some("game.elf"));
+    assert_eq!(
+        target["sha256"].as_str(),
+        Some(hex::encode(Sha256::digest(&elf)).as_str())
+    );
+}
+
+#[test]
+fn scan_10_with_no_named_compiler_the_draft_leaves_the_compiler_to_choose() {
+    let draft = scan_as("app.exe", &pe_importing(&["Frobnicate"]), &["--draft"])["draft"].clone();
+
+    assert_eq!(draft["platform"], "win32");
+    assert_eq!(draft.get("compiler"), None);
+    assert_eq!(draft["candidates"], json!([]));
+    let project: toml::Table = draft["toml"]
+        .as_str()
+        .expect("toml")
+        .parse()
+        .expect("parses");
+    assert_eq!(project["toolchain"].get("compiler"), None);
+    assert_eq!(project["target"][0]["reference"].as_str(), Some("app.exe"));
+}
+
+#[test]
+fn scan_10_without_the_flag_there_is_no_draft() {
+    assert_eq!(scan_as("game.elf", &ps2_gcc_elf(), &[]).get("draft"), None);
+}

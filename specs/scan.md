@@ -131,3 +131,20 @@ Then `compilers` holds `mwcc` from `string` with that text
 Given a file that names no compiler
 When `rbit scan` runs on it
 Then `compilers` is empty
+
+## SCAN-10 A Drafted Project
+
+With `--draft`, `rbit scan` adds `draft`: a project `name` from the file's stem, the `platform` from `format`, as `candidates` the catalog compilers for that platform whose family and version match a compiler the file names, the first of them as `compiler`, and `toml`, the text of a `reprobit.toml` with that compiler and one `[[target]]` whose `reference` is the binary and whose `sha256` is the binary's hash. With no candidate, `toml` leaves `compiler` commented out for the agent to choose.
+
+Given a PS2 ELF named `game.elf` whose `.comment` holds `GCC: (GNU) 2.95.2`
+When `rbit scan --draft` runs on it
+Then `draft` names `game` on platform `ps2` with the catalog's ps2 `gcc2.95.2` compilers as `candidates` and the first as `compiler`
+And its `toml` parses as a project with that compiler and a target whose `reference` is `game.elf` and whose `sha256` is the file's hash
+
+Given a 32-bit x86 PE that names no compiler
+When `rbit scan --draft` runs on it
+Then `draft` has platform `win32`, no `compiler`, no `candidates`, and a `toml` with no `compiler` key
+
+Given any file
+When `rbit scan` runs on it without `--draft`
+Then it has no `draft`
