@@ -6,7 +6,7 @@
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
-use crate::binary::{self, Function};
+use crate::binary::{self, Field, Function};
 
 pub(crate) mod carve;
 mod distance;
@@ -219,12 +219,11 @@ pub(crate) fn percent(part: usize, whole: usize) -> f64 {
 }
 
 /// The bytes with each of `fields` set to zero.
-fn masked(function: &Function, fields: &[(usize, usize)]) -> Vec<u8> {
+fn masked(function: &Function, fields: &[Field]) -> Vec<u8> {
     let mut bytes = function.bytes.clone();
-    for (at, length) in fields {
-        let end = at.saturating_add(*length).min(bytes.len());
-        if let Some(field) = bytes.get_mut(*at..end) {
-            field.fill(0);
+    for field in fields {
+        for (byte, clear) in bytes.iter_mut().skip(field.offset).zip(&field.clear) {
+            *byte &= !clear;
         }
     }
     bytes
@@ -232,11 +231,11 @@ fn masked(function: &Function, fields: &[(usize, usize)]) -> Vec<u8> {
 
 /// Both functions with the fields either side relocates cleared.
 fn masked_pair(wanted: &Function, got: &Function) -> (Vec<u8>, Vec<u8>) {
-    let fields: Vec<(usize, usize)> = wanted
+    let fields: Vec<Field> = wanted
         .relocated
         .iter()
         .chain(&got.relocated)
-        .copied()
+        .cloned()
         .collect();
     (masked(wanted, &fields), masked(got, &fields))
 }

@@ -99,3 +99,11 @@ A step names both `reference-binary` and `reference-symbols` or neither, and doe
 Given a step with `reference-binary` and no `reference-symbols`, or with `reference-object` as well
 When any `rbit` command opens the project
 Then it fails and names the step
+
+## SCORE-11 MIPS Relocations Mask Only Their Field
+
+A relocated MIPS instruction is masked only in the bits its relocation patches: the low 26 bits for a jump target, the low 16 bits for an immediate. The opcode and registers still compare, so a changed instruction is a mismatch. `rbit locate` masks the same bits.
+
+Given a reference and a built MIPS function that differ only in the opcode of a relocated `jal` or `lw`
+When `rbit score` runs
+Then the function is graded `different`, while the same pair differing only in the relocated field grades `reloc`

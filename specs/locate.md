@@ -92,3 +92,11 @@ Then `_zero` is `found` at the second place
 Given members `x.obj` defining `_x` and `y.obj` defining `_y` with the same bytes, placed once, where the binary names the place `_y`
 When `rbit locate` runs
 Then `_y` is `found`, `_x` is `ambiguous` and lists `y.obj` in `shared`
+
+## LOCATE-10 MIPS Relocations Mask Only Their Field
+
+A relocated MIPS instruction of a library function is masked only in the bits its relocation patches (SCORE-11), so a place with another opcode is not a place.
+
+Given a member whose function is a `lw` with a relocated offset
+When `rbit locate` runs on a binary holding that code with the offset filled in, and on one holding `sw` there
+Then the first is `found` and the second `absent`

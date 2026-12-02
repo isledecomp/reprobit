@@ -3,7 +3,9 @@
 
 use std::fs;
 
-use super::score::{LOAD, ONE, TWO, ZERO, object};
+use super::score::{
+    LOAD, LOAD_WORD, LOAD_WORD_LINKED, ONE, STORE_WORD, TWO, ZERO, mips_object_with, object,
+};
 use super::{Run, World, succeeds};
 
 /// A GNU `ar` archive of `(name, bytes)` members.
@@ -350,4 +352,29 @@ fn locate_settles_places_by_the_binarys_symbol_names() {
         run.json["members"][0]["functions"][0]["shared"][0],
         "y.obj:_y"
     );
+}
+
+/// LOCATE-10: a relocated MIPS `lw` is masked only in its immediate, so `sw` is not a place.
+#[test]
+fn locate_10_a_mips_opcode_difference_is_not_a_place() {
+    let reloc = Some(("_data", object::elf::R_MIPS_LO16));
+    let place = |code: &'static [u8]| {
+        let world = World::new();
+        fs::write(
+            world.project().join("image.o"),
+            mips_object_with(&[("_image", code, None)]),
+        )
+        .expect("image");
+        let member = mips_object_with(&[("_load", LOAD_WORD, reloc)]);
+        fs::write(world.project().join("sdk.a"), archive(&[("a.o", member)])).expect("library");
+        world.rbit(&["locate", "image.o", "sdk.a", "--all"])
+    };
+
+    let patched = place(LOAD_WORD_LINKED);
+    let load = function(&patched, "a.o", "_load");
+    assert_eq!(load["status"], "found", "{}", patched.json);
+
+    let stored = place(STORE_WORD);
+    let store = function(&stored, "a.o", "_load");
+    assert_eq!(store["status"], "absent", "{}", stored.json);
 }
