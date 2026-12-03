@@ -186,7 +186,7 @@
           "default": ""
         },
         "url": {
-          "description": "A zip, a RAR, a 7z, a plain, gzip, or xz tar, or a single file, recognized by content.",
+          "description": "A zip, a RAR, a 7z, a plain, gzip, or xz tar, a Debian `.deb`, a macOS `.pkg`, or a\nsingle file, recognized by content.",
           "type": [
             "string",
             "null"
