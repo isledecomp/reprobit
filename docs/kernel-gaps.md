@@ -50,3 +50,17 @@ Also `mwccps2`, `mips-elf-verdict`, and splat-style symbol-map readers, shared a
 | 15 | A worker-brief template: coordinators repeat about 15 lines in every brief, and each worker reads 31 rules files |
 
 Also templates for PS2 mwccps2 C++ and PS2 ProDG ee-gcc, possibly as catalog `kind = "template"`.
+
+## Additions From the AoZ Review
+
+aoz-37 added these after reviewing the list on 2026-12-03.
+
+| # | Gap |
+| --- | --- |
+| 16 | `mwccps2` add-on: read a source's `// COMPILER:` and `// FLAGS:` lines through the source-metadata hook (AoZ `tools/srcmeta.py`), cover mwccps2's path-length codegen effect, and check the linker-script bits (AoZ `tools/fncmp.py:208-215`) |
+| 17 | `mips-elf-verdict` add-on: check relocation addends and file-local data (AoZ `fncmp.py:47-62`, `141-165`) |
+| 18 | The scorer hook steers `permute`, `grind` and `flags`; today `rbit permute` takes no outside score, so AoZ's `permute.py:202-209` parses fncmp's output with a regex |
+| 19 | `build.ninja`: AoZ's `configure.py:33-104` writes `rule rbit` by hand; either `rbit` writes `build.ninja`, or the docs say why each repo writes its own |
+| 20 | Every AoZ tool that wraps `rbit` or repeats its work has an `rbit` equivalent or a decision: fncmp, rbitproj, configure, srcmeta, permute, link, live, draft, claimed (vs `claim`), regress (vs `score --regressions`), check (vs `verify`), sdkmatch, sdklink and tumap (vs `locate`), disasm and objdis (vs `objdiff`) |
+| 21 | A template mechanism: catalog `kind = "template"` and `rbit onboard --template <id>`, so anyone can publish a template; the PS2 mwccps2 C++ and ProDG ee-gcc templates prove it, and hook add-ons publish through the catalog the same way |
+| 22 | OpenGodHand (SN ProDG ee-gcc 2.95.3 through its own `tools/eecc.py`, `tools/configure.py:185`) is the reference for the ee-gcc template, and an onboarding test if it fits |
