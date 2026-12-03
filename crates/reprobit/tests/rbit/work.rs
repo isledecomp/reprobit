@@ -487,7 +487,7 @@ fn submit_as(world: &World, claim: &Value, source: &[u8], tree: &[&str]) -> Run 
 
 /// WORK-10: `--as` stages the source at a tree path in place of the file there.
 #[test]
-fn work_10_submission_compiles_at_a_tree_path() {
+fn work_10_submission_compiles_at_tree_path() {
     let world = part_world();
     let held = claim(&world, &["--name", "_near"]);
     let fixed = object(&[("_near", ONE, None)]);
@@ -515,7 +515,7 @@ fn work_10_submission_compiles_at_a_tree_path() {
 
 /// WORK-10: a path that leaves the project is a usage error and compiles nothing.
 #[test]
-fn work_10_path_outside_the_project_is_refused() {
+fn work_10_path_outside_project_is_refused() {
     let world = part_world();
     let held = claim(&world, &["--name", "_near"]);
     let before = logged(&world);
