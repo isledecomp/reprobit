@@ -174,7 +174,7 @@ fn addon_20_unknown_key_is_refused_naming_add_on() {
 
 /// ADDON-20: a compiler the toolchain lists replaces the step's compiler.
 #[test]
-fn addon_20_listed_compiler_runs_the_step() {
+fn addon_20_listed_compiler_runs_step() {
     let world = hooked(r#"function source(input) return { compiler = "second-cc" } end"#);
     let script: &[u8] = b"#!/bin/sh\necho second > \"$2\"\n";
     let mirror = world.temp.path().join("mirror").join("cc2");
