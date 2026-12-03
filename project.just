@@ -17,4 +17,4 @@ plugins-sync:
 # docs/decisions.md. A separate target directory keeps the Lua 5.4 build's cache.
 [doc("Test the Lua add-on host built on Luau instead of Lua 5.4.")]
 luau-test:
-    CARGO_TARGET_DIR=target/luau cargo test --locked -p reprobit --no-default-features --features mcp,luau --bin rbit script::
+    CARGO_TARGET_DIR=target/luau cargo test --locked -p reprobit --no-default-features --features mcp,luau --bin rbit -- script:: addon::

@@ -39,7 +39,7 @@ jobs:
       - run: rustup toolchain install --no-self-update
       - run: cargo test --locked
       # mlua links one Lua per build; this run tests the add-on host on Luau.
-      - run: "cargo test --locked -p reprobit --no-default-features --features mcp,luau --bin rbit script::"
+      - run: "cargo test --locked -p reprobit --no-default-features --features mcp,luau --bin rbit -- script:: addon::"
         env:
           CARGO_TARGET_DIR: target/luau
       - run: cargo build --locked --release
