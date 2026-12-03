@@ -70,7 +70,7 @@ Given the two shipped PS2 templates
 When their `reprobit.toml` are read
 Then each `[tidy.sizes]` holds exactly those nine keys with those values
 
-## TEMPLATE-8 The mwccps2 Template Hooks Sources
+## TEMPLATE-8 The `mwccps2` Template Hooks Sources
 
 `ps2-mwccps2-cpp` lists the `mwccps2` add-on (ADDON-21, ADDON-22) in `toolchain.tools` and in `[hooks] source`, so a new project reads each source's `// COMPILER:` and `// FLAGS:` and gets `MWCIncludes` without setup. Its step sets no `MWCIncludes` of its own.
 
@@ -78,7 +78,7 @@ Given the shipped `ps2-mwccps2-cpp` skeleton
 When it is read
 Then `hooks.source` is `["mwccps2"]`, `toolchain.tools` holds `mwccps2`, the catalog lists `mwccps2` as an add-on, and no step has `env.MWCIncludes`
 
-## TEMPLATE-9 The ps2-prodg-eegcc Template Builds Game Code With ee-gcc 2.95.3-136
+## TEMPLATE-9 The `ps2-prodg-eegcc` Template Builds Game Code With `ee-gcc` 2.95.3-136
 
 `ps2-prodg-eegcc` names `decompme/ps2/ee-gcc2.95.3-136`, the compiler OpenGodHand builds its game code with (`DEFAULT` in its `tools/eecc.py`); only its SCE library units name `ee-gcc2.9-991111`. The template's `NOTES.md` says so, so a project that holds library units knows to give their steps that compiler.
 
@@ -98,7 +98,7 @@ Given a template whose skeleton has a step with `outputs = ["game.elf"]`
 When the same command runs
 Then `out/reprobit.toml` parses with a target whose artifact is `game.elf`
 
-## TEMPLATE-11 The mwccps2 Template Names a Splat Compiler Splat Knows
+## TEMPLATE-11 The `mwccps2` Template Names a Compiler `splat` Knows
 
 The `splat-compiler` of `ps2-mwccps2-cpp` is `MWCCPS2`, which splat defines in `src/splat/util/compiler.py` (`MWCCPS2 = Compiler("MWCCPS2", uses_include_asm=False)`, read from splat's main branch), and the `ps2-prodg-eegcc` one is `EEGCC`, defined beside it.
 
