@@ -300,7 +300,7 @@ Given a score add-on that returns 7 and a flag trial that does not match
 When `rbit flags` runs
 Then the trial's `distance` is 7
 
-## ADDON-20 Every Command That Certifies a Match Goes Through the Verdict Hooks
+## ADDON-23 Every Command That Certifies a Match Goes Through the Verdict Hooks
 
 `--accept` on `rbit grind` and `rbit flags` saves a change only when each function that matched before still matches, and a function a verdict hook demotes does not match. A function that a verdict hook demotes is therefore never counted as matched there, and `rbit flags` does not report a build it demotes as the match. `rbit permute` treats a demoted function as not already matching, and as a near miss where its distance says so.
 

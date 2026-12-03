@@ -142,9 +142,9 @@ fn hooked(world: &World, key: &str, value: &str, script: &str) {
     succeeds(&world.rbit(&["setup"]));
 }
 
-/// ADDON-20: a flag after which a verdict hook demotes `_g` costs `_g` its match.
+/// ADDON-23: a flag after which a verdict hook demotes `_g` costs `_g` its match.
 #[test]
-fn addon_20_accept_refuses_change_demoted_by_verdict_hook() {
+fn addon_23_accept_refuses_change_demoted_by_verdict_hook() {
     let world = accept_world(true);
     hooked(
         &world,
