@@ -927,6 +927,51 @@ url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/a
 sha256 = "2fd628dd54f52f05c0b43b92078cd3339830d768e10c1bab7c2f57cfee728391"
 as = "init.lua"
 
+# --- Templates ---------------------------------------------------------------
+
+[tools."ps2-mwccps2-cpp"]
+kind = "template"
+summary = "Starts a PS2 C++ project built with Metrowerks mwccps2: compiler, paths, and a compile step"
+version = "0.1.0"
+homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/templates/ps2-mwccps2-cpp"
+license = "LGPL-3.0-only"
+tags = ["mips", "ps2", "mwccps2", "template"]
+verify = { "reprobit.toml" = "20083ec7b8a1b625b60c0133909999a2b9c41611ab44e093000b34ecd83170ee", "template.toml" = "5b425fb6ff5024c98632e78a548a88a4453a2e58addc3bee136ac33a568ecd30" }
+
+[[tools."ps2-mwccps2-cpp".get]]
+url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-mwccps2-cpp/reprobit.toml"
+sha256 = "20083ec7b8a1b625b60c0133909999a2b9c41611ab44e093000b34ecd83170ee"
+as = "reprobit.toml"
+
+[[tools."ps2-mwccps2-cpp".get]]
+url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-mwccps2-cpp/template.toml"
+sha256 = "5b425fb6ff5024c98632e78a548a88a4453a2e58addc3bee136ac33a568ecd30"
+as = "template.toml"
+
+[tools."ps2-prodg-eegcc"]
+kind = "template"
+summary = "Starts a PS2 C++ project built with SN Systems ProDG ee-gcc 2.95.3: compiler, paths, and a compile step"
+version = "0.1.0"
+homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/templates/ps2-prodg-eegcc"
+license = "LGPL-3.0-only"
+tags = ["mips", "ps2", "ee-gcc", "template"]
+verify = { "NOTES.md" = "0bdce4facf99d5c20ac3bdf2b20ac735f909dc43b2ad96d4e8b58c447fa901e2", "reprobit.toml" = "cd4c43357c6e8f7c6b54bfe5671858f6697dd23021fa1496dd80f99a6457c8b9", "template.toml" = "df204b710d3d024916d73e5f2c099cc37bc28b0514f0661553b98fd4fe824998" }
+
+[[tools."ps2-prodg-eegcc".get]]
+url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-prodg-eegcc/NOTES.md"
+sha256 = "0bdce4facf99d5c20ac3bdf2b20ac735f909dc43b2ad96d4e8b58c447fa901e2"
+as = "NOTES.md"
+
+[[tools."ps2-prodg-eegcc".get]]
+url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-prodg-eegcc/reprobit.toml"
+sha256 = "cd4c43357c6e8f7c6b54bfe5671858f6697dd23021fa1496dd80f99a6457c8b9"
+as = "reprobit.toml"
+
+[[tools."ps2-prodg-eegcc".get]]
+url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-prodg-eegcc/template.toml"
+sha256 = "df204b710d3d024916d73e5f2c099cc37bc28b0514f0661553b98fd4fe824998"
+as = "template.toml"
+
 # PS2 SDK archives from https://archive.org/details/ps2_sdks, one `sdk` entry per file.
 # Each pin is the SHA-256 of the file as downloaded; size and SHA-1 matched archive.org.
 # The summaries come from the file names; the archives were not opened to check them.

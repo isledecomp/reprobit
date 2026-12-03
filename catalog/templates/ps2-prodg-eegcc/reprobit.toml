@@ -1,0 +1,24 @@
+# Skeleton for a PS2 C++ project built with SN Systems ProDG ee-gcc 2.95.3 (build 136, the
+# decomp.me package `ee-gcc2.95.3-136`), as OpenGodHand builds it: `-O2 -G0` C++ with GCC 2
+# mangling. `rbit onboard <binary> --template ps2-prodg-eegcc` writes `name` above this and a
+# `[[target]]` for the binary below it. See NOTES.md for what this skeleton leaves out.
+
+[toolchain]
+compiler = "decompme/ps2/ee-gcc2.95.3-136"
+runner = "auto"
+
+# The SN packages are Win32 programs, so the compiler sees DOS paths.
+[paths]
+source = 'R:\source'
+build = 'R:\build'
+toolchain = 'R:\toolchain'
+temp = 'R:\Users\reprobit\AppData\Local\Temp'
+
+# One [[step]] per source; copy it and change the file names. rbit hands the compiler only
+# the files a step lists in `inputs`, so list each header the source reaches.
+[[step]]
+id = "compile.main"
+program = "ee-gcc"
+args = ["-O2", "-G0", "-ffunction-sections", "-fno-common", "-I${SOURCE}/include", "-I${SOURCE}/src", "-c", "-o", "${BUILD}/obj/main.o", "${SOURCE}/src/main.cpp"]
+inputs = ["source/src/main.cpp"]
+outputs = ["obj/main.o"]

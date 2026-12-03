@@ -1,0 +1,27 @@
+# Skeleton for a PS2 C++ project built with Metrowerks mwccps2 (CodeWarrior for PS2).
+# `rbit onboard <binary> --template ps2-mwccps2-cpp` writes `name` above this and a
+# `[[target]]` for the binary below it. To use another mwccps2 package, change `compiler`
+# to another `decompme/ps2/mwcps2-*` id from `rbit tool list`.
+
+[toolchain]
+compiler = "decompme/ps2/mwcps2-3.0.3-020716"
+runner = "auto"
+
+# mwccps2 is a Win32 program, so it sees DOS paths.
+[paths]
+source = 'R:\source'
+build = 'R:\build'
+toolchain = 'R:\toolchain'
+temp = 'R:\Users\reprobit\AppData\Local\Temp'
+
+# One [[step]] per source; copy it and change the file names. rbit hands the compiler only
+# the files a step lists in `inputs`, so list each header the source reaches.
+[[step]]
+id = "compile.main"
+program = "mwccps2.exe"
+args = ["-O4,p", "-Cpp_exceptions", "off", "-I${SOURCE}/include", "-c", "-o", '${BUILD}\obj\main.o', '${SOURCE}\src\main.cpp']
+inputs = ["source/src/main.cpp"]
+outputs = ["obj/main.o"]
+# mwccps2 warns "MWCIncludes not found" on each compile unless the variable is set; a
+# source that includes with quotes only needs no search path from it.
+env = { MWCIncludes = "." }

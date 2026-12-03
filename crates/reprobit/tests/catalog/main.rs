@@ -177,6 +177,104 @@ fn addon_1_every_add_on_is_init_lua_pinned_by_sha_256() {
     assert!(found >= 1, "no add-on in the catalog");
 }
 
+/// TEMPLATE-1: a template is a set of files pinned by SHA-256, each the shipped file, with a
+/// `reprobit.toml` skeleton and a `template.toml`, and no executable.
+#[test]
+fn template_1_every_template_file_is_pinned_by_sha_256() {
+    use sha2::{Digest, Sha256};
+
+    let catalog = catalog();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/templates");
+    let mut found = 0;
+    for (id, tool) in tools(&catalog) {
+        if tool.get("kind").and_then(|kind| kind.as_str()) != Some("template") {
+            continue;
+        }
+        found += 1;
+        assert!(tool.get("bin").is_none(), "{id}: a template has no bin");
+        let verify = tool
+            .get("verify")
+            .and_then(|verify| verify.as_table())
+            .unwrap_or_else(|| panic!("{id}: no verify"));
+        for name in ["reprobit.toml", "template.toml"] {
+            assert!(verify.contains_key(name), "{id}: {name} is not pinned");
+        }
+        let gets = tool
+            .get("get")
+            .and_then(|get| get.as_array())
+            .unwrap_or_else(|| panic!("{id}: no get"));
+        for (name, pin) in verify {
+            let bytes = fs::read(root.join(id).join(name))
+                .unwrap_or_else(|error| panic!("{id}: catalog/templates/{id}/{name}: {error}"));
+            let digest = hex::encode(Sha256::digest(bytes));
+            assert_eq!(pin.as_str(), Some(digest.as_str()), "{id}/{name}: pin");
+            let fetch = gets
+                .iter()
+                .find(|fetch| fetch.get("as").and_then(|name| name.as_str()) == Some(name))
+                .unwrap_or_else(|| panic!("{id}: no fetch for {name}"));
+            assert_eq!(
+                fetch.get("sha256").and_then(|sha| sha.as_str()),
+                Some(digest.as_str()),
+                "{id}/{name}: fetch sha256"
+            );
+        }
+    }
+    assert!(found >= 2, "{found} templates in the catalog");
+}
+
+/// TEMPLATE-5: the shipped PS2 templates name a catalog compiler and a step that compiles one
+/// source, with the flags and environment each compiler needs.
+#[test]
+fn template_5_shipped_ps2_templates_are_projects_with_a_catalog_compiler() {
+    let catalog = catalog();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/templates");
+    for id in ["ps2-mwccps2-cpp", "ps2-prodg-eegcc"] {
+        assert_eq!(
+            tools(&catalog)[id]["kind"].as_str(),
+            Some("template"),
+            "{id}: not a template in the catalog"
+        );
+        let skeleton: Table = fs::read_to_string(root.join(id).join("reprobit.toml"))
+            .unwrap_or_else(|error| panic!("{id}: {error}"))
+            .parse()
+            .unwrap_or_else(|error| panic!("{id}: reprobit.toml: {error}"));
+        let compiler = skeleton["toolchain"]["compiler"]
+            .as_str()
+            .expect("compiler");
+        // A compiler is a `kind = "compiler"` tool or a member of the decomp.me collection.
+        let listed = tools(&catalog)
+            .get(compiler)
+            .is_some_and(|tool| tool["kind"].as_str() == Some("compiler"))
+            || compiler
+                .strip_prefix("decompme/")
+                .and_then(|member| member.split_once('/'))
+                .is_some_and(|(platform, name)| {
+                    catalog["collections"]["decompme"]["platforms"][platform]
+                        .as_array()
+                        .is_some_and(|names| names.iter().any(|found| found.as_str() == Some(name)))
+                });
+        assert!(listed, "{id}: {compiler} is not a catalog compiler");
+        assert!(skeleton.contains_key("paths"), "{id}: no [paths]");
+        let step = &skeleton["step"][0];
+        assert!(step["inputs"].is_array(), "{id}: step has no inputs");
+        assert!(step["outputs"].is_array(), "{id}: step has no outputs");
+        let args: Vec<&str> = step["args"]
+            .as_array()
+            .expect("args")
+            .iter()
+            .filter_map(|arg| arg.as_str())
+            .collect();
+        if id == "ps2-mwccps2-cpp" {
+            assert_eq!(step["env"]["MWCIncludes"].as_str(), Some("."), "{id}: env");
+        } else {
+            assert!(
+                args.contains(&"-O2") && args.contains(&"-G0"),
+                "{id}: {args:?}"
+            );
+        }
+    }
+}
+
 /// TOOLS-10: every `sdk` entry is a pinned, proprietary archive from the archive.org item
 /// `ps2_sdks`, and there are 41 of them.
 #[test]
