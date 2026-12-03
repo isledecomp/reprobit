@@ -55,3 +55,27 @@ Then it exits 1 after 3 compiles with `stop` `budget`
 Given a variant the compiler rejects, followed by one that matches
 When the search runs
 Then the rejected trial carries an `error`, and `found` is the second variant
+
+## SEARCH-6 The `mwcc-search` Add-on Tries Its Seeded Spellings Before Generic Ones
+
+The `mwcc-search` catalog add-on lists its rewrites in a fixed order: the spellings that matched CodeWarrior output in past decompilation work come first, the generic ones after, so the likeliest win is compiled first.
+
+Given a function with a `!= 0` test and a plain `int` local, and a compiler that never matches
+When the search runs with `mwcc-search`
+Then the trial for the `!= 0` rewrite, a seeded spelling, comes before the trial for the signedness rewrite, a generic one
+
+## SEARCH-7 Each Seeded Spelling Rewrites One Construct of the Named Function
+
+Each rewrite changes one site of one construct inside the body of the function the symbol names, and nothing outside it: truthiness against `!= 0` and `== 0`, adjacent local declaration order, `for` against `while`, increment form, compare operand order, a repeated member read hoisted to a local, and a dropped cast.
+
+Given a function whose source needs one of these rewrites to reach a matching compile, and a second function holding the same construct
+When the search runs with `mwcc-search`
+Then `found` names that rewrite, and the second function's source is as it was
+
+## SEARCH-8 The Engine Holds No Compiler Fact and the Add-on Is Pinned
+
+Which spellings win for a compiler lives only in the add-on: the search's sources, `variants.rs` and `addon/variants.rs`, name no compiler, and no file under `crates/reprobit/src` names the `mwcc-search` add-on. The catalog pins its `init.lua` by SHA-256 like every add-on, which the catalog tests check.
+
+Given those source files
+When they are searched for `mwcc`, `CodeWarrior`, `Metrowerks` and `PS2`
+Then none matches

@@ -10,7 +10,7 @@ use super::rewrite::{SAVES_EDI_FIRST, SAVES_ESI_FIRST, coff_function};
 use super::{Run, World, succeeds};
 
 /// Exits 1 on `BROKEN`; else copies `good.o` for `GOOD`, `near.o` for `NEAR`, `bad.o` otherwise.
-const PICKS: &[u8] = b"#!/bin/sh\nwhile [ $# -gt 2 ]; do shift; done\nd=${1%/*}\ngrep -q BROKEN \"$1\" && exit 1\nif grep -q GOOD \"$1\"; then cp \"$d/good.o\" \"$2\"; elif grep -q NEAR \"$1\"; then cp \"$d/near.o\" \"$2\"; else cp \"$d/bad.o\" \"$2\"; fi\n";
+pub(crate) const PICKS: &[u8] = b"#!/bin/sh\nwhile [ $# -gt 2 ]; do shift; done\nd=${1%/*}\ngrep -q BROKEN \"$1\" && exit 1\nif grep -q GOOD \"$1\"; then cp \"$d/good.o\" \"$2\"; elif grep -q NEAR \"$1\"; then cp \"$d/near.o\" \"$2\"; else cp \"$d/bad.o\" \"$2\"; fi\n";
 
 /// `SAVES_EDI_FIRST` adding 2 instead of 1: one immediate away from the reference.
 fn adds_two() -> Vec<u8> {
@@ -21,9 +21,19 @@ fn adds_two() -> Vec<u8> {
 
 /// A project compiling `main.c`, holding `base`, against a reference holding `SAVES_EDI_FIRST`,
 /// with the add-on `script` listed under `[hooks] variants` unless `hooked` is false.
-fn variants_world(base: &str, script: &str, hooked: bool) -> World {
-    let world = World::with_compiler(PICKS, None);
-    world.addon(script.as_bytes(), "");
+pub(crate) fn variants_world(base: &str, script: &str, hooked: bool) -> World {
+    variants_world_with(PICKS, base, script.as_bytes(), hooked)
+}
+
+/// `variants_world` over the fake `compiler` and an add-on given as bytes.
+pub(crate) fn variants_world_with(
+    compiler: &[u8],
+    base: &str,
+    script: &[u8],
+    hooked: bool,
+) -> World {
+    let world = World::with_compiler(compiler, None);
+    world.addon(script, "");
     let hooks = if hooked {
         "\n[hooks]\nvariants = [\"fake-addon\"]\n"
     } else {
@@ -49,13 +59,13 @@ fn variants_world(base: &str, script: &str, hooked: bool) -> World {
     world
 }
 
-fn search(world: &World, extra: &[&str]) -> Run {
+pub(crate) fn search(world: &World, extra: &[&str]) -> Run {
     let base = ["variants", "--step", "compile.main", "--symbol", "_f"];
     world.rbit(&[&base[..], extra].concat())
 }
 
 /// The names of the trials, the base being `null`.
-fn trial_names(run: &Run) -> Vec<Value> {
+pub(crate) fn trial_names(run: &Run) -> Vec<Value> {
     run.json["trials"]
         .as_array()
         .expect("trials")

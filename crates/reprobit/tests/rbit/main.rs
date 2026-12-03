@@ -29,6 +29,7 @@ mod flags;
 mod hooks;
 mod locate;
 mod mcp;
+mod mwcc_search;
 mod onboard;
 #[cfg(unix)]
 mod paths;

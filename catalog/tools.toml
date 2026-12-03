@@ -991,6 +991,21 @@ url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/a
 sha256 = "ccbb86345025e00f1ed1b86dbdf4da155a07df990e0c844114b8ce08866838ae"
 as = "init.lua"
 
+[tools."mwcc-search"]
+kind = "addon"
+summary = "Variants hook for CodeWarrior sources: proposes spelling and declaration-order rewrites of one function for `rbit variants`"
+version = "0.1.0"
+homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/addons/mwcc-search"
+license = "LGPL-3.0-only"
+tags = ["mwcc", "codewarrior", "search"]
+entry = "init.lua"
+verify = { "init.lua" = "0b44f0cee3b4fe4fce27e0cf149da8e42220ad60c74f3d0cde712d578eac3557" }
+
+[[tools."mwcc-search".get]]
+url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/addons/mwcc-search/init.lua"
+sha256 = "0b44f0cee3b4fe4fce27e0cf149da8e42220ad60c74f3d0cde712d578eac3557"
+as = "init.lua"
+
 # PS2 SDK archives from https://archive.org/details/ps2_sdks, one `sdk` entry per file.
 # Each pin is the SHA-256 of the file as downloaded; size and SHA-1 matched archive.org.
 # The summaries come from the file names; the archives were not opened to check them.

@@ -75,7 +75,7 @@ impl Proposer {
         if ids.is_empty() {
             return Err(crate::failure::Usage(
                 "the project lists no add-on under hooks.variants; add one to toolchain.tools \
-                 and to [hooks] variants, such as mwcc-search for mwcc"
+                 and to [hooks] variants, one made for your compiler"
                     .to_owned(),
             )
             .into());
