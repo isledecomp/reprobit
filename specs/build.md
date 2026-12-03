@@ -78,16 +78,30 @@ Then it exits 2 within a few seconds with an error that names the step
 
 ## BUILD-9 A Vanished Container Is Retried Once
 
-A contained step whose container client exits with status 125, which Docker documents as an error in the daemon itself, counts as a failed step that is run again once; a second 125 fails the build with an error that names the step and the container.
+A contained step runs its container without `--rm`; when the container client exits 125 or 137 and `inspect` of the container's name then fails, the container vanished and the step runs again once under a new name within what is left of its `timeout`, and a second vanish fails the build with an error that names the step and the container.
 
-Given a project whose runner is `docker` and a container client whose `run` always exits 125
+Given a project whose runner is `docker` and a container client that exits 137 on `run` while `inspect` of that name fails
 When `rbit --json build` runs
-Then the client was asked to `run` exactly twice
+Then the client was asked to `run` exactly twice, under two names
 And the build exits 2 with an error that names the step and the container of the second run
 
-Given a container client whose first `run` exits 125 and whose later `run` calls succeed
+Given a container client whose first `run` exits 137 with `inspect` failing, and whose later `run` calls succeed
 When `rbit --json build` runs
 Then the client was asked to `run` exactly twice
+
+Given a container client that exits 137 on `run` while `inspect` of that name succeeds
+When `rbit --json build` runs
+Then the client was asked to `run` once
+And the build exits 2 with the step's failure
+And the client was asked to `rm -f` that container
+
+## BUILD-10 No Container Outlives Its Step
+
+A contained step's container is removed by `rbit` on every path: after any exit of the container client, after a timeout kill, and on a failed step.
+
+Given a container client that exits 1 on `run`, and one that never exits with `timeout = 1`
+When `rbit --json build` runs for each
+Then the client was asked to `rm -f` the container it was asked to `run`, by the same name
 
 ## BUILD-20 POSIX Roots for a Win32 Compiler in a Container
 
