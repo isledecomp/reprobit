@@ -1,5 +1,6 @@
-//! DECODE-1 to DECODE-4: distance, Thumb placement, claim assembly, triage and the permute
-//! gate on each RISC architecture. The encodings come from `llvm-mc -show-encoding`.
+//! DECODE-1 to DECODE-7: distance, Thumb placement, claim assembly, triage and the permute
+//! gate on each architecture, and the OMF reader. The RISC encodings come from `llvm-mc
+//! -show-encoding`; the x86 ones and the OMF records are checked in the unit tests.
 
 use std::fs;
 
@@ -21,6 +22,8 @@ struct Target {
     e_flags: u32,
     /// A Thumb function: its symbol's value has bit 0 set.
     thumb: bool,
+    /// An MS-DOS OMF object rather than an ELF one.
+    omf: bool,
     /// Adds 1 to a register.
     base: &'static [u8],
     /// `base` adding 2.
@@ -33,13 +36,14 @@ struct Target {
     mnemonics: [&'static str; 2],
 }
 
-const TARGETS: [Target; 10] = [
+const TARGETS: [Target; 11] = [
     Target {
         name: "mipsel",
         architecture: Architecture::Mips,
         endian: Endianness::Little,
         e_flags: 0,
         thumb: false,
+        omf: false,
         base: &[0x01, 0x00, 0x82, 0x24],
         immediate: &[0x02, 0x00, 0x82, 0x24],
         register: &[0x01, 0x00, 0x83, 0x24],
@@ -52,6 +56,7 @@ const TARGETS: [Target; 10] = [
         endian: Endianness::Big,
         e_flags: 0x2000_0000,
         thumb: false,
+        omf: false,
         base: &[0x24, 0x82, 0x00, 0x01],
         immediate: &[0x24, 0x82, 0x00, 0x02],
         register: &[0x24, 0x83, 0x00, 0x01],
@@ -64,6 +69,7 @@ const TARGETS: [Target; 10] = [
         endian: Endianness::Big,
         e_flags: 0,
         thumb: false,
+        omf: false,
         base: &[0x38, 0x63, 0x00, 0x01],
         immediate: &[0x38, 0x63, 0x00, 0x02],
         register: &[0x38, 0x83, 0x00, 0x01],
@@ -76,6 +82,7 @@ const TARGETS: [Target; 10] = [
         endian: Endianness::Little,
         e_flags: 0x0500_0000,
         thumb: false,
+        omf: false,
         base: &[0x01, 0x00, 0x80, 0xe2],
         immediate: &[0x02, 0x00, 0x80, 0xe2],
         register: &[0x01, 0x10, 0x80, 0xe2],
@@ -88,6 +95,7 @@ const TARGETS: [Target; 10] = [
         endian: Endianness::Little,
         e_flags: 0x0500_0000,
         thumb: true,
+        omf: false,
         base: &[0x01, 0x30],
         immediate: &[0x02, 0x30],
         register: &[0x01, 0x31],
@@ -100,6 +108,7 @@ const TARGETS: [Target; 10] = [
         endian: Endianness::Little,
         e_flags: 0,
         thumb: false,
+        omf: false,
         base: &[0x00, 0x04, 0x00, 0x91],
         immediate: &[0x00, 0x08, 0x00, 0x91],
         register: &[0x01, 0x04, 0x00, 0x91],
@@ -113,6 +122,7 @@ const TARGETS: [Target; 10] = [
         endian: Endianness::Little,
         e_flags: 9,
         thumb: false,
+        omf: false,
         base: &[0x01, 0xe4],
         immediate: &[0x02, 0xe4],
         register: &[0x01, 0xe5],
@@ -126,6 +136,7 @@ const TARGETS: [Target; 10] = [
         endian: Endianness::Big,
         e_flags: 2,
         thumb: false,
+        omf: false,
         base: &[0xe4, 0x01],
         immediate: &[0xe4, 0x02],
         register: &[0xe5, 0x01],
@@ -141,6 +152,7 @@ const TARGETS: [Target; 10] = [
         endian: Endianness::Little,
         e_flags: 0,
         thumb: false,
+        omf: false,
         base: &[0x83, 0xc0, 0x01],
         immediate: &[0x83, 0xc0, 0x02],
         register: &[0x83, 0xc1, 0x01],
@@ -153,16 +165,40 @@ const TARGETS: [Target; 10] = [
         endian: Endianness::Little,
         e_flags: 0,
         thumb: false,
+        omf: false,
         base: &[0x83, 0xc0, 0x01],
         immediate: &[0x83, 0xc0, 0x02],
         register: &[0x83, 0xc1, 0x01],
         ret: &[0xc3],
         mnemonics: ["add", "ret"],
     },
+    Target {
+        name: "x86_16 (MS-DOS OMF)",
+        architecture: Architecture::Unknown,
+        endian: Endianness::Little,
+        e_flags: 0,
+        thumb: false,
+        omf: true,
+        // `mov ax,1`, `mov ax,2`, `mov cx,1` and `ret`, per `ndisasm -b 16`. A 32-bit
+        // decoder reads `b8` with a 4-byte immediate and swallows the next instruction.
+        base: &[0xb8, 0x01, 0x00],
+        immediate: &[0xb8, 0x02, 0x00],
+        register: &[0xb9, 0x01, 0x00],
+        ret: &[0xc3],
+        mnemonics: ["mov", "ret"],
+    },
 ];
 
-/// An ELF object for `target` of `(name, instructions)` functions.
-fn elf_object(target: &Target, functions: &[(&str, &[&[u8]])]) -> Vec<u8> {
+/// An object for `target` of `(name, instructions)` functions: ELF, or OMF where `target`
+/// is MS-DOS.
+fn object_of(target: &Target, functions: &[(&str, &[&[u8]])]) -> Vec<u8> {
+    if target.omf {
+        let functions: Vec<(&str, Vec<u8>)> = functions
+            .iter()
+            .map(|(name, instructions)| (*name, instructions.concat()))
+            .collect();
+        return omf_object(&functions, None);
+    }
     let mut object = write::Object::new(BinaryFormat::Elf, target.architecture, target.endian);
     object.flags = object::FileFlags::Elf {
         os_abi: elf::ELFOSABI_NONE,
@@ -187,6 +223,69 @@ fn elf_object(target: &Target, functions: &[(&str, &[&[u8]])]) -> Vec<u8> {
     object.write().expect("object")
 }
 
+/// An OMF record of `kind` with `body` and its checksum.
+fn omf_record(kind: u8, body: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![kind];
+    bytes.extend_from_slice(&(u16::try_from(body.len() + 1).expect("length")).to_le_bytes());
+    bytes.extend_from_slice(body);
+    let sum = bytes.iter().fold(0u8, |sum, byte| sum.wrapping_add(*byte));
+    bytes.push(0u8.wrapping_sub(sum));
+    bytes
+}
+
+/// A length-prefixed OMF name.
+fn omf_name(name: &str) -> Vec<u8> {
+    let mut bytes = vec![u8::try_from(name.len()).expect("name")];
+    bytes.extend_from_slice(name.as_bytes());
+    bytes
+}
+
+/// An OMF-86 object as the TIS specification lays it out: `THEADR`, `LNAMES`, one `_TEXT`
+/// segment of class `CODE`, an optional external, one public name per function, the
+/// functions' bytes as one `LEDATA`, a `FIXUPP` and `MODEND`. `fixup` is a 16-bit
+/// self-relative field at that offset of the segment, targeting the named external.
+fn omf_object(functions: &[(&str, Vec<u8>)], fixup: Option<(u16, &str)>) -> Vec<u8> {
+    let code: Vec<u8> = functions
+        .iter()
+        .flat_map(|(_, bytes)| bytes.clone())
+        .collect();
+    let mut object = omf_record(0x80, &omf_name("test.c"));
+    let names: Vec<u8> = ["", "CODE", "_TEXT"]
+        .iter()
+        .flat_map(|name| omf_name(name))
+        .collect();
+    object.extend(omf_record(0x96, &names));
+    // Byte-aligned public segment; name 3 (`_TEXT`), class 2 (`CODE`), overlay 1.
+    let mut segdef = vec![0x28];
+    segdef.extend_from_slice(&(u16::try_from(code.len()).expect("size")).to_le_bytes());
+    segdef.extend_from_slice(&[3, 2, 1]);
+    object.extend(omf_record(0x98, &segdef));
+    if let Some((_, external)) = fixup {
+        let mut body = omf_name(external);
+        body.push(0);
+        object.extend(omf_record(0x8c, &body));
+    }
+    let mut publics = vec![0, 1];
+    let mut offset = 0usize;
+    for (name, bytes) in functions {
+        publics.extend(omf_name(name));
+        publics.extend_from_slice(&(u16::try_from(offset).expect("offset")).to_le_bytes());
+        publics.push(0);
+        offset += bytes.len();
+    }
+    object.extend(omf_record(0x90, &publics));
+    let mut ledata = vec![1, 0, 0];
+    ledata.extend_from_slice(&code);
+    object.extend(omf_record(0xa0, &ledata));
+    if let Some((at, _)) = fixup {
+        // Self-relative, 16-bit offset; frame from the target; external 1; no displacement.
+        let [high, low] = at.to_be_bytes();
+        object.extend(omf_record(0x9c, &[0x84 | high, low, 0x56, 0x01]));
+    }
+    object.extend(omf_record(0x8a, &[0]));
+    object
+}
+
 /// `rbit score` of `built` against `reference`.
 fn score(world: &World, reference: &[u8], built: &[u8]) -> Value {
     fs::write(world.project().join("reference.o"), reference).expect("reference");
@@ -207,7 +306,7 @@ fn decode_1_distance_weighs_edits_on_every_architecture() {
     let world = World::new();
     for target in &TARGETS {
         let shape = |middle: &'static [u8]| [target.base, middle, target.ret];
-        let reference = elf_object(
+        let reference = object_of(
             target,
             &[
                 ("same", &shape(target.base)),
@@ -215,7 +314,7 @@ fn decode_1_distance_weighs_edits_on_every_architecture() {
                 ("reg", &shape(target.base)),
             ],
         );
-        let built = elf_object(
+        let built = object_of(
             target,
             &[
                 ("same", &shape(target.base)),
@@ -253,8 +352,8 @@ fn decode_1_distance_weighs_edits_on_every_architecture() {
 fn decode_2_a_thumb_function_starts_at_its_even_address() {
     let world = World::new();
     let thumb = &TARGETS[4];
-    let reference = elf_object(thumb, &[("f", &[thumb.base, thumb.base, thumb.ret])]);
-    let built = elf_object(thumb, &[("f", &[thumb.base, thumb.immediate, thumb.ret])]);
+    let reference = object_of(thumb, &[("f", &[thumb.base, thumb.base, thumb.ret])]);
+    let built = object_of(thumb, &[("f", &[thumb.base, thumb.immediate, thumb.ret])]);
 
     let run = score(&world, &reference, &built);
 
@@ -266,8 +365,8 @@ fn decode_2_a_thumb_function_starts_at_its_even_address() {
 #[test]
 fn decode_3_a_claim_shows_each_architectures_assembly() {
     for target in &TARGETS {
-        let reference = elf_object(target, &[("f", &[target.base, target.ret])]);
-        let world = unit_world(&reference, &elf_object(target, &[("f", &[target.ret])]));
+        let reference = object_of(target, &[("f", &[target.base, target.ret])]);
+        let world = unit_world(&reference, &object_of(target, &[("f", &[target.ret])]));
         succeeds(&world.rbit(&["setup"]));
         succeeds(&world.rbit(&["build"]));
 
@@ -298,8 +397,8 @@ fn near_pair(target: &Target) -> (Vec<u8>, Vec<u8>) {
         target.ret,
     ];
     (
-        elf_object(target, &[("f", &reference)]),
-        elf_object(target, &[("f", &built)]),
+        object_of(target, &[("f", &reference)]),
+        object_of(target, &[("f", &built)]),
     )
 }
 
@@ -337,4 +436,74 @@ fn decode_4_the_permute_gate_passes_a_near_miss_on_every_architecture() {
         );
         assert_ne!(run.json["stop"], "gate", "{}: {}", target.name, run.json);
     }
+}
+
+/// `_f` as `call _g; ret` (or `jmp` for opcode 0xe9) with the 2-byte field set to `field`, relocated against
+/// `target`.
+fn call_object(opcode: u8, field: [u8; 2], target: &str) -> Vec<u8> {
+    omf_object(
+        &[("_f", vec![opcode, field[0], field[1], 0xc3])],
+        Some((1, target)),
+    )
+}
+
+/// DECODE-5
+#[test]
+fn decode_5_an_omf_object_grades_each_public_function_of_its_code_segment() {
+    let world = World::new();
+    let both = |change: &[u8]| {
+        omf_object(
+            &[
+                ("_a", [&[0x83, 0xc0, 0x01][..], &[0xc3]].concat()),
+                ("_b", [change, &[0x83, 0xc0, 0x01], &[0xc3]].concat()),
+            ],
+            None,
+        )
+    };
+
+    let run = score(&world, &both(&[0x40]), &both(&[0x40]));
+
+    for name in ["_a", "_b"] {
+        assert_eq!(field(&run, name, "grade"), "exact", "{name}: {run}");
+        assert_eq!(field(&run, name, "distance"), 0, "{name}: {run}");
+    }
+    // `_a` ends where `_b` starts, 4 bytes; `_b` runs to the end of the segment, 5.
+    assert_eq!(field(&run, "_a", "reference_size"), 4, "{run}");
+    assert_eq!(field(&run, "_b", "reference_size"), 5, "{run}");
+}
+
+/// DECODE-6
+#[test]
+fn decode_6_a_fixup_masks_its_field_and_a_changed_instruction_is_a_difference() {
+    let world = World::new();
+    let reference = call_object(0xe8, [0x00, 0x00], "_g");
+
+    let patched = score(&world, &reference, &call_object(0xe8, [0x34, 0x12], "_g"));
+    let other_opcode = score(&world, &reference, &call_object(0xe9, [0x00, 0x00], "_g"));
+
+    assert_eq!(field(&patched, "_f", "grade"), "reloc", "{patched}");
+    assert_eq!(
+        field(&other_opcode, "_f", "grade"),
+        "different",
+        "{other_opcode}"
+    );
+}
+
+/// DECODE-7
+#[test]
+fn decode_7_a_truncated_omf_object_fails_and_grades_nothing() {
+    let world = World::new();
+    let whole = call_object(0xe8, [0, 0], "_g");
+    fs::write(
+        world.project().join("reference.o"),
+        &whole[..whole.len() - 6],
+    )
+    .expect("reference");
+    fs::write(world.project().join("built.o"), &whole).expect("built");
+
+    let run = world.rbit(&["score", "reference.o", "built.o"]);
+
+    assert_ne!(run.code, 0, "{}", run.stderr);
+    assert!(run.stderr.contains("OMF object"), "{}", run.stderr);
+    assert!(run.json["symbols"].is_null(), "{}", run.json);
 }
