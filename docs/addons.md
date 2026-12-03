@@ -168,6 +168,13 @@ Grading in `rbit score`, `verify`, `tidy` and the work queue goes through the ho
 The commands that grade a candidate on their own, `accept`, `permute`, `grind` and `flags`,
 do not yet call them.
 
+[`catalog/addons/mips-elf-verdict/init.lua`](../catalog/addons/mips-elf-verdict/init.lua) is a
+verdict add-on for MIPS ELF objects. It compares each relocation of the reference function with
+the built one, by offset, type and addend, and demotes a match where they differ. The addend of a
+REL relocation sits in the instruction, so the script reads it through `rbit.decode`. A
+file-local label is compared by symbol size only, since a script cannot read data bytes, and a
+linked reference has no relocations, so the script agrees there.
+
 ## A Worked Example
 
 [`examples/addons/swap-moves/init.lua`](../examples/addons/swap-moves/init.lua) is a short

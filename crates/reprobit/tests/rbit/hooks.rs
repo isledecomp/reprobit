@@ -5,7 +5,7 @@ use std::fs;
 
 use serde_json::Value;
 
-use super::score::{ONE, TWO, ZERO, object, unit_world};
+use super::score::{ONE, TWO, ZERO, mips_object_with, object, unit_world};
 use super::{Run, World, succeeds};
 
 /// The project file of `world`.
@@ -248,4 +248,65 @@ fn addon_16_verify_does_not_certify_demoted_function() {
         "{} {}",
         run.json, run.stderr
     );
+}
+
+/// The catalog add-on `mips-elf-verdict`, as the repository ships it.
+const MIPS_ELF_VERDICT: &[u8] =
+    include_bytes!("../../../../catalog/addons/mips-elf-verdict/init.lua");
+
+/// `addiu a0, a0, 4` and `addiu a0, a0, 8` (little-endian); the immediate is the addend of an
+/// `R_MIPS_LO16` relocation, which the engine masks.
+const ADDIU_4: &[u8] = &[4, 0, 0x84, 0x24];
+const ADDIU_8: &[u8] = &[8, 0, 0x84, 0x24];
+
+/// A built world over MIPS objects, with `mips-elf-verdict` hooked when `with_hook` is set.
+fn mips_world(reference: &[u8], built: &[u8], with_hook: bool) -> World {
+    let world = unit_world(reference, built);
+    world.addon(MIPS_ELF_VERDICT, "");
+    if with_hook {
+        hook(&world, "[\"fake-addon\"]");
+    }
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+    world
+}
+
+/// The `_f` and `_g` of a MIPS object, each with a LO16 relocation against `_data`.
+fn lo16(f: &[u8], g: &[u8]) -> Vec<u8> {
+    let target = Some(("_data", object::elf::R_MIPS_LO16));
+    mips_object_with(&[("_f", f, target), ("_g", g, target)])
+}
+
+/// ADDON-18: a differing addend is demoted by the add-on, and graded `reloc` without it.
+#[test]
+fn addon_18_differing_addend_is_demoted() {
+    let reference = lo16(ADDIU_4, ADDIU_4);
+    let built = lo16(ADDIU_8, ADDIU_4);
+
+    let plain = mips_world(&reference, &built, false).rbit(&["score"]);
+    assert_eq!(row(&plain, "_f")["grade"], "reloc", "{}", plain.json);
+
+    let run = mips_world(&reference, &built, true).rbit(&["score"]);
+
+    assert_eq!(run.code, 1, "{} {}", run.json, run.stderr);
+    assert_eq!(row(&run, "_f")["grade"], "different", "{}", run.json);
+    let reason = row(&run, "_f")["hook"].as_str().expect("a reason");
+    assert!(reason.contains("addend"), "{reason}");
+}
+
+/// ADDON-18: an equal addend is kept, so the add-on demotes only the function that differs.
+#[test]
+fn addon_18_equal_addend_is_kept() {
+    let reference = lo16(ADDIU_4, ADDIU_4);
+    let built = lo16(ADDIU_8, ADDIU_4);
+
+    let run = mips_world(&reference, &built, true).rbit(&["score"]);
+
+    assert_eq!(row(&run, "_g")["grade"], "exact", "{}", run.json);
+    assert!(row(&run, "_g").get("hook").is_none(), "{}", run.json);
+
+    let same = lo16(ADDIU_4, ADDIU_4);
+    let clean = mips_world(&same, &same, true).rbit(&["score"]);
+    assert_eq!(clean.code, 0, "{} {}", clean.json, clean.stderr);
+    assert!(row(&clean, "_f").get("hook").is_none(), "{}", clean.json);
 }

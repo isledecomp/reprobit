@@ -219,3 +219,15 @@ Then the row's `addend` is 12
 Given an ELF MIPS object, whose relocations are REL
 When a script reads `relocations` of the function
 Then the row's `addend` is `nil`
+
+## ADDON-18 The `mips-elf-verdict` Catalog Add-on Demotes a Match That Differs in a Relocation Addend
+
+The catalog add-on `mips-elf-verdict` is a verdict hook for MIPS ELF objects. The engine masks a relocated field when it grades a function, so two functions can grade `reloc` while the addend that field holds differs. For each relocation of the reference function the add-on compares the built function's relocation at the same offset: its type, and its addend, read from the instruction through `rbit.decode` where the format keeps the addend in the field. It returns a reason for a difference, for a relocation the built function lacks or adds, and for a file-local label whose symbol size differs; it returns `nil` otherwise, and where the reference is a linked binary, which has no relocations to compare.
+
+Given a MIPS ELF reference and built object whose `_f` differs only in the addend of an `R_MIPS_LO16` relocation, and the add-on hooked as the project's verdict
+When `rbit score --json` runs
+Then `_f` is `different` with a `hook` reason naming the addend, where without the hook it grades `reloc`
+
+Given a built object whose `_f` and `_g` equal their references, relocation addends included
+When `rbit score --json` runs
+Then neither function is demoted and neither row has a `hook` field
