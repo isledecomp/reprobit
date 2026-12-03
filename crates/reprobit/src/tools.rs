@@ -75,6 +75,13 @@ pub(crate) fn find(catalog: &Catalog, id: &str) -> Result<Option<Installed>> {
     }
     let receipt: Receipt = toml::from_str(&fs::read_to_string(&path)?)
         .with_context(|| format!("{} is damaged", path.display()))?;
+    // A catalog that re-pins a file and keeps the version, as an edited add-on script does,
+    // makes the copy stale, so it is installed again (TOOLS-17).
+    for (relative, expected) in &tool.verify {
+        if digest::file(&root.join(relative)).ok().as_ref() != Some(expected) {
+            return Ok(None);
+        }
+    }
     let mut tool = tool;
     if let Some(runs) = &receipt.runs {
         tool.runs.clone_from(runs);

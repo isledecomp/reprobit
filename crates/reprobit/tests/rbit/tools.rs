@@ -188,3 +188,30 @@ fn tools_16_compilers_lists_compilers() {
     let filtered = rows(&world.rbit(&["compilers", "copies its input"]));
     assert_eq!(filtered.len(), 1, "{filtered:?}");
 }
+
+/// TOOLS-17: a re-pinned add-on with an unchanged version is installed again.
+#[test]
+fn tools_17_repinned_addon_is_installed_again() {
+    use sha2::Digest as _;
+
+    let world = with_addon();
+    succeeds(&world.rbit(&["tool", "install", "fake-addon"]));
+    let installed = world
+        .home()
+        .join("tools")
+        .join("fake-addon")
+        .join("1")
+        .join("init.lua");
+    assert_eq!(fs::read(&installed).expect("installed"), b"-- add-on\n");
+
+    let old = hex::encode(sha2::Sha256::digest(b"-- add-on\n"));
+    let script: &[u8] = b"-- add-on, edited\n";
+    let new = hex::encode(sha2::Sha256::digest(script));
+    fs::write(world.temp.path().join("mirror").join("init.lua"), script).expect("mirror");
+    let catalog = world.temp.path().join("catalog.toml");
+    let text = fs::read_to_string(&catalog).expect("catalog");
+    fs::write(&catalog, text.replace(&old, &new)).expect("catalog");
+
+    succeeds(&world.rbit(&["tool", "install", "fake-addon"]));
+    assert_eq!(fs::read(&installed).expect("installed"), script);
+}

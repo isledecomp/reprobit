@@ -165,3 +165,11 @@ Then every row has `kind` `addon`
 Given a catalog holding the compiler `fake-cc` and the add-on `fake-addon`, with `fake-cc` installed
 When `rbit compilers --installed` runs
 Then the rows are exactly those of `rbit tool list --kind compiler --installed`, and they include `fake-cc` and not `fake-addon`
+
+## TOOLS-17 An Install Whose Pinned Files Changed Is Replaced
+
+`rbit` reuses an installed tool only while each file its catalog entry lists in `verify` still has the SHA-256 the entry pins. When the catalog re-pins a file and keeps the version, as an edited add-on script or template does, the next use installs the tool again from its `get` downloads instead of running the old copy.
+
+Given the add-on `fake-addon` installed from a script `A`
+When the catalog pins a script `B` in its place, with the same version, and `rbit tool install fake-addon` runs
+Then the installed `init.lua` holds `B`
