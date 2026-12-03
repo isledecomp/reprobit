@@ -4,6 +4,7 @@
 mod diff;
 mod function;
 mod normalize;
+pub(crate) mod omf;
 
 pub(crate) use diff::{Difference, differences};
 pub(crate) use function::{

@@ -1,8 +1,10 @@
 //! Pulling one function out of an object file.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use object::{Object, ObjectSection, ObjectSymbol};
 use reprobit_common::coff;
+
+use super::omf;
 
 /// A function's bytes and relocations, comparable across two object files.
 #[derive(Debug, PartialEq, Eq)]
@@ -75,6 +77,9 @@ fn mips_patched(kind: object::elf::RelocationType) -> Option<u32> {
 /// The defined function symbols of a COFF, ELF, or Mach-O object, in
 /// symbol-table order, each name once.
 pub(crate) fn functions(object_bytes: &[u8]) -> Result<Vec<String>> {
+    if omf::is_omf(object_bytes) {
+        return Ok(omf_functions(&omf::parse(object_bytes)?));
+    }
     let file = object::File::parse(object_bytes)?;
     let mut names: Vec<String> = Vec::new();
     for symbol in file.symbols() {
@@ -92,6 +97,9 @@ pub(crate) fn functions(object_bytes: &[u8]) -> Result<Vec<String>> {
 /// Extracts `symbol` from a COFF, ELF, or Mach-O object. Its extent runs to
 /// the next symbol in the same section, or the section's end.
 pub(crate) fn function(object_bytes: &[u8], symbol: &str) -> Result<Function> {
+    if omf::is_omf(object_bytes) {
+        return omf_function(&omf::parse(object_bytes)?, symbol).map(|(_, _, function)| function);
+    }
     locate(object_bytes, symbol).map(|(_, function)| function)
 }
 
@@ -118,13 +126,25 @@ pub(crate) fn defined<'data, 'file>(
 
 /// The index of the section that holds `symbol`, and the symbol's offset in it.
 pub(crate) fn placement(object_bytes: &[u8], symbol: &str) -> Result<(usize, u64)> {
+    if omf::is_omf(object_bytes) {
+        let (segment, start, _) = omf_function(&omf::parse(object_bytes)?, symbol)?;
+        return Ok((segment, u64::try_from(start)?));
+    }
     let file = object::File::parse(object_bytes)?;
     let (_, section, start) = defined(&file, symbol)?;
     Ok((section.index().0, start))
 }
 
 /// Like [`function`], with the file offset of the function's first byte.
+///
+/// # Errors
+///
+/// Fails for an OMF object, whose segments are not runs of file bytes, as for a missing symbol.
 pub(crate) fn locate(object_bytes: &[u8], symbol: &str) -> Result<(usize, Function)> {
+    ensure!(
+        !omf::is_omf(object_bytes),
+        "an OMF object's code is not one run of file bytes"
+    );
     let file = object::File::parse(object_bytes)?;
     let (found, section, start) = defined(&file, symbol)?;
     let index = section.index();
@@ -209,6 +229,64 @@ pub(crate) fn locate(object_bytes: &[u8], symbol: &str) -> Result<(usize, Functi
             relocations,
             relocated,
             thumb: code_address(&file, &found).1,
+        },
+    ))
+}
+
+/// The public names of an OMF object's code segments, in file order, each once.
+fn omf_functions(module: &omf::Module) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for public in &module.publics {
+        let code = module.segments[public.segment].is_code();
+        if code && !public.name.is_empty() && !names.contains(&public.name) {
+            names.push(public.name.clone());
+        }
+    }
+    names
+}
+
+/// `symbol` of an OMF object: its segment index, its offset there, and its bytes with the
+/// fixups inside them as relocations. Like an ELF symbol without a size, it ends at the next
+/// public name of its segment, or the end of the segment's bytes.
+fn omf_function(module: &omf::Module, symbol: &str) -> Result<(usize, usize, Function)> {
+    let public = module
+        .publics
+        .iter()
+        .find(|public| public.name == symbol)
+        .with_context(|| format!("the object has no symbol {symbol}"))?;
+    let segment = &module.segments[public.segment];
+    let start = public.offset;
+    let others = module
+        .publics
+        .iter()
+        .filter(|other| other.segment == public.segment)
+        .map(|other| other.offset);
+    let end = coff::function_end(start, None, others, segment.data.len());
+    let bytes = segment
+        .data
+        .get(start..end)
+        .context("the symbol lies outside its segment")?
+        .to_vec();
+    let inside: Vec<&omf::Fixup> = segment
+        .fixups
+        .iter()
+        .filter(|fixup| fixup.offset >= start && fixup.offset + fixup.width <= end)
+        .collect();
+    let mut relocations = Vec::with_capacity(inside.len());
+    let mut relocated = Vec::with_capacity(inside.len());
+    for fixup in inside {
+        let offset = fixup.offset - start;
+        relocations.push((u64::try_from(offset)?, fixup.target.clone()));
+        relocated.push(Field::whole(offset, fixup.width));
+    }
+    Ok((
+        public.segment,
+        start,
+        Function {
+            bytes,
+            relocations,
+            relocated,
+            thumb: false,
         },
     ))
 }
