@@ -138,7 +138,7 @@ Given a script that returns `{equivalent = false}` for an identical pair
 When `rbit` reports on it
 Then the verdict is equivalent
 
-## ADDON-12: The Host Runs the Add-on and Proves Equivalence
+## ADDON-12 The Host Runs the Add-on and Proves Equivalence
 
 `rbit grind` runs each add-on's `init.lua` in-process and applies its proposals in the host. For a catalog entry that sets `equivalent = true`, `rbit verify` asks the host's checker, never a process, whether a `different` function is equivalent to its reference.
 
