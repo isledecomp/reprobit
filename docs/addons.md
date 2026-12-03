@@ -8,17 +8,19 @@ release. `rbit` itself keeps only rewrites that hold for every compiler, such as
 
 ## Protocol
 
-An add-on is a Lua script, `init.lua`, that `rbit` runs in-process in a sandbox with no files,
-no `io` and no `os`, and with limits on instructions, memory and time (`--addon-budget`,
-`--addon-memory` and `--addon-timeout` on `rbit grind` raise them when a call stops). The
-script defines `propose(built, reference, symbol)`, which returns a list of argument lists
-and may call `rbit.propose` to get the checker's own search. The host does the rest:
+An add-on is a Lua script, `init.lua`, that `rbit` runs in-process in a sandbox. It defines one
+global function, `propose(built, reference, symbol)`, and returns a list of argument lists, each
+one a rewrite or a chain of rewrites. `built` and `reference` are [handles](#the-rbit-global) on
+the two objects and `symbol` is the function's name. A script that does not define `propose`
+fails with "the add-on defines no function `propose`"; one that returns `nil` proposes nothing,
+and one that returns anything but a list of argument lists fails the call. The
+host does the rest:
 
 | Step | Done by |
 | --- | --- |
 | Suggest rewrites for one function | the script's `propose` |
-| Certify and apply a rewrite | the host's checker, for every proposal |
-| Prove a function that does not match computes what its reference does | the host, for an entry that sets `equivalent = true` |
+| Certify and apply a rewrite | the host's checker, `reprobit_check::rewrite`, for every proposal |
+| Prove a function that does not match computes what its reference does | the host's checker, `reprobit_check::equivalent`, for an entry that sets `equivalent = true` |
 
 A step names its rewrites, which run in order after any register renames:
 
@@ -35,18 +37,119 @@ rewrite = [{ addon = "msvc-4x", args = ["schedule", "--symbol", "_transform", "-
 the first one whose function matches the reference byte for byte. `--family` limits grind to
 named families; an add-on's id is its family.
 
+## The `rbit` Global
+
+The only global a script gets besides the standard library below is the table `rbit`. A script
+reaches an object only through a handle that `rbit` made from bytes it read, so no function
+takes a path and no file is in reach.
+
+| Call | Returns |
+| --- | --- |
+| `rbit.decode(target, bytes)` | a list with one table per instruction |
+| `rbit.rewrite(handle, args)` | a new handle, or `nil` and the checker's reason |
+| `rbit.propose(built, reference, symbol)` | a list of chains, each a list of argument strings, or `nil` and a reason |
+| `handle:symbols()` | a list of `{name, address, size, kind}` |
+| `handle:sections()` | a list of `{name, address, size, kind}` |
+| `handle:bytes(symbol)` | the function's bytes as a Lua string, or `nil` and a reason |
+| `handle:relocations(symbol)` | a list of `{offset, target, kind, raw}`, or `nil` and a reason |
+
+- **`rbit.decode(target, bytes)`**: `target` is a handle, which names the object's own
+  architecture, or an instruction set's name. Each row has `offset`, `bytes` (the instruction's
+  bytes as a string), `text`, `op` (the opcode key) and `registers` (the register keys).
+  `op` and `registers` are 16-digit hex strings, since the keys are 64-bit hashes that Lua
+  numbers would round. On 32-bit x86 each row also has `mnemonic`, `form`, `regs` (the full
+  32-bit register names), `displacement` (`nil` without one) and `flow`, as the checker
+  derives them. A name that is not an instruction set, an object whose architecture has no
+  decoder, and a first argument of another type raise an error, as does an unreadable object.
+  The names are `x86`, `x86_64`, `mips`, `mipsel`, `r3000`, `r5900`, `allegrex`, `rsp`, `ppc`,
+  `xenon`, `altivec`, `arm`, `thumb`, `aarch64`, `sh` and `sh_be`.
+- **`rbit.rewrite(handle, args)`**: `args` is a list of strings in a rewrite's syntax, such as
+  `{"schedule", "--symbol", "_f", "--order", "1,0,2"}`. It runs `reprobit_check::rewrite` on a
+  copy of the handle's bytes, and returns a new handle when the checker accepts. When it
+  refuses, it returns `nil` and the reason. It never writes a file and never changes the handle
+  it was given.
+- **`rbit.propose(built, reference, symbol)`**: runs the checker's own proposal search and
+  returns the chains it finds, each a list of argument strings, or `nil` and the reason for a
+  symbol an object lacks. A chain is a candidate; the host still certifies it.
+- **`handle:symbols()`, `handle:sections()`**: `kind` is the lower-case name of the object
+  crate's kind, such as `text` or `data`. `symbols` leaves out unnamed symbols.
+- **`handle:bytes(symbol)`, `handle:relocations(symbol)`**: `offset` is within the function,
+  `target` is the target's name, `kind` is the normalised kind and `raw` is the format's own
+  type number. Rows are sorted. A symbol the object lacks gives `nil` and the reason, so check
+  the first value.
+
+## Sandbox
+
+A script runs on Lua 5.4 with the `table`, `string`, `math` and `utf8` libraries and the base
+functions, such as `pcall`, `error`, `ipairs` and `tostring`. It has no `io`, `os`, `debug`,
+`package`, `coroutine` or `require`; `load`, `loadstring`, `loadfile` and `dofile` are removed,
+and so is `string.dump`. A chunk is loaded as text only, so a precompiled chunk fails to load.
+
+Each call of `propose` also runs under three limits. A call that reaches one stops; `pcall`
+cannot catch it, since the host yields the call's thread rather than raising an error.
+
+| Limit | Default | `rbit grind` flag | MCP `grind` argument |
+| --- | --- | --- | --- |
+| Instructions | 200,000,000 Lua VM instructions | `--addon-budget N` | `addon_budget` |
+| Memory | 256 MiB | `--addon-memory MIB` | `addon_memory` |
+| Time | 30 seconds | `--addon-timeout SECONDS` | `addon_timeout` |
+
+Each call starts with a fresh count, so a stop in one function's call does not starve the next.
+A stop is typed, never a script error: `rbit grind` exits 1 and its `stop` is `addonbudget`,
+`memory` or `addontimeout`, and its text names the flag a lead raises. A script that calls
+`error` instead fails the call with its own message.
+
+## Propose and Certify
+
+A script only proposes. The host's checker decides each of these, and nothing a script returns
+changes them:
+
+- **Applying.** Each proposal's strings go to `reprobit_check::rewrite` on a fresh copy of the
+  built object. An accepted proposal is applied; a refused one is reported with the checker's
+  reason and never applied. A chain of several rewrites, a multiple of five words, is applied
+  in order and only when the checker accepts each.
+- **Equivalence.** Whether the built function computes what its reference does is decided only
+  by `reprobit_check::equivalent`, which `rbit verify` asks for an entry that sets
+  `equivalent = true`. A script cannot grade `equivalent` or `matched`: of what it returns,
+  only each proposal's strings are read, so a field such as `equivalent = true` changes
+  nothing.
+- **Matching.** Only `rbit verify` certifies a match, from bytes the host rebuilt.
+
+The rewrite kinds the checker certifies are `schedule`, `rename`, `exchange` and `region`,
+described below. A script cannot add a kind.
+
+## A Worked Example
+
+[`examples/addons/swap-moves/init.lua`](../examples/addons/swap-moves/init.lua) is a short
+script that reads both functions with `rbit.decode`, finds the adjacent swap that makes the
+built function read as the reference, and proposes the `schedule` for it. Its test,
+`addon_8_the_example_swaps_two_independent_moves_and_the_checker_certifies_it`, runs it through
+`rbit grind`, and the next one shows the checker refusing a swap of dependent instructions the
+script proposes just the same.
+
+## Luau
+
+`rbit` builds the host on Lua 5.4. A build with `RUSTFLAGS="--cfg reprobit_luau"` runs it on
+Luau instead, and `just luau-test` tests that build; it is a cfg rather than a Cargo feature
+because the shared recipes build with `--all-features` and `mlua` links one Lua per build (see
+[Decisions](decisions.md)). Under Luau the instruction budget counts interrupts, meaning calls
+and loop turns, rather than VM instructions.
+
 ## Trust
 
-An add-on runs with the user's rights, like a compiler. Its catalog entry pins its download
-by SHA-256, `reprobit.lock` pins its installed content, and the content digest joins the step's
-cache key and its receipt, so `rbit verify` shows which add-on build shaped each output:
+An add-on runs in the sandbox above, so it can read only the objects `rbit` hands it. Its
+catalog entry pins its download by SHA-256, `reprobit.lock` pins its installed content, and the
+content digest joins the step's cache key and its receipt, so `rbit verify` shows which add-on
+build shaped each output:
 
 ```text
 rewrite msvc-4x schedule --symbol _transform --order 1,0,2,3 (sha256 9f2c…)
 ```
 
-A rewrite must keep the program's behaviour; the add-on's own documentation states why each
-of its rewrites does.
+A script whose installed `init.lua` hashes to something other than the catalog's pin is refused
+naming both digests, and nothing runs. A rewrite must keep the program's behaviour; the
+checker refuses one it cannot show does, and the add-on's own documentation states why each of
+its rewrites does.
 
 ## Publishing
 
