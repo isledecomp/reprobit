@@ -1,15 +1,22 @@
 //! TIDY-1 to TIDY-6: `rbit tidy` lists mangled `extern "C"` declarations, and `--accept`
 //! rewrites their calls into C++ only where every function's verdict stays. The fake compiler
 //! copies `main.old` while the source still calls the constructor over `__nw__`, else `main.new`.
+//! That compiler is a shell script, so the `--accept` tests, which run it, are Unix only.
 
 #![cfg(test)]
 
 use std::fs;
 
-use serde_json::{Value, json};
+#[cfg(unix)]
+use serde_json::Value;
+use serde_json::json;
 
-use super::score::{ONE, TWO, object};
-use super::{Run, World, succeeds};
+#[cfg(unix)]
+use super::Run;
+#[cfg(unix)]
+use super::score::TWO;
+use super::score::{ONE, object};
+use super::{World, succeeds};
 
 const PICKS: &[u8] = b"#!/bin/sh\nwhile [ $# -gt 2 ]; do shift; done\nif grep -q \"__ct__7PhysicsFv(__nw__\" \"$1\"; then cp \"${1%.cpp}.old\" \"$2\"; else cp \"${1%.cpp}.new\" \"$2\"; fi\n";
 
@@ -37,10 +44,12 @@ fn source(world: &World) -> String {
     fs::read_to_string(world.project().join("main.cpp")).expect("main.cpp")
 }
 
+#[cfg(unix)]
 fn edits(run: &Run) -> &Vec<Value> {
     run.json["edits"].as_array().expect("edits")
 }
 
+#[cfg(unix)]
 fn status_of<'a>(run: &'a Run, before: &str) -> &'a Value {
     edits(run)
         .iter()
@@ -105,6 +114,7 @@ fn tidy_6_listing_writes_nothing() {
 }
 
 /// TIDY-2: a constructor over a `__nw__` call becomes `new`, and the declarations nothing uses go.
+#[cfg(unix)]
 #[test]
 fn tidy_2_accept_rewrites_a_constructor_over_new_and_drops_unused_declarations() {
     let world = tidy_world(ONE, ONE);
@@ -122,6 +132,7 @@ fn tidy_2_accept_rewrites_a_constructor_over_new_and_drops_unused_declarations()
 }
 
 /// TIDY-3: a destructor behind a null test becomes a braced `delete`.
+#[cfg(unix)]
 #[test]
 fn tidy_3_accept_rewrites_a_destructor_behind_a_null_test() {
     let world = tidy_world(ONE, ONE);
@@ -137,6 +148,7 @@ fn tidy_3_accept_rewrites_a_destructor_behind_a_null_test() {
 
 /// TIDY-4: an edit that changes a function's verdict is put back and reported; the edits that
 /// keep every verdict stay.
+#[cfg(unix)]
 #[test]
 fn tidy_4_accept_reverts_an_edit_that_changes_a_verdict() {
     let world = tidy_world(ONE, TWO);
@@ -167,6 +179,7 @@ fn tidy_4_accept_reverts_an_edit_that_changes_a_verdict() {
 }
 
 /// TIDY-5: a form tidy does not rewrite is left and reported with its reason.
+#[cfg(unix)]
 #[test]
 fn tidy_5_accept_leaves_and_reports_forms_it_does_not_rewrite() {
     let world = tidy_world(ONE, ONE);
