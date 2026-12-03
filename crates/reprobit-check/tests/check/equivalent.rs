@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{addon, object};
+use super::{command, object};
 
 /// `mov eax, [esp+4]`
 const LOAD_EAX: [u8; 4] = [0x8b, 0x44, 0x24, 0x04];
@@ -57,7 +57,7 @@ fn verdict(built: Function<'_>, reference: Function<'_>) -> Value {
 fn run(dir: &Path, built: Function<'_>, reference: Function<'_>, symbol: &str) -> crate::Output {
     let built = object(dir, "built.obj", built.0, built.1, None);
     let reference = object(dir, "reference.obj", reference.0, reference.1, None);
-    addon(&[
+    command(&[
         "equivalent",
         built.to_str().unwrap(),
         reference.to_str().unwrap(),

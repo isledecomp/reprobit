@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::{addon, function, object};
+use super::{command, function, object};
 
 /// `mov eax, [esp+4]`
 const FIRST_EAX: [u8; 4] = [0x8b, 0x44, 0x24, 0x04];
@@ -21,7 +21,7 @@ const SUB: [u8; 2] = [0x2b, 0xc1];
 const RET: [u8; 1] = [0xc3];
 
 fn region(path: &Path, rewrite: &str) -> crate::Output {
-    addon(&[
+    command(&[
         "rewrite",
         path.to_str().unwrap(),
         "region",

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::{addon, function, object};
+use super::{command, function, object};
 
 /// `mov eax, [_g]`, relocated at +1.
 const LOAD: [u8; 5] = [0xa1, 0, 0, 0, 0];
@@ -15,7 +15,7 @@ const SET_EBX: [u8; 5] = [0xbb, 2, 0, 0, 0];
 const RET: [u8; 1] = [0xc3];
 
 fn schedule(path: &Path, order: &str) -> crate::Output {
-    addon(&[
+    command(&[
         "rewrite",
         path.to_str().unwrap(),
         "schedule",
