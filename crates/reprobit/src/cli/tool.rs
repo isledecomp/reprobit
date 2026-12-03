@@ -3,12 +3,12 @@
 use std::fmt::Write as _;
 use std::fs;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use clap::Subcommand;
 use serde_json::{Value, json};
 
 use super::{Outcome, done};
-use crate::catalog::Catalog;
+use crate::catalog::{Catalog, KINDS};
 use crate::project::{self, Loaded};
 use crate::runner::Mode;
 use crate::{home, tools};
@@ -25,6 +25,9 @@ pub(crate) enum ToolCommand {
         /// Only installed tools.
         #[arg(long)]
         installed: bool,
+        /// Only entries of this kind: compiler, tool, runtime, sdk, or addon.
+        #[arg(long)]
+        kind: Option<String>,
     },
     /// Show one tool's catalog entry and install state.
     Info {
@@ -65,11 +68,24 @@ pub(crate) enum ToolCommand {
     Home,
 }
 
+/// `rbit compilers`: `rbit tool list --kind compiler`.
+pub(super) fn compilers(filter: Option<String>, installed: bool) -> Result<Outcome> {
+    run(ToolCommand::List {
+        filter,
+        installed,
+        kind: Some("compiler".into()),
+    })
+}
+
 /// Runs one `rbit tool` subcommand.
 pub(super) fn run(command: ToolCommand) -> Result<Outcome> {
     let catalog = Catalog::load()?;
     match command {
-        ToolCommand::List { filter, installed } => list(&catalog, filter.as_deref(), installed),
+        ToolCommand::List {
+            filter,
+            installed,
+            kind,
+        } => list(&catalog, filter.as_deref(), installed, kind.as_deref()),
         ToolCommand::Info { id } => {
             let entry = catalog.get(&id)?;
             let found = tools::find(&catalog, &id)?;
@@ -136,7 +152,19 @@ pub(super) fn run(command: ToolCommand) -> Result<Outcome> {
     }
 }
 
-fn list(catalog: &Catalog, filter: Option<&str>, installed: bool) -> Result<Outcome> {
+fn list(
+    catalog: &Catalog,
+    filter: Option<&str>,
+    installed: bool,
+    kind: Option<&str>,
+) -> Result<Outcome> {
+    if let Some(kind) = kind {
+        ensure!(
+            KINDS.contains(&kind),
+            "unknown kind {kind}; the kinds are {}",
+            KINDS.join(", ")
+        );
+    }
     let mut rows = Vec::new();
     let mut text = String::new();
     for id in catalog.ids() {
@@ -152,6 +180,9 @@ fn list(catalog: &Catalog, filter: Option<&str>, installed: bool) -> Result<Outc
             .as_ref()
             .is_some_and(|filter| !haystack.contains(&filter.to_lowercase()))
         {
+            continue;
+        }
+        if kind.is_some_and(|kind| entry.kind != kind) {
             continue;
         }
         let present = tools::find(catalog, &id)?.is_some();

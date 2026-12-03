@@ -378,6 +378,13 @@ pub(super) const TOOLS: &[Spec] = &[
                 false,
                 "Only installed tools.",
             ),
+            (
+                "kind",
+                Arg::Flag,
+                "string",
+                false,
+                "compiler, tool, runtime, sdk, or addon.",
+            ),
         ],
     ),
     (

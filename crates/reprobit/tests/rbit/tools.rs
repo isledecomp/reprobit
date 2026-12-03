@@ -109,3 +109,82 @@ fn tools_14_host_tool_run_gets_catalog_environment() {
 
     assert_eq!(run.code, 0, "{}\n{}", run.json, run.stderr);
 }
+
+/// The ids and kinds of the rows `rbit` printed for a tool listing.
+fn rows(run: &super::Run) -> Vec<(String, String)> {
+    succeeds(run)
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| {
+            (
+                row["id"].as_str().expect("id").to_owned(),
+                row["kind"].as_str().expect("kind").to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// A world whose catalog holds the compiler `fake-cc` and the add-on `fake-addon`.
+fn with_addon() -> World {
+    let world = World::new();
+    world.addon(b"-- add-on\n", "");
+    world
+}
+
+/// TOOLS-15: `--kind` keeps the entries of one kind, refuses an unknown one, and the MCP
+/// `tool_list` takes the same `kind`.
+#[test]
+fn tools_15_list_takes_a_kind() {
+    let world = with_addon();
+    let listed = rows(&world.rbit(&["tool", "list", "--kind", "addon"]));
+    assert!(listed.iter().all(|(_, kind)| kind == "addon"), "{listed:?}");
+    assert!(
+        listed.iter().any(|(id, _)| id == "fake-addon"),
+        "{listed:?}"
+    );
+
+    let unknown = world.rbit(&["tool", "list", "--kind", "nonsense"]);
+    assert_eq!(unknown.code, 2, "{}", unknown.json);
+    let error = unknown.json["error"].as_str().expect("error");
+    assert!(
+        ["nonsense", "compiler", "addon"]
+            .iter()
+            .all(|word| error.contains(word)),
+        "{error}"
+    );
+
+    let replies = super::mcp::session(
+        &world,
+        &[(
+            "tools/call",
+            serde_json::json!({ "name": "tool_list", "arguments": { "kind": "addon" } }),
+        )],
+    );
+    let text = replies[0]["content"][0]["text"].as_str().expect("text");
+    let rows: serde_json::Value = serde_json::from_str(text).expect("JSON");
+    let rows = rows.as_array().expect("rows");
+    assert!(
+        !rows.is_empty() && rows.iter().all(|row| row["kind"] == "addon"),
+        "{text}"
+    );
+}
+
+/// TOOLS-16: `rbit compilers` is `rbit tool list --kind compiler`.
+#[test]
+fn tools_16_compilers_lists_compilers() {
+    let world = with_addon();
+    succeeds(&world.rbit(&["tool", "install", "fake-cc"]));
+    let compilers = rows(&world.rbit(&["compilers", "--installed"]));
+    assert_eq!(
+        compilers,
+        rows(&world.rbit(&["tool", "list", "--kind", "compiler", "--installed"]))
+    );
+    assert!(
+        compilers.iter().any(|(id, _)| id == "fake-cc"),
+        "{compilers:?}"
+    );
+    assert!(compilers.iter().all(|(_, kind)| kind == "compiler"));
+    let filtered = rows(&world.rbit(&["compilers", "copies its input"]));
+    assert_eq!(filtered.len(), 1, "{filtered:?}");
+}

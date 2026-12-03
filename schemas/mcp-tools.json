@@ -441,6 +441,10 @@
         "installed": {
           "description": "Only installed tools.",
           "type": "boolean"
+        },
+        "kind": {
+          "description": "compiler, tool, runtime, sdk, or addon.",
+          "type": "string"
         }
       },
       "type": "object"

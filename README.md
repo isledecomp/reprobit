@@ -57,7 +57,8 @@ claude plugin install reprobit-mcp@reprobit   # optional: the MCP server, for ag
 ## Use
 
 ```sh
-rbit tool list ps2                     # search the catalog
+rbit tool list ps2                     # search the catalog (--kind compiler|tool|runtime|sdk|addon)
+rbit compilers                         # the same as rbit tool list --kind compiler
 rbit tool run objdiff-cli -- --version # install on first use, then run
 rbit init --compiler decompme/n64/ido7.1
 rbit status                            # what is ready, and the next step

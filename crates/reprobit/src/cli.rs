@@ -281,6 +281,14 @@ pub(crate) enum Command {
     /// Browse, install, run, and remove catalog tools.
     #[command(subcommand)]
     Tool(ToolCommand),
+    /// List catalog compilers; the same as `rbit tool list --kind compiler`.
+    Compilers {
+        /// Text to look for in ids, summaries, and tags.
+        filter: Option<String>,
+        /// Only installed compilers.
+        #[arg(long)]
+        installed: bool,
+    },
     /// Show what reprobit keeps on disk and how much `rbit gc` would free.
     Space {
         /// Project directory; its state is included when it holds a reprobit.toml.
@@ -532,6 +540,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
         Command::Clean { dir, all } => project::clean(&Loaded::open(&dir)?, all),
         Command::Demangle { symbols } => demangle::demangle(&symbols),
         Command::Tool(command) => tool::run(command),
+        Command::Compilers { filter, installed } => tool::compilers(filter, installed),
         Command::Space { dir, keep_days } => space::space(&dir, keep_days),
         Command::Gc {
             dir,

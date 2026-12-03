@@ -137,7 +137,8 @@ header, `rbit --json repair` drops each saved prelude the build no longer needs.
 
 ## Tools
 
-- `rbit --json tool list <text>` searches compilers and tools by id, tag, or platform
+- `rbit --json compilers [<text>]` lists the compilers; `rbit --json tool list [<text>] [--kind <kind>]` searches
+  every catalog entry (`compiler`, `tool`, `runtime`, `sdk`, `addon`) by id, tag, or platform
   (`ps2`, `gc`, `n64`, `x86`).
 - `rbit tool run <id>[:command] -- <args>` installs on first use, then runs the tool.
 - `rbit --json tool remove <id>` deletes an installed tool.

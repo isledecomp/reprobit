@@ -25,7 +25,7 @@ platform and compiler. No compiler or platform knowledge goes into core.
 | 8 | `rbit locate` on the SDK archives: "38 members linked, 688 functions found, 160 ambiguous"; AoZ's `sdkmatch.py` finds 94 members; cause not known | LOCATE-1 to LOCATE-10 |
 | 9 | Triage distance often disagrees with AoZ's fncmp word counts; triage should rank by the measure the verdict uses | TRIAGE-1 |
 | 10 | In mwccps2 a source file's byte size changes earlier functions' code (at 225,242 bytes two functions shift 4 words; from 225,276 both match), so each edit needs a whole-file rescore, perhaps in `submit`; cause inferred | none |
-| 11 | Users tried `rbit compilers` (unrecognized); `rbit tool list` exists, so finding a compiler is a discoverability gap | none |
+| 11 | Users tried `rbit compilers` (unrecognized); `rbit tool list` exists, so finding a compiler is a discoverability gap | TOOLS-15, TOOLS-16 |
 
 Primitives the earlier AoZ list adds: a toolchain and flags per step; compiling a source as if
 it sat at a given tree path; scratch builds kept apart from the header scan; ELF relocation

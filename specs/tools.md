@@ -143,3 +143,25 @@ Then the install fails, naming `lib/evil`
 Given a host tool whose `bin/cc` exits 0 only when `$LIBDIR/marker` exists, whose install holds `lib/marker`, and whose entry sets `env = { LIBDIR = "${TOOLCHAIN}/lib" }`
 When `rbit tool run <tool>:cc` runs
 Then it exits 0
+
+## TOOLS-15 Listing Catalog Tools by Kind
+
+`rbit tool list --kind <kind>` lists only the catalog entries of that `kind` (`compiler`, `tool`, `runtime`, `sdk` or `addon`), together with the text filter and `--installed`; an unknown kind fails with exit 2 and names the known kinds. The MCP `tool_list` tool takes the same `kind`.
+
+Given a catalog holding the compiler `fake-cc` and the add-on `fake-addon`
+When `rbit tool list --kind addon` runs
+Then every row has `kind` `addon` and the rows include `fake-addon` and not `fake-cc`
+Given the same catalog
+When `rbit tool list --kind nonsense` runs
+Then it exits 2 and the error names `nonsense`, `compiler` and `addon`
+Given the same catalog
+When the MCP `tool_list` tool is called with `kind` `addon`
+Then every row has `kind` `addon`
+
+## TOOLS-16 `rbit compilers` Lists the Compilers
+
+`rbit compilers [FILTER]` is `rbit tool list --kind compiler [FILTER]`, with `--installed` and `--json` too.
+
+Given a catalog holding the compiler `fake-cc` and the add-on `fake-addon`, with `fake-cc` installed
+When `rbit compilers --installed` runs
+Then the rows are exactly those of `rbit tool list --kind compiler --installed`, and they include `fake-cc` and not `fake-addon`

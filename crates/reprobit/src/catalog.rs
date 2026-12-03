@@ -29,6 +29,9 @@ pub(crate) struct Catalog {
     pub(crate) collections: BTreeMap<String, Collection>,
 }
 
+/// Every value a catalog entry's `kind` may take.
+pub(crate) const KINDS: [&str; 5] = ["compiler", "tool", "runtime", "sdk", "addon"];
+
 /// One downloadable tool or compiler.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
