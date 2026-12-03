@@ -68,6 +68,27 @@ Then the first step runs natively and no container starts for it
 And the second step runs in a container that mounts the second tool's install as the toolchain
 And its arguments name `${TOOLCHAIN}` as that mount
 
+## BUILD-8 A Step's Deadline Covers What It Holds Open
+
+A step's `timeout` also covers any process that keeps the step's output open after the step's program exits, so a program that leaves a background child behind still ends the build at the limit with the timeout error.
+
+Given a step whose program starts a background `sleep 30` that inherits its output and exits 0, and `timeout = 2`
+When `rbit --json build` runs
+Then it exits 2 within a few seconds with an error that names the step
+
+## BUILD-9 A Vanished Container Is Retried Once
+
+A contained step whose container client exits with status 125, which Docker documents as an error in the daemon itself, counts as a failed step that is run again once; a second 125 fails the build with an error that names the step and the container.
+
+Given a project whose runner is `docker` and a container client whose `run` always exits 125
+When `rbit --json build` runs
+Then the client was asked to `run` exactly twice
+And the build exits 2 with an error that names the step and the container of the second run
+
+Given a container client whose first `run` exits 125 and whose later `run` calls succeed
+When `rbit --json build` runs
+Then the client was asked to `run` exactly twice
+
 ## BUILD-20 POSIX Roots for a Win32 Compiler in a Container
 
 A project whose `[paths]` are all POSIX paths gives a Win32 compiler in a container exactly those strings as its working directory and as `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}` and `${TEMP}`, with the stage and the toolchain placed at those literal paths and `z:` mapped to `/`.
