@@ -42,16 +42,19 @@ of large functions took 2 to 4.5 hours and matched none, because nothing capped 
 
 ## Models
 
-A harness that names no model for a worker runs it on the lead's model. When the user keeps a
-role map, read it and pass its model with each spawn:
+A worker runs on the model its harness's agent file pins: on Claude Code, Sonnet for matcher
+and writer, Opus for heavy and Haiku for scout. Only a worker whose agent file pins no model
+runs on the lead's model; see "When the Model Steps Apply" in reprobit-setup. When the user
+keeps a role map, read it and pass its model with each spawn:
 
 1. `reprobit.agents.toml` in the project, then
 2. `agents.toml` in the ReproBit home, the directory `rbit tool home` prints.
 
 Keys are roles (`scout`, `matcher`, `writer`, `heavy`) with `model` and `effort`. A role the
-file leaves out runs on the lead's model. Spawn a model priced over $20 per million output
-tokens, such as GPT-6.2 Astra or Claude Fable 5.2, only when its role says `opt-in = true`;
-without that, run the role on the lead's model and tell the user.
+file leaves out keeps its agent file's pin, or the lead's model where there is none. Spawn a
+model priced over $20 per million output tokens, such as GPT-6.2 Astra or Claude Fable 5.2,
+only when its role says `opt-in = true`; without that, run the role on its pinned or the
+lead's model and tell the user.
 
 ## Each Hand-Back
 

@@ -1,8 +1,8 @@
 # Role map for ReproBit workers. A harness reads no model from the universal agents, so the
 # lead passes these with each spawn. Copy to `reprobit.agents.toml` in a project, or to
 # `agents.toml` in the directory `rbit tool home` prints. Use the model ids your harness
-# lists; a role left out runs on the lead's model. A model over $20 per million output
-# tokens runs only in a role with `opt-in = true`.
+# lists; a role left out keeps its agent file's model, or the lead's where none is pinned.
+# A model over $20 per million output tokens runs only in a role with `opt-in = true`.
 
 # Read-only triage: the cheapest model that follows tool output reliably.
 [scout]
