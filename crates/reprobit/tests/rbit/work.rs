@@ -5,7 +5,10 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use super::score::{LOAD, ONE, TWO, ZERO, object, unit_world};
+use super::score::{
+    LOAD, ONE, RETURN, SET_ONE, SET_TWO, SPLAT_MAP, TWO, ZERO, linked_world, mips_object, object,
+    unit_world,
+};
 use super::{Run, World, succeeds};
 
 /// `_kept` matches with `_dup` as its twin, `_near` is one immediate off, `_caller` loads
@@ -117,8 +120,16 @@ fn work_3_submission_gets_typed_verdict() {
     let held = claim(&world, &["--name", "_near"]);
     let original = fs::read(world.project().join("main.c")).expect("source");
 
-    let off = submit(&world, &held, &object(&[("_near", TWO, None)]));
-    let exact = submit(&world, &held, &object(&[("_near", ONE, None)]));
+    let off = submit(
+        &world,
+        &held,
+        &object(&[("_near", TWO, None), ("_kept", ZERO, None)]),
+    );
+    let exact = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(verdict(&off), "near");
     assert_eq!(off.json["distance"], 1);
@@ -137,8 +148,16 @@ fn work_3_missing_function_and_closed_claim() {
     let held = claim(&world, &["--name", "_near"]);
 
     let missing = submit(&world, &held, &object(&[("_other", ONE, None)]));
-    succeeds(&submit(&world, &held, &object(&[("_near", ONE, None)])));
-    let closed = submit(&world, &held, &object(&[("_near", TWO, None)]));
+    succeeds(&submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    ));
+    let closed = submit(
+        &world,
+        &held,
+        &object(&[("_near", TWO, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(verdict(&missing), "missing");
     assert_eq!(closed.code, 2, "{}", closed.json);
@@ -151,7 +170,11 @@ fn work_4_spent_budget_stops() {
     log(&world, &vec![line; 25]);
     let held = claim(&world, &["--name", "_near"]);
 
-    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+    let run = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(verdict(&run), "stop");
     assert_eq!(run.json["reason"], "budget");
@@ -163,7 +186,11 @@ fn work_4_expired_claim_stops() {
     let world = built_world();
     let held = claim(&world, &["--name", "_near", "--timeout", "0"]);
 
-    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+    let run = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(verdict(&run), "stop");
     assert_eq!(run.json["reason"], "timeout");
@@ -178,7 +205,11 @@ fn work_4_stalled_function_stops() {
     log(&world, &lines);
     let held = claim(&world, &["--name", "_near"]);
 
-    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+    let run = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(verdict(&run), "stop");
     assert_eq!(run.json["reason"], "stall");
@@ -193,7 +224,11 @@ fn work_4_seven_stalled_attempts_go_on() {
     log(&world, &lines);
     let held = claim(&world, &["--name", "_near"]);
 
-    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+    let run = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(verdict(&run), "exact");
 }
@@ -202,7 +237,7 @@ fn work_4_seven_stalled_attempts_go_on() {
 fn work_5_repeated_source_is_not_rebuilt() {
     let world = built_world();
     let held = claim(&world, &["--name", "_near"]);
-    let source = object(&[("_near", TWO, None)]);
+    let source = object(&[("_near", TWO, None), ("_kept", ZERO, None)]);
 
     submit(&world, &held, &source);
     let again = submit(&world, &held, &source);
@@ -228,7 +263,7 @@ fn work_6_loop_runs_over_mcp() {
     };
     fs::write(
         world.project().join("attempt.c"),
-        object(&[("_near", ONE, None)]),
+        object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
     )
     .expect("attempt");
 
@@ -257,10 +292,14 @@ fn work_7_stop_after_near_miss_routes_to_permuter() {
     let world = built_world();
     log(&world, &falling(24));
     let held = claim(&world, &["--name", "_near"]);
-    let near = object(&[("_near", TWO, None)]);
+    let near = object(&[("_near", TWO, None), ("_kept", ZERO, None)]);
     assert_eq!(verdict(&submit(&world, &held, &near)), "near");
 
-    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+    let run = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(verdict(&run), "stop");
     assert_eq!(run.json["next"], "permute", "{}", run.json);
@@ -276,7 +315,11 @@ fn work_7_stop_far_from_reference_escalates() {
     log(&world, &(50..75).map(at).collect::<Vec<_>>());
     let held = claim(&world, &["--name", "_near"]);
 
-    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+    let run = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(verdict(&run), "stop");
     assert_eq!(run.json["next"], "escalate", "{}", run.json);
@@ -290,7 +333,11 @@ fn work_8_lead_raises_attempt_budget() {
     log(&world, &falling(25));
     let held = claim(&world, &["--name", "_near", "--attempts", "30"]);
 
-    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+    let run = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(
         held["budget"],
@@ -308,7 +355,88 @@ fn work_8_lead_raises_stall_limit() {
     log(&world, &lines);
     let held = claim(&world, &["--name", "_near", "--stall", "20"]);
 
-    let run = submit(&world, &held, &object(&[("_near", ONE, None)]));
+    let run = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
 
     assert_eq!(verdict(&run), "exact");
+}
+
+/// WORK-9: a submission that fixes the claimed function while another matched function
+/// changes is `broke`, and `others` names what broke and what got fixed.
+#[test]
+fn work_9_submission_reports_functions_it_broke() {
+    let world = built_world();
+    let held = claim(&world, &["--name", "_near"]);
+
+    let broke = submit(
+        &world,
+        &held,
+        &object(&[
+            ("_near", ONE, None),
+            ("_kept", ONE, None),
+            ("_dup", ZERO, None),
+        ]),
+    );
+
+    assert_eq!(verdict(&broke), "broke");
+    assert_eq!(broke.json["claimed"], "exact");
+    assert_eq!(broke.json["others"]["broken"], json!(["_kept"]));
+    assert_eq!(broke.json["others"]["fixed"], json!(["_dup"]));
+    assert_eq!(broke.json["others"]["broken_count"], 1);
+    assert_eq!(broke.json["others"]["fixed_count"], 1);
+
+    // The claim stays open, so the worker fixes the breakage and submits again.
+    let clean = submit(
+        &world,
+        &held,
+        &object(&[("_near", ONE, None), ("_kept", ZERO, None)]),
+    );
+    assert_eq!(verdict(&clean), "exact");
+    assert_eq!(clean.json["others"]["broken_count"], 0);
+}
+
+/// WORK-9: a unit graded against a reference binary and its symbols reports `others` too.
+#[test]
+fn work_9_linked_unit_reports_functions_it_broke() {
+    let world = linked_world(
+        SPLAT_MAP,
+        &mips_object(&[("_exact", RETURN, None), ("_off", SET_ONE, None)]),
+    );
+    let held = claim(&world, &["--name", "_off"]);
+
+    let broke = submit(
+        &world,
+        &held,
+        &mips_object(&[("_exact", SET_ONE, None), ("_off", SET_TWO, None)]),
+    );
+
+    assert_eq!(verdict(&broke), "broke");
+    assert_eq!(broke.json["others"]["broken"], json!(["_exact"]));
+    assert_eq!(broke.json["others"]["fixed_count"], 0);
+}
+
+/// WORK-9: the text output says `BROKE` and names the function.
+#[test]
+fn work_9_text_output_says_broke() {
+    let world = built_world();
+    let held = claim(&world, &["--name", "_near"]);
+    let id = held["claim"].as_str().expect("claim id");
+    fs::write(
+        world.project().join("attempt.c"),
+        object(&[("_near", ONE, None), ("_kept", TWO, None)]),
+    )
+    .expect("attempt");
+
+    let output = world
+        .command()
+        .args(["submit", "--claim", id, "--source", "attempt.c"])
+        .output()
+        .expect("rbit runs");
+
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("BROKE"), "{text}");
+    assert!(text.contains("_kept"), "{text}");
 }

@@ -439,7 +439,7 @@ fn score_4_distance_weighs_each_instruction_edit() {
 
 /// A little-endian MIPS ELF object of `(name, code, jal target)` functions; a target makes
 /// the first word's 26-bit jump field a relocation against that symbol.
-fn mips_object(functions: &[(&str, &[u8], Option<&str>)]) -> Vec<u8> {
+pub(crate) fn mips_object(functions: &[(&str, &[u8], Option<&str>)]) -> Vec<u8> {
     let functions: Vec<_> = functions
         .iter()
         .map(|(name, code, target)| {
@@ -540,15 +540,15 @@ fn linked_image(code: &[u8]) -> Vec<u8> {
 }
 
 /// `jr ra; nop`
-const RETURN: &[u8] = &[0x08, 0x00, 0xe0, 0x03, 0, 0, 0, 0];
+pub(crate) const RETURN: &[u8] = &[0x08, 0x00, 0xe0, 0x03, 0, 0, 0, 0];
 /// `jal 0; nop`, the target to be relocated
 const CALL_OBJECT: &[u8] = &[0, 0, 0, 0x0c, 0, 0, 0, 0];
 /// `jal 0x100000; nop`, as the linker patched it
 const CALL_LINKED: &[u8] = &[0, 0x04, 0, 0x0c, 0, 0, 0, 0];
 /// `addiu v0, zero, 1; nop`
-const SET_ONE: &[u8] = &[1, 0, 2, 0x24, 0, 0, 0, 0];
+pub(crate) const SET_ONE: &[u8] = &[1, 0, 2, 0x24, 0, 0, 0, 0];
 /// `addiu v0, zero, 2; nop`
-const SET_TWO: &[u8] = &[2, 0, 2, 0x24, 0, 0, 0, 0];
+pub(crate) const SET_TWO: &[u8] = &[2, 0, 2, 0x24, 0, 0, 0, 0];
 
 const LINKED_PROJECT: &str = r#"
 name = "linked"
@@ -571,11 +571,11 @@ fn linked_reference() -> Vec<u8> {
     linked_image(&[RETURN, CALL_LINKED, SET_TWO].concat())
 }
 
-const SPLAT_MAP: &str = "// symbols\n_exact = 0x100000; // size:0x8\n_linked = 0x100008; // type:func size:0x8\n\n_off = 0x100010; // size:0x8\n";
+pub(crate) const SPLAT_MAP: &str = "// symbols\n_exact = 0x100000; // size:0x8\n_linked = 0x100008; // type:func size:0x8\n\n_off = 0x100010; // size:0x8\n";
 const PLAIN_MAP: &str = "# symbols\n00100000 8 _exact\n0x100008 0x8 _linked\n100010 8 _off\n";
 
 /// A project whose step "compiles" `built` and names the linked image and `map`.
-fn linked_world(map: &str, built: &[u8]) -> World {
+pub(crate) fn linked_world(map: &str, built: &[u8]) -> World {
     let world = World::new();
     world.edit("reprobit.toml", LINKED_PROJECT);
     fs::write(world.project().join("main.c"), built).expect("source");

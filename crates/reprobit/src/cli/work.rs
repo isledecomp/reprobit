@@ -2,6 +2,7 @@
 //! first; `rbit claim` hands one to a worker with its context; `rbit submit` compiles the
 //! worker's source and returns a typed verdict.
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,7 +11,7 @@ use anyhow::{Context, Result};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::score::{graded, one, symbol_map};
+use super::score::{build_of, graded, symbol_map, unit_graded};
 use super::{Outcome, shown};
 use crate::binary::{self, Function};
 use crate::catalog::Catalog;
@@ -410,6 +411,19 @@ fn assembly(function: &Function, isa: Option<Isa>) -> Vec<String> {
     decode::listing(isa.thumb(function.thumb), &function.bytes)
 }
 
+/// Why a claim takes no more submissions, if it does not.
+fn stop_reason(claim: &work::Claim, lines: &[Value]) -> Option<&'static str> {
+    if work::now() >= claim.expires {
+        Some("timeout")
+    } else if lines.len() >= claim.attempts {
+        Some("budget")
+    } else if work::stalled(lines) >= claim.stall {
+        Some("stall")
+    } else {
+        None
+    }
+}
+
 pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome> {
     let state = loaded.state();
     let (claim, open) = work::find(&state, id)?;
@@ -418,19 +432,10 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
             "claim {id} is closed; `rbit claim` takes a new one"
         ))));
     }
-    let key = claim.key;
+    let key = claim.key.clone();
     let step = loaded.step(&key.unit)?.clone();
     let lines = work::attempts(&state)?.remove(&key).unwrap_or_default();
-    let stop = if work::now() >= claim.expires {
-        Some("timeout")
-    } else if lines.len() >= claim.attempts {
-        Some("budget")
-    } else if work::stalled(&lines) >= claim.stall {
-        Some("stall")
-    } else {
-        None
-    };
-    if let Some(reason) = stop {
+    if let Some(reason) = stop_reason(&claim, &lines) {
         work::close(&state, id)?;
         let (next, best) = route(&state, &lines);
         return Ok(verdict(
@@ -472,20 +477,13 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
     let result = if let Err(error) = compiled {
         json!({ "verdict": "error", "message": format!("{error:#}") })
     } else {
-        let graded = one(loaded, &step, &stage.build().join(&object), &key.name)?;
-        let verdict = match graded.grade {
-            Grade::Exact => "exact",
-            Grade::Reloc => "reloc",
-            Grade::Missing => "missing",
-            Grade::Different if graded.near() => "near",
-            Grade::Different => "different",
-        };
-        json!({
-            "verdict": verdict,
-            "distance": graded.distance,
-            "max_distance": graded.max_distance,
-            "matching_percent": graded.matching_percent,
-        })
+        grade_unit(
+            loaded,
+            &step,
+            &object,
+            &stage.build().join(&object),
+            &key.name,
+        )?
     };
     if let (Value::Object(line), Value::Object(result)) = (&mut line, &result) {
         line.extend(result.clone());
@@ -497,7 +495,7 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
     }
     let mut json = result;
     json["attempts"] = json!(lines.len() + 1);
-    let text = format!(
+    let mut text = format!(
         "{} {}{}\n",
         json["verdict"].as_str().unwrap_or_default().to_uppercase(),
         key.name,
@@ -505,7 +503,108 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
             .as_u64()
             .map_or_else(String::new, |distance| format!(", distance {distance}"))
     );
+    for (label, names) in [
+        ("broke", &json["others"]["broken"]),
+        ("fixed", &json["others"]["fixed"]),
+    ] {
+        let names: Vec<&str> = names
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        if !names.is_empty() {
+            writeln!(text, "  {label} {}: {}", names.len(), names.join(", "))?;
+        }
+    }
+    if json["verdict"] == "broke" {
+        text.push_str("  the claim stays open; fix the functions that broke, then submit again\n");
+    }
     Ok(verdict(json, text))
+}
+
+/// The verdict and numbers for `name` from one compile of `step`'s unit at `built`. Every
+/// function of the unit is graded, and `others` lists those whose grade changed versus the
+/// unit's current build, since a unit's functions are graded together. A matching `name`
+/// beside a broken function is `broke`.
+fn grade_unit(
+    loaded: &Loaded,
+    step: &Step,
+    object: &str,
+    built: &Path,
+    name: &str,
+) -> Result<Value> {
+    // A unit's functions are graded together: one compile can change any of them.
+    let now = unit_graded(loaded, step, built, &[])?;
+    let before = match build_of(loaded, None, object) {
+        Some(dir) => Some(unit_graded(loaded, step, &dir.join(object), &[])?),
+        None => None,
+    };
+    let others = before.map(|before| others(name, &before, &now));
+    let graded = now
+        .into_iter()
+        .find(|item| item.name == name)
+        .unwrap_or_else(|| Scored::absent(name));
+    let broke = others
+        .as_ref()
+        .is_some_and(|others| !others.broken.is_empty());
+    let verdict = match graded.grade {
+        Grade::Exact | Grade::Reloc if broke => "broke",
+        Grade::Exact => "exact",
+        Grade::Reloc => "reloc",
+        Grade::Missing => "missing",
+        Grade::Different if graded.near() => "near",
+        Grade::Different => "different",
+    };
+    let mut result = json!({
+        "verdict": verdict,
+        "distance": graded.distance,
+        "max_distance": graded.max_distance,
+        "matching_percent": graded.matching_percent,
+    });
+    if verdict == "broke" {
+        result["claimed"] = json!(graded.grade);
+    }
+    if let Some(others) = others {
+        result["others"] = json!({
+            "broken": others.broken,
+            "fixed": others.fixed,
+            "broken_count": others.broken.len(),
+            "fixed_count": others.fixed.len(),
+        });
+    }
+    Ok(result)
+}
+
+/// What a submission changed in the unit's other functions.
+struct Others {
+    broken: Vec<String>,
+    fixed: Vec<String>,
+}
+
+/// The functions other than `claimed` that matched in `before` and do not in `now`, and the
+/// ones that did not match and do. A function `now` lacks does not match.
+fn others(claimed: &str, before: &[Scored], now: &[Scored]) -> Others {
+    let matched = |items: &[Scored]| -> HashSet<String> {
+        items
+            .iter()
+            .filter(|item| matches!(item.grade, Grade::Exact | Grade::Reloc))
+            .map(|item| item.name.clone())
+            .collect()
+    };
+    let (was, is) = (matched(before), matched(now));
+    let names = |items: &[Scored], keep: &dyn Fn(&str) -> bool| -> Vec<String> {
+        items
+            .iter()
+            .map(|item| item.name.as_str())
+            .filter(|name| *name != claimed && keep(name))
+            .map(str::to_owned)
+            .collect()
+    };
+    Others {
+        broken: names(before, &|name| was.contains(name) && !is.contains(name)),
+        fixed: names(now, &|name| is.contains(name) && !was.contains(name)),
+    }
 }
 
 /// Where a stopped function goes next, `permute` after a near miss and `escalate`

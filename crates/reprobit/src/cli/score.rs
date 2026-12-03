@@ -197,23 +197,27 @@ fn linked_unit(
 
 /// The build directory holding `file`: `build` when given, else the newer of the `rbit build`
 /// and `rbit verify` builds, as `rbit diff` compares.
-fn build_of(loaded: &Loaded, build: Option<&Path>, file: &str) -> Option<PathBuf> {
+pub(super) fn build_of(loaded: &Loaded, build: Option<&Path>, file: &str) -> Option<PathBuf> {
     match build {
         Some(build) => build.join(file).is_file().then(|| build.to_path_buf()),
         None => newest_build(loaded, file),
     }
 }
 
-/// `name` of `step` graded from the object at `built`, against the step's reference object
-/// or its linked reference binary; missing when the object does not define it.
-pub(super) fn one(loaded: &Loaded, step: &Step, built: &Path, name: &str) -> Result<score::Scored> {
+/// `symbols`, or every function the step's reference defines when empty, of `step` graded
+/// from the object at `built`, against its reference object or its linked reference binary.
+pub(super) fn unit_graded(
+    loaded: &Loaded,
+    step: &Step,
+    built: &Path,
+    symbols: &[String],
+) -> Result<Vec<score::Scored>> {
     let built = read(built)?;
-    let symbols = [name.to_owned()];
     let graded = if let Some(reference) = &step.reference_object {
         score::score(
             &read(&loaded.root.join(reference))?,
             &built,
-            &symbols,
+            symbols,
             step.isa(),
         )?
     } else if let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) {
@@ -221,16 +225,13 @@ pub(super) fn one(loaded: &Loaded, step: &Step, built: &Path, name: &str) -> Res
             &read(&loaded.root.join(binary))?,
             &symbol_map(loaded, map)?,
             &built,
-            &symbols,
+            symbols,
             step.isa(),
         )?
     } else {
         bail!("step {} names no reference to grade against", step.id);
     };
-    match graded.symbols.into_iter().next() {
-        Some(scored) => Ok(scored),
-        None => Ok(score::Scored::absent(name)),
-    }
+    Ok(graded.symbols)
 }
 
 /// The symbol map at `map`, relative to the project.

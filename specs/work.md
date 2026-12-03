@@ -118,3 +118,15 @@ Then the claim's `budget` is `{attempts: 25, limit: 30, left: 5}` and the verdic
 Given a function whose log stalled for 8 attempts
 When `rbit claim --name _near --stall 20` runs and a source that builds it exactly is submitted
 Then the verdict is `exact`
+
+## WORK-9 A Submission Grades the Whole Unit
+
+A unit's functions are graded together, since one function's code can change with the rest of the source. `rbit submit` grades every function of the claimed function's unit from the one compile, against the unit's reference object, or reference binary and symbols, and reports `others` beside the claimed function's verdict: `broken` and `fixed`, the names of the other functions whose grade changed versus the unit's current build (matched before and not now, and not matched before and matched now), with `broken_count` and `fixed_count`. A unit with no current build has no `others`. A claimed function that matches while another matched function broke gets `verdict` `broke`, not `exact` or `reloc`, with `claimed` naming its grade, and its claim stays open; the text output says `BROKE` and lists the names.
+
+Given a unit built with `_kept` matching and `_dup` missing, and a claim on `_near`
+When a source that builds `_near` exactly, `_kept` differently and `_dup` as the reference is submitted
+Then the verdict is `broke` with `claimed` `exact`, `others.broken` is `["_kept"]`, `others.fixed` is `["_dup"]`, both counts are 1, the text says `BROKE`, and the claim is still open
+
+Given the same unit
+When a source that builds `_near` exactly and `_kept` as the reference is submitted
+Then the verdict is `exact`, `others.broken_count` is 0, and the claim closes

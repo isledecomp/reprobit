@@ -27,7 +27,12 @@ proves nothing.
 
 Workers run `rbit triage`, `rbit claim` and `rbit submit --claim ID --source FILE`.
 `submit` answers with a typed `verdict`: `exact`, `reloc`, `near` or `different` with
-`distance`, `repeat`, `error`, or `stop` once the claim's attempts, stall or time run out.
+`distance`, `repeat`, `error`, `broke`, or `stop` once the claim's attempts, stall or time run out.
+A unit's functions are graded together, so `submit` grades every function of the unit from
+the one compile and reports `others`: `broken` and `fixed`, the other functions whose grade
+changed versus the unit's current build, with `broken_count` and `fixed_count`. `broke` means
+the claimed function matches (`claimed` names `exact` or `reloc`) but another matched function
+did not, so it is not a pass and the claim stays open.
 A `stop` names where the function goes next in `next`: `permute` when its best attempt was
 a near miss, and `escalate`, a hand-off to a stronger model, otherwise. `best` gives that
 attempt's `distance` and its kept `source`, so the next worker starts from it. The lead

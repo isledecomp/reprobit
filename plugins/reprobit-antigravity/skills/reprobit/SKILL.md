@@ -74,7 +74,8 @@ The worker loop needs no scorer of its own:
    `attempts`. Parallel claims never take the same function.
 3. `rbit --json submit --claim ID --source FILE` compiles that file in a stage of the
    claim's own and returns `verdict`: `exact`, `reloc`, `near` or `different` with
-   `distance`, `missing`, `error`, `repeat`, or `stop` once the claim's attempts, stall or
+   `distance`, `missing`, `error`, `repeat`, `broke` (the function matches but `others.broken`
+   lists unit functions that matched before and do not now; the claim stays open), or `stop` once the claim's attempts, stall or
    time run out. A `stop` names `next`: `permute` after a near miss, `escalate` (a stronger
    model) otherwise, and `best.source` is the draft to start from.
 

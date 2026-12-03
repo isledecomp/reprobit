@@ -346,7 +346,7 @@ pub(super) const TOOLS: &[Spec] = &[
     (
         "submit",
         &["submit"],
-        "Compile a source for a claimed function in the claim's own stage: verdict exact, reloc, near, different, missing, error, repeat, or stop.",
+        "Compile a source for a claimed function in the claim's own stage: verdict exact, reloc, near, different, missing, error, repeat, stop, or broke (the function matches but another matched one broke); others lists the unit's other functions it broke or fixed.",
         &[
             DIR,
             ("claim", Arg::Flag, "string", true, "The id claim returned."),
