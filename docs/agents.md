@@ -46,7 +46,10 @@ symbols, compiler names and source file names from ELF, PE, COFF, Mach-O, PS2 IR
 N64 and DS images; `--draft` adds a `reprobit.toml` naming the catalog compiler that matches.
 `rbit onboard BINARY --dir D` writes that draft, the binary as the reference, a splat symbol
 map, an m2ctx-style context file and the splat or dtk config the platform needs, and lists
-what is left in `next`; `--split` runs the splitter under `--timeout`.
+what is left in `next`; `--split` runs the splitter under `--timeout`. `--template ID` starts
+from a catalog template (`rbit tool list --kind template`) instead: its `reprobit.toml`
+skeleton, with its compiler, `[[step]]` patterns and `[paths]`, replaces the drafted
+compiler, and its notes are copied into the project. See [specs/templates.md](../specs/templates.md).
 
 `rbit` decodes instructions on every architecture `Isa::of` selects from an object: x86 (32-
 and 64-bit, and 16-bit from MS-DOS OMF objects), MIPS with the PS1 GTE, PS2 R5900 and PSP

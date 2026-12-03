@@ -320,3 +320,131 @@ fn template_4_catalog_names_splitter() {
     assert!(exists(&world, "config.yml"));
     assert!(!exists(&world, "splat.yaml"));
 }
+
+/// Adds the catalog template `id` holding `files`, each pinned by SHA-256 and served from the
+/// world's mirror.
+fn fake_template(world: &World, id: &str, files: &[(&str, &str)]) {
+    let mirror = world.temp.path().join("mirror").join(id);
+    fs::create_dir_all(&mirror).expect("mirror");
+    let mut entry = format!(
+        "[tools.{id}]\nkind = \"template\"\nsummary = \"A skeleton\"\nversion = \"1\"\nverify = {{ "
+    );
+    let mut gets = String::new();
+    for (name, body) in files {
+        fs::write(mirror.join(name), body).expect("template file");
+        let pin = hex::encode(Sha256::digest(body.as_bytes()));
+        write!(entry, "{name:?} = \"{pin}\", ").expect("write to a string");
+        write!(
+            gets,
+            "[[tools.{id}.get]]\nurl = {url:?}\nsha256 = \"{pin}\"\nas = {name:?}\n",
+            url = mirror.join(name).display().to_string(),
+        )
+        .expect("write to a string");
+    }
+    entry.push_str("}\n");
+    extend_catalog(world, &(entry + &gets));
+}
+
+const FAKE_SKELETON: &str = "[toolchain]\ncompiler = \"fake-cc\"\n";
+
+/// TEMPLATE-2: `--template` writes the template's skeleton between the name and the target.
+#[test]
+fn template_2_onboard_starts_project_from_template() {
+    let world = World::new();
+    fake_template(
+        &world,
+        "fake-template",
+        &[
+            ("reprobit.toml", FAKE_SKELETON),
+            ("template.toml", "splitter = \"splat\"\n"),
+            ("NOTES.md", "read me\n"),
+        ],
+    );
+    let elf = ps2_elf();
+    fs::write(world.project().join("game.elf"), &elf).expect("binary");
+
+    let found = succeeds(&world.rbit(&[
+        "onboard",
+        "game.elf",
+        "--dir",
+        "out",
+        "--template",
+        "fake-template",
+    ]))
+    .clone();
+
+    let project: toml::Table = read(&world, "reprobit.toml").parse().expect("project");
+    assert_eq!(project["name"].as_str(), Some("game"));
+    assert_eq!(project["toolchain"]["compiler"].as_str(), Some("fake-cc"));
+    let target = &project["target"][0];
+    assert_eq!(target["reference"].as_str(), Some("reference/game.elf"));
+    assert_eq!(
+        target["sha256"].as_str(),
+        Some(hex::encode(Sha256::digest(&elf)).as_str())
+    );
+    assert_eq!(read(&world, "NOTES.md"), "read me\n");
+    assert!(!exists(&world, "template.toml"));
+    assert_eq!(found["template"], "fake-template");
+}
+
+/// TEMPLATE-2: an id that is not a template fails before anything is written.
+#[test]
+fn template_2_non_template_id_fails_and_writes_nothing() {
+    let world = World::new();
+    fs::write(world.project().join("game.elf"), ps2_elf()).expect("binary");
+
+    let run = world.rbit(&[
+        "onboard",
+        "game.elf",
+        "--dir",
+        "out",
+        "--template",
+        "fake-cc",
+    ]);
+
+    assert_ne!(run.code, 0);
+    assert!(!exists(&world, "reprobit.toml"));
+}
+
+/// Runs `onboard <name> --dir out --template tpl` with `template.toml` holding `settings`.
+fn templated(name: &str, bytes: &[u8], settings: &str) -> (World, Value) {
+    let world = World::new();
+    fake_template(
+        &world,
+        "tpl",
+        &[
+            ("reprobit.toml", FAKE_SKELETON),
+            ("template.toml", settings),
+        ],
+    );
+    fs::write(world.project().join(name), bytes).expect("binary");
+    let found =
+        succeeds(&world.rbit(&["onboard", name, "--dir", "out", "--template", "tpl"])).clone();
+    (world, found)
+}
+
+/// TEMPLATE-3: the template's `splat-compiler` replaces the catalog's.
+#[test]
+fn template_3_template_names_splat_compiler() {
+    let (world, found) = templated("game.elf", &ps2_elf(), "splat-compiler = \"TPL\"\n");
+
+    assert_eq!(found["splitter"], "splat");
+    assert!(
+        read(&world, "splat.yaml")
+            .lines()
+            .any(|line| line == "  compiler: TPL")
+    );
+}
+
+/// TEMPLATE-3: the template's `splitter` covers a platform the catalog names none for.
+#[test]
+fn template_3_template_names_splitter() {
+    let (world, found) = templated(
+        "app.exe",
+        &pe_importing(&["Frobnicate"]),
+        "splitter = \"splat\"\n",
+    );
+
+    assert_eq!(found["splitter"], "splat");
+    assert!(exists(&world, "splat.yaml"));
+}

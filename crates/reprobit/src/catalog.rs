@@ -59,7 +59,7 @@ pub(crate) struct SplatCompiler {
 }
 
 /// Every value a catalog entry's `kind` may take.
-pub(crate) const KINDS: [&str; 5] = ["compiler", "tool", "runtime", "sdk", "addon"];
+pub(crate) const KINDS: [&str; 6] = ["compiler", "tool", "runtime", "sdk", "addon", "template"];
 
 /// One downloadable tool or compiler.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
@@ -68,7 +68,8 @@ pub(crate) struct Tool {
     /// `compiler`, `tool`, `runtime` (something other tools run on, like Wine),
     /// `sdk` (a library or SDK archive that is unpacked and never run; see `lib` and
     /// `include`), or `addon` (a Lua script that proposes object rewrites; see
-    /// `docs/addons.md`).
+    /// `docs/addons.md`), or `template` (a project skeleton for one compiler and platform,
+    /// pinned file by file in `verify`; see `specs/templates.md`).
     #[serde(default = "default_kind")]
     pub(crate) kind: String,
     /// One line on what it is for.

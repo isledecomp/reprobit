@@ -25,7 +25,7 @@ pub(crate) enum ToolCommand {
         /// Only installed tools.
         #[arg(long)]
         installed: bool,
-        /// Only entries of this kind: compiler, tool, runtime, sdk, or addon.
+        /// Only entries of this kind: compiler, tool, runtime, sdk, addon, or template.
         #[arg(long)]
         kind: Option<String>,
     },

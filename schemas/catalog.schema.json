@@ -354,7 +354,7 @@
           }
         },
         "kind": {
-          "description": "`compiler`, `tool`, `runtime` (something other tools run on, like Wine),\n`sdk` (a library or SDK archive that is unpacked and never run; see `lib` and\n`include`), or `addon` (a Lua script that proposes object rewrites; see\n`docs/addons.md`).",
+          "description": "`compiler`, `tool`, `runtime` (something other tools run on, like Wine),\n`sdk` (a library or SDK archive that is unpacked and never run; see `lib` and\n`include`), or `addon` (a Lua script that proposes object rewrites; see\n`docs/addons.md`), or `template` (a project skeleton for one compiler and platform,\npinned file by file in `verify`; see `specs/templates.md`).",
           "type": "string",
           "default": "tool"
         },

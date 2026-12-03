@@ -136,6 +136,9 @@ header, `rbit --json repair` drops each saved prelude the build no longer needs.
 - `rbit --json onboard <binary> --dir <new dir>` writes that draft, the binary as the
   reference, a symbol map, an m2ctx-style context file, and the splat or dtk config its
   platform needs; `--split` then runs the splitter. Its `next` lists what is left to write.
+  `--template <id>` starts from a catalog template (`rbit --json tool list --kind template`)
+  in place of the drafted compiler: its compiler, `[[step]]` patterns and `[paths]` come
+  ready.
 - `rbit init --compiler <id>` writes `reprobit.toml`; `rbit schema project` prints its schema.
 - `rbit import compile_commands.json` prints compile steps from CMake, Ninja, Meson, or Bear.
 

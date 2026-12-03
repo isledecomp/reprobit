@@ -16,10 +16,42 @@ use crate::onboard;
 use crate::project::FILE;
 use crate::runner::child;
 use crate::scan::Draft;
+use crate::template::Template;
 use crate::tools;
 
-/// Makes `dir` a project for `binary`, then, given a timeout in seconds, splits it.
-pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<Outcome> {
+/// What `rbit onboard` takes.
+#[derive(Debug, clap::Args)]
+pub(crate) struct OnboardArgs {
+    /// The binary.
+    binary: PathBuf,
+    /// Project directory to create; it must hold no reprobit.toml yet.
+    #[arg(long, default_value = ".")]
+    dir: PathBuf,
+    /// Start from this catalog template (a tool of kind `template`, see `rbit tool list
+    /// --kind template`) instead of the scan's drafted compiler: its reprobit.toml skeleton
+    /// and notes are copied into the project.
+    #[arg(long)]
+    template: Option<String>,
+    /// Then run the splitter from the catalog in the project directory.
+    #[arg(long)]
+    split: bool,
+    /// Seconds the split may run before it is stopped.
+    #[arg(long, default_value_t = 600)]
+    timeout: u64,
+}
+
+/// Makes `dir` a project for `binary`, from catalog template `template` if given, then,
+/// given a timeout in seconds, splits it.
+pub(super) fn onboard(args: &OnboardArgs) -> Result<Outcome> {
+    let OnboardArgs {
+        binary,
+        dir,
+        template,
+        split,
+        timeout,
+    } = args;
+    let (binary, dir, template) = (binary.as_path(), dir.as_path(), template.as_deref());
+    let split = split.then_some(*timeout);
     let manifest = dir.join(FILE);
     if manifest.exists() {
         bail!("{} already exists", manifest.display());
@@ -33,6 +65,9 @@ pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<O
     let recon = crate::scan::identify(&bytes);
     let reference = format!("reference/{file}");
     let catalog = Catalog::load()?;
+    let kit = template
+        .map(|id| Template::load(&catalog, id))
+        .transpose()?;
     let draft = crate::scan::draft(
         &catalog,
         &reference,
@@ -52,7 +87,14 @@ pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<O
         Ok(())
     };
     write(&reference, &bytes)?;
-    write(FILE, draft.toml.as_bytes())?;
+    if let Some(kit) = &kit {
+        write(FILE, draft.toml_from(&kit.skeleton).as_bytes())?;
+        for (name, contents) in &kit.files {
+            write(name, contents)?;
+        }
+    } else {
+        write(FILE, draft.toml.as_bytes())?;
+    }
     write(
         "symbol_addrs.txt",
         onboard::symbol_addrs(&recon.symbols)?.as_bytes(),
@@ -61,30 +103,34 @@ pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<O
         "include/ctx.h",
         onboard::context(&file, &recon.symbols)?.as_bytes(),
     )?;
-    let splitter = recon
-        .format
-        .as_ref()
-        .and_then(|format| onboard::splitter(&catalog, format));
+    let settings = kit.as_ref().map(|kit| &kit.settings);
+    let splitter = settings
+        .and_then(|settings| settings.splitter.as_deref())
+        .or_else(|| {
+            recon
+                .format
+                .as_ref()
+                .and_then(|format| onboard::splitter(&catalog, format))
+        });
+    let splat_compiler = settings
+        .and_then(|settings| settings.splat_compiler.as_deref())
+        .or_else(|| {
+            draft
+                .compiler
+                .as_deref()
+                .and_then(|compiler| onboard::splat_compiler(&catalog, compiler))
+        });
     match (splitter, &recon.format) {
         (Some("splat"), Some(format)) => write(
             "splat.yaml",
-            onboard::splat(
-                &draft.name,
-                &reference,
-                bytes.len(),
-                format,
-                draft
-                    .compiler
-                    .as_deref()
-                    .and_then(|compiler| onboard::splat_compiler(&catalog, compiler)),
-            )?
-            .as_bytes(),
+            onboard::splat(&draft.name, &reference, bytes.len(), format, splat_compiler)?
+                .as_bytes(),
         )?,
         (Some("dtk"), _) => write("config.yml", onboard::dtk(&reference).as_bytes())?,
         _ => {}
     }
     ignore_state(dir)?;
-    report(dir, &created, &draft, splitter, split)
+    report(dir, &created, &draft, template, splitter, split)
 }
 
 /// The outcome of an onboard: what was created, what to do next, and, given a timeout in
@@ -93,11 +139,12 @@ fn report(
     dir: &Path,
     created: &[PathBuf],
     draft: &Draft,
+    template: Option<&str>,
     splitter: Option<&str>,
     split: Option<u64>,
 ) -> Result<Outcome> {
     let mut next = Vec::new();
-    if draft.compiler.is_none() {
+    if template.is_none() && draft.compiler.is_none() {
         next.push(format!(
             "pick a compiler in {FILE}; no catalog compiler matched what the file names"
         ));
@@ -109,7 +156,11 @@ fn report(
         }
         _ => {}
     }
-    next.push("add a [[step]] per compiler or linker run, then `rbit setup`".into());
+    next.push(if template.is_some() {
+        "adapt the template's [[step]] to each source in reprobit.toml, then `rbit setup`".into()
+    } else {
+        "add a [[step]] per compiler or linker run, then `rbit setup`".into()
+    });
     let mut text = String::new();
     for path in created {
         writeln!(text, "Created {}", path.display())?;
@@ -121,7 +172,9 @@ fn report(
         "candidates": draft.candidates,
         "next": next,
     });
-    if let Some(compiler) = &draft.compiler {
+    if let Some(template) = template {
+        json["template"] = json!(template);
+    } else if let Some(compiler) = &draft.compiler {
         json["compiler"] = json!(compiler);
     }
     if let Some(splitter) = splitter {

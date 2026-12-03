@@ -21,6 +21,21 @@ pub(crate) struct Draft {
     pub(crate) candidates: Vec<String>,
     /// The `reprobit.toml` text.
     pub(crate) toml: String,
+    /// The `[[target]]` table of `toml`.
+    #[serde(skip)]
+    target: String,
+}
+
+impl Draft {
+    /// The `reprobit.toml` text with `skeleton`, a template's, in place of the drafted
+    /// toolchain.
+    pub(crate) fn toml_from(&self, skeleton: &str) -> String {
+        format!(
+            "name = {}\n\n{skeleton}\n{}",
+            quote(&self.name),
+            self.target
+        )
+    }
 }
 
 /// Other stems a catalog compiler name may hold for `family`, beside the family itself.
@@ -114,14 +129,18 @@ pub(crate) fn draft(
         },
         |id| format!("compiler = {}\n", quote(id)),
     );
-    let toml = format!(
-        "name = {name}\n\n[toolchain]\n{toolchain}\n\
-         # Add one [[step]] per compiler, librarian, or linker run. See docs/project.md.\n\n\
-         [[target]]\nid = {name}\nartifact = {artifact}\nreference = {file}\nsha256 = {sha256}\n",
+    let target = format!(
+        "[[target]]\nid = {name}\nartifact = {artifact}\nreference = {file}\nsha256 = {sha256}\n",
         name = quote(&stem),
         artifact = quote(&artifact),
         file = quote(file),
         sha256 = quote(sha256),
+    );
+    let toml = format!(
+        "name = {name}\n\n[toolchain]\n{toolchain}\n\
+         # Add one [[step]] per compiler, librarian, or linker run. See docs/project.md.\n\n\
+         {target}",
+        name = quote(&stem),
     );
     Draft {
         name: stem,
@@ -129,5 +148,6 @@ pub(crate) fn draft(
         compiler,
         candidates,
         toml,
+        target,
     }
 }
