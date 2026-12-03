@@ -168,8 +168,12 @@ Then the rows are exactly those of `rbit tool list --kind compiler --installed`,
 
 ## TOOLS-17 An Install Whose Pinned Files Changed Is Replaced
 
-`rbit` reuses an installed tool only while each file its catalog entry lists in `verify` still has the SHA-256 the entry pins. When the catalog re-pins a file and keeps the version, as an edited add-on script or template does, the next use installs the tool again from its `get` downloads instead of running the old copy.
+An install's receipt records the `verify` pins of the catalog entry it was made from, and `rbit` reuses the install only while the entry still pins the same files and digests. When the catalog re-pins a file and keeps the version, as an edited add-on script or template does, the next use installs the tool again from its `get` downloads instead of running the old copy. A file edited on disk under unchanged pins is not reinstalled, so verification still refuses it (EVIDENCE-3).
 
 Given the add-on `fake-addon` installed from a script `A`
 When the catalog pins a script `B` in its place, with the same version, and `rbit tool install fake-addon` runs
 Then the installed `init.lua` holds `B`
+
+Given the same install with its `init.lua` edited on disk, and the catalog unchanged
+When `rbit tool install fake-addon` runs
+Then the edited `init.lua` is kept

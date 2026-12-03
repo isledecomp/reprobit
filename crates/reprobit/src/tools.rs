@@ -2,6 +2,7 @@
 //! directory under [`home::tools`] with a receipt recording the content
 //! digest, so a project lock can prove two machines run identical bytes.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -37,6 +38,9 @@ pub(crate) struct Receipt {
     /// Resolved pins, such as an OCI manifest digest for a `latest` tag.
     #[serde(default)]
     pub(crate) pins: Vec<String>,
+    /// The catalog's `verify` pins this install was made against.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) verify: BTreeMap<String, String>,
     /// Where the executables run, when the catalog says `detect`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) runs: Option<String>,
@@ -76,11 +80,10 @@ pub(crate) fn find(catalog: &Catalog, id: &str) -> Result<Option<Installed>> {
     let receipt: Receipt = toml::from_str(&fs::read_to_string(&path)?)
         .with_context(|| format!("{} is damaged", path.display()))?;
     // A catalog that re-pins a file and keeps the version, as an edited add-on script does,
-    // makes the copy stale, so it is installed again (TOOLS-17).
-    for (relative, expected) in &tool.verify {
-        if digest::file(&root.join(relative)).ok().as_ref() != Some(expected) {
-            return Ok(None);
-        }
+    // makes the copy stale, so it is installed again. A file changed on disk under the same
+    // pins is left for verification to refuse.
+    if receipt.verify != tool.verify {
+        return Ok(None);
     }
     let mut tool = tool;
     if let Some(runs) = &receipt.runs {
@@ -152,6 +155,7 @@ pub(crate) fn install(catalog: &Catalog, id: &str) -> Result<Installed> {
         version: version_of(&tool).into(),
         tree: digest::tree(&staging, &[RECEIPT])?,
         pins,
+        verify: tool.verify.clone(),
         runs,
     };
     fs::write(staging.join(RECEIPT), toml::to_string(&receipt)?)?;

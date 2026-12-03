@@ -215,3 +215,20 @@ fn tools_17_repinned_addon_is_installed_again() {
     succeeds(&world.rbit(&["tool", "install", "fake-addon"]));
     assert_eq!(fs::read(&installed).expect("installed"), script);
 }
+
+/// TOOLS-17: a script edited on disk under unchanged pins is kept, for verification to refuse.
+#[test]
+fn tools_17_locally_edited_addon_is_kept() {
+    let world = with_addon();
+    succeeds(&world.rbit(&["tool", "install", "fake-addon"]));
+    let installed = world
+        .home()
+        .join("tools")
+        .join("fake-addon")
+        .join("1")
+        .join("init.lua");
+    fs::write(&installed, b"-- tampered\n").expect("edits");
+
+    succeeds(&world.rbit(&["tool", "install", "fake-addon"]));
+    assert_eq!(fs::read(&installed).expect("installed"), b"-- tampered\n");
+}
