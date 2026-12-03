@@ -139,6 +139,91 @@ fn build_8_the_deadline_covers_what_the_step_holds_open() {
     assert!(error.contains("compile.main"), "{error}");
 }
 
+/// A world with a docker project and a fake `docker` running `script`,
+/// which logs each call to `$DOCKER_LOG`; returns it with the build's result
+/// and the calls the client got.
+fn docker_build(script: &str) -> (super::Run, Vec<String>) {
+    let world = installed(World::new());
+    let bin = world.temp.path().join("bin");
+    fs::create_dir_all(&bin).expect("bin dir");
+    let log = world.temp.path().join("docker.log");
+    executable(
+        &bin.join("docker"),
+        &format!("#!/bin/sh\necho \"$@\" >> \"$DOCKER_LOG\"\n{script}"),
+    );
+    world.edit(
+        "reprobit.toml",
+        &project(
+            "runner = \"docker\"\nruns = \"linux-x86_64\"",
+            &format!("{COPY}\ntimeout = 20"),
+            "",
+        ),
+    );
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let run = world.rbit_env(
+        &[("PATH", &path), ("DOCKER_LOG", &log.to_string_lossy())],
+        &["build"],
+    );
+    let calls = fs::read_to_string(&log).expect("docker was called");
+    (run, calls.lines().map(str::to_owned).collect())
+}
+
+/// The container names a client was asked to `run`, in order.
+fn run_names(calls: &[String]) -> Vec<String> {
+    calls
+        .iter()
+        .filter(|line| line.starts_with("run "))
+        .map(|line| {
+            let words: Vec<&str> = line.split(' ').collect();
+            let at = words.iter().position(|word| *word == "--name");
+            words[at.expect("a --name") + 1].to_owned()
+        })
+        .collect()
+}
+
+/// BUILD-9: a client that exits 125 on both runs fails the step after exactly
+/// two runs, under two names.
+#[test]
+fn build_9_a_container_that_vanishes_twice_fails_the_step() {
+    let (run, calls) = docker_build("case \"$1\" in run) exit 125;; esac\nexit 0\n");
+    let names = run_names(&calls);
+    assert_eq!(names.len(), 2, "{calls:?}");
+    assert_ne!(names[0], names[1]);
+    assert_eq!(run.code, 2, "{}\n{}", run.json, run.stderr);
+    let error = run.json["error"].as_str().expect("error text");
+    assert!(error.contains("compile.main"), "{error}");
+    assert!(error.contains(&names[1]), "{error}");
+}
+
+/// BUILD-9: a client that exits 125 once is run again, and that run's
+/// success is the step's.
+#[test]
+fn build_9_a_container_that_vanishes_once_is_retried() {
+    let (run, calls) = docker_build(
+        "case \"$1\" in run) if [ ! -e \"$DOCKER_LOG.seen\" ]; then : > \"$DOCKER_LOG.seen\"; exit 125; fi;; esac\nexit 0\n",
+    );
+    assert_eq!(run_names(&calls).len(), 2, "{calls:?}");
+    let error = run.json["error"].as_str().unwrap_or_default();
+    assert!(!error.contains("vanished"), "{error}");
+}
+
+/// BUILD-9: only status 125 means a vanished container; any other failure
+/// of the client is the step's own and is not retried.
+#[test]
+fn build_9_other_client_failures_are_not_retried() {
+    for status in [1, 126, 137] {
+        let (run, calls) = docker_build(&format!(
+            "case \"$1\" in run) exit {status};; esac\nexit 0\n"
+        ));
+        assert_eq!(run_names(&calls).len(), 1, "status {status}: {calls:?}");
+        assert_eq!(run.code, 2, "{}\n{}", run.json, run.stderr);
+    }
+}
+
 /// BUILD-3: a second build waits for the first instead of sharing its stage.
 #[test]
 fn build_3_one_build_at_a_time_per_project() {

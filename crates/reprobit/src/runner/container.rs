@@ -28,6 +28,10 @@ RUN wineboot --init >/dev/null 2>&1 && wineserver -w && test -f /wine/system.reg
 const LINUX_IMAGE: &str =
     "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e";
 
+/// The exit status Docker documents for an error in the daemon itself, such as
+/// a container it could not keep.
+const DAEMON_ERROR: i32 = 125;
+
 /// One container run: the CLI, what it emulates, and the name it runs under.
 pub(super) struct Container<'a> {
     pub(super) cli: &'a Path,
@@ -44,19 +48,46 @@ impl Stage {
     /// crosses a bind mount. Returns `None` when it ran past `limit`; the
     /// container named `name` is then killed too, since killing the client
     /// alone leaves it running.
+    ///
+    /// A client that exits [`DAEMON_ERROR`] lost its container to the daemon,
+    /// so `again` builds the same run under a new name and it runs once more
+    /// within what is left of `limit`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the stage cannot be archived or unpacked, or when the
+    /// client exits [`DAEMON_ERROR`] on both runs of step `id`.
     pub(super) fn contained(
         &self,
+        id: &str,
         container: &Container<'_>,
         command: Command,
+        again: impl FnOnce(&Container<'_>) -> Command,
         limit: Duration,
     ) -> Result<Option<Output>> {
+        let started = Instant::now();
         let mut stage = tar::Builder::new(Vec::new());
         stage.append_dir_all(".", &self.root)?;
         let stage = stage.into_inner()?;
-        let Some(mut output) = child::run(command, Some(stage), limit)? else {
-            best_effort(Command::new(container.cli).args(["kill", &container.name]));
+        let Some(mut output) = attempt(container, command, &stage, limit)? else {
             return Ok(None);
         };
+        if output.status.code() == Some(DAEMON_ERROR) {
+            let retry = Container {
+                name: name(),
+                ..*container
+            };
+            let left = limit.saturating_sub(started.elapsed());
+            let Some(second) = attempt(&retry, again(&retry), &stage, left)? else {
+                return Ok(None);
+            };
+            output = second;
+            ensure!(
+                output.status.code() != Some(DAEMON_ERROR),
+                "step {id}: container {} vanished, and so did the retry; the container client exited {DAEMON_ERROR}, a Docker daemon error",
+                retry.name
+            );
+        }
         if !output.stdout.is_empty() {
             tar::Archive::new(output.stdout.as_slice()).unpack(&self.root)?;
         }
@@ -146,6 +177,21 @@ impl Stage {
         command.arg(program).args(args);
         command
     }
+}
+
+/// One run of the container client; `None` when it ran past `limit`, with
+/// the container killed.
+fn attempt(
+    container: &Container<'_>,
+    command: Command,
+    stage: &[u8],
+    limit: Duration,
+) -> Result<Option<Output>> {
+    let output = child::run(command, Some(stage.to_vec()), limit)?;
+    if output.is_none() {
+        best_effort(Command::new(container.cli).args(["kill", &container.name]));
+    }
+    Ok(output)
 }
 
 /// A container name no other run on this machine uses: this process and a

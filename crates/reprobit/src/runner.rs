@@ -267,7 +267,8 @@ impl Stage {
         fs::create_dir_all(&self.logs)?;
         let limit = Duration::from_secs(step.timeout);
         let finished = if let Some(container) = &contained {
-            self.contained(container, command, limit)
+            let again = |c: &Container<'_>| self.docker(c, &from, &program_logical, &args, &env);
+            self.contained(id, container, command, again, limit)
         } else {
             child::run(command, None, limit)
         }
