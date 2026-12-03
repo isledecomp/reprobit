@@ -1,6 +1,6 @@
 //! The in-process add-on path: Lua proposes, Rust certifies. A script's
 //! `propose(built, reference, symbol)` returns argument lists, each a rewrite
-//! as the external protocol spells it. `rbit` runs each through the Rust
+//! or a chain of rewrites in the checker's syntax. `rbit` runs each through the Rust
 //! checker for its kind (`reprobit_check::rewrite`) and applies only the ones
 //! it accepts; a refused one is reported with the checker's reason and never
 //! applied. A script cannot grade its own work: of what it returns, only each
