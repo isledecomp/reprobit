@@ -16,7 +16,7 @@ fn demangle(symbol: &str) -> Value {
 
 /// DEMANGLE-1
 #[test]
-fn demangle_1_a_const_method_names_its_nested_class() {
+fn demangle_1_const_method_names_its_nested_class() {
     let entry = demangle("what__Q23std9exceptionCFv");
     assert_eq!(entry["scheme"], "codewarrior");
     assert_eq!(entry["demangled"], "std::exception::what(void) const");
@@ -28,7 +28,7 @@ fn demangle_1_a_const_method_names_its_nested_class() {
 
 /// DEMANGLE-1
 #[test]
-fn demangle_1_a_method_without_the_const_marker_is_not_const() {
+fn demangle_1_method_without_const_marker_is_not_const() {
     let entry = demangle("Execute__5RavenFv");
     assert_eq!(entry["demangled"], "Raven::Execute(void)");
     assert_eq!(entry["class"], "Raven");
@@ -124,7 +124,7 @@ fn demangle_1_constructors_destructors_and_operators_are_named() {
 
 /// DEMANGLE-1
 #[test]
-fn demangle_1_a_vtable_and_a_static_member_are_data_not_functions() {
+fn demangle_1_vtable_and_static_member_are_data_not_functions() {
     let vtable = demangle("__vt__6Player");
     assert_eq!(vtable["scheme"], "codewarrior");
     assert_eq!(vtable["class"], "Player");
@@ -141,7 +141,7 @@ fn demangle_1_a_vtable_and_a_static_member_are_data_not_functions() {
 
 /// DEMANGLE-2
 #[test]
-fn demangle_2_a_public_virtual_member_is_virtual() {
+fn demangle_2_public_virtual_member_is_virtual() {
     let entry = demangle("?F@Base@@UAEXXZ");
     assert_eq!(entry["scheme"], "msvc");
     assert_eq!(entry["class"], "Base");
@@ -154,7 +154,7 @@ fn demangle_2_a_public_virtual_member_is_virtual() {
 
 /// DEMANGLE-2
 #[test]
-fn demangle_2_const_and_static_come_from_the_member_encoding() {
+fn demangle_2_const_and_static_come_from_member_encoding() {
     let konst = demangle("?g@Base@@QBEHXZ");
     assert_eq!(konst["const"], true);
     assert_eq!(konst["virtual"], false);
@@ -168,7 +168,7 @@ fn demangle_2_const_and_static_come_from_the_member_encoding() {
 
 /// DEMANGLE-3
 #[test]
-fn demangle_3_an_itanium_const_method_has_class_method_and_params() {
+fn demangle_3_itanium_const_method_has_class_method_and_params() {
     let entry = demangle("_ZNK3foo3barEi");
     assert_eq!(entry["scheme"], "itanium");
     assert_eq!(entry["demangled"], "foo::bar(int) const");
@@ -190,7 +190,7 @@ fn demangle_3_itanium_leaves_virtual_and_static_unknown() {
 
 /// DEMANGLE-3
 #[test]
-fn demangle_3_template_arguments_do_not_split_the_parameters() {
+fn demangle_3_template_arguments_do_not_split_parameters() {
     let entry = demangle("_ZN3foo3barESt6vectorIiSaIiEEi");
     assert_eq!(entry["method"], "bar");
     assert_eq!(
@@ -201,7 +201,7 @@ fn demangle_3_template_arguments_do_not_split_the_parameters() {
 
 /// DEMANGLE-4
 #[test]
-fn demangle_4_a_plain_c_name_is_not_mangled_and_not_an_error() {
+fn demangle_4_plain_c_name_is_not_mangled_and_not_error() {
     let world = World::new();
     let run = world.rbit(&["demangle", "main"]);
     let entry = &succeeds(&run)[0];
@@ -214,7 +214,7 @@ fn demangle_4_a_plain_c_name_is_not_mangled_and_not_an_error() {
 
 /// DEMANGLE-4
 #[test]
-fn demangle_4_symbols_are_reported_in_the_order_given() {
+fn demangle_4_symbols_are_reported_in_order_given() {
     let world = World::new();
     let run = world.rbit(&["demangle", "main", "__nw__FUi", "_start"]);
     let list = succeeds(&run).as_array().expect("an array");
@@ -260,7 +260,7 @@ fn demangle_5_every_entry_carries_every_key() {
 
 /// DEMANGLE-5
 #[test]
-fn demangle_5_a_flag_the_scheme_does_not_encode_is_null_not_false() {
+fn demangle_5_flag_scheme_does_not_encode_is_null_not_false() {
     let entry = demangle("__nw__FUi");
     assert_eq!(entry["const"], Value::Null);
     assert_eq!(entry["static"], Value::Null);

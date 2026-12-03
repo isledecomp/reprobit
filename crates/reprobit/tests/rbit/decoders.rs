@@ -350,7 +350,7 @@ fn decode_1_distance_weighs_edits_on_every_architecture() {
 
 /// DECODE-2
 #[test]
-fn decode_2_a_thumb_function_starts_at_its_even_address() {
+fn decode_2_thumb_function_starts_at_its_even_address() {
     let world = World::new();
     let thumb = &TARGETS[4];
     let reference = object_of(thumb, &[("f", &[thumb.base, thumb.base, thumb.ret])]);
@@ -364,7 +364,7 @@ fn decode_2_a_thumb_function_starts_at_its_even_address() {
 
 /// DECODE-3
 #[test]
-fn decode_3_a_claim_shows_each_architectures_assembly() {
+fn decode_3_claim_shows_each_architectures_assembly() {
     for target in &TARGETS {
         let reference = object_of(target, &[("f", &[target.base, target.ret])]);
         let world = unit_world(&reference, &object_of(target, &[("f", &[target.ret])]));
@@ -404,7 +404,7 @@ fn near_pair(target: &Target) -> (Vec<u8>, Vec<u8>) {
 }
 
 #[test]
-fn decode_4_triage_counts_a_near_miss_on_every_architecture() {
+fn decode_4_triage_counts_near_miss_on_every_architecture() {
     for target in &TARGETS {
         let (reference, built) = near_pair(target);
         let world = unit_world(&reference, &built);
@@ -425,7 +425,7 @@ fn decode_4_triage_counts_a_near_miss_on_every_architecture() {
 /// Unix only, like the `permute` tests: the fake permuter is a shell script.
 #[cfg(unix)]
 #[test]
-fn decode_4_the_permute_gate_passes_a_near_miss_on_every_architecture() {
+fn decode_4_permute_gate_passes_near_miss_on_every_architecture() {
     for target in &TARGETS {
         let (reference, built) = near_pair(target);
         let world = permute_world_of(&reference, &built);
@@ -452,7 +452,7 @@ fn call_object(opcode: u8, field: [u8; 2], target: &str) -> Vec<u8> {
 
 /// DECODE-5
 #[test]
-fn decode_5_an_omf_object_grades_each_public_function_of_its_code_segment() {
+fn decode_5_omf_object_grades_each_public_function_of_its_code_segment() {
     let world = World::new();
     let both = |change: &[u8]| {
         omf_object(
@@ -477,7 +477,7 @@ fn decode_5_an_omf_object_grades_each_public_function_of_its_code_segment() {
 
 /// DECODE-6
 #[test]
-fn decode_6_a_fixup_masks_its_field_and_a_changed_instruction_is_a_difference() {
+fn decode_6_fixup_masks_its_field_and_changed_instruction_is_difference() {
     let world = World::new();
     let reference = call_object(0xe8, [0x00, 0x00], "_g");
 
@@ -494,7 +494,7 @@ fn decode_6_a_fixup_masks_its_field_and_a_changed_instruction_is_a_difference() 
 
 /// DECODE-7
 #[test]
-fn decode_7_a_truncated_omf_object_fails_and_grades_nothing() {
+fn decode_7_truncated_omf_object_fails_and_grades_nothing() {
     let world = World::new();
     let whole = call_object(0xe8, [0, 0], "_g");
     fs::write(

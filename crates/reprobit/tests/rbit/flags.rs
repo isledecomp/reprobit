@@ -53,7 +53,7 @@ fn sweep(world: &World, extra: &[&str]) -> Run {
 
 /// FLAGS-1: adding the one flag the function needs is found.
 #[test]
-fn flags_1_an_added_flag_is_found() {
+fn flags_1_added_flag_is_found() {
     let world = needs_o2();
 
     let run = sweep(&world, &["--flag", "-O1", "--flag", "-O2"]);
@@ -66,7 +66,7 @@ fn flags_1_an_added_flag_is_found() {
 
 /// FLAGS-1: removing the one flag that spoils the function is found, before any addition.
 #[test]
-fn flags_1_a_removed_flag_is_found() {
+fn flags_1_removed_flag_is_found() {
     let world = flags_world(&["-g"], SAVES_EDI_FIRST, SAVES_EDI_FIRST, SAVES_ESI_FIRST);
 
     let run = sweep(&world, &["--flag", "-O1"]);
@@ -81,7 +81,7 @@ fn flags_1_a_removed_flag_is_found() {
 
 /// FLAGS-2: the sweep stops on its budget, a stall and its timeout, each typed.
 #[test]
-fn flags_2_the_sweep_stops_on_its_limits() {
+fn flags_2_sweep_stops_on_its_limits() {
     let world = needs_o2();
     let candidates = ["--flag", "-O1", "--flag", "-O3", "--flag", "-O2"];
     let stopped = |extra: &[&str], tried: u64, stop: &str| {

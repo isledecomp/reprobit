@@ -10,7 +10,7 @@ fn load(source: &str) -> Script {
 }
 
 #[test]
-fn addon_1_a_script_returns_its_proposals_as_json() {
+fn addon_1_script_returns_its_proposals_as_json() {
     let script = load("function propose(symbol) return { { 'schedule', symbol } } end");
 
     let value = script.call("propose", "_f").expect("propose runs");
@@ -19,7 +19,7 @@ fn addon_1_a_script_returns_its_proposals_as_json() {
 }
 
 #[test]
-fn addon_2_the_sandbox_has_no_way_out() {
+fn addon_2_sandbox_has_no_way_out() {
     let script = load(
         "function probe()
            return { io = io == nil, os = os == nil, debug = debug == nil,
@@ -56,7 +56,7 @@ fn bytecode() -> Vec<u8> {
 }
 
 #[test]
-fn addon_2_a_precompiled_chunk_is_refused() {
+fn addon_2_precompiled_chunk_is_refused() {
     let chunk = bytecode();
 
     let loaded = Script::load(&chunk, "bytecode.lua", Limits::default());
@@ -65,7 +65,7 @@ fn addon_2_a_precompiled_chunk_is_refused() {
 }
 
 #[test]
-fn addon_3_an_endless_loop_stops_on_its_budget() {
+fn addon_3_endless_loop_stops_on_its_budget() {
     let script = load("function spin() while true do end end");
     script.set_limits(Limits {
         instructions: 10_000,
@@ -76,7 +76,7 @@ fn addon_3_an_endless_loop_stops_on_its_budget() {
 }
 
 #[test]
-fn addon_3_a_raised_budget_still_stops_on_the_timeout() {
+fn addon_3_raised_budget_still_stops_on_timeout() {
     let script = load("function spin() while true do end end");
     script.set_limits(Limits {
         instructions: u64::MAX,
@@ -88,7 +88,7 @@ fn addon_3_a_raised_budget_still_stops_on_the_timeout() {
 }
 
 #[test]
-fn addon_3_pcall_cannot_swallow_a_stop() {
+fn addon_3_pcall_cannot_swallow_stop() {
     let script =
         load("function spin() while true do pcall(function() while true do end end) end end");
     script.set_limits(Limits {
@@ -100,7 +100,7 @@ fn addon_3_pcall_cannot_swallow_a_stop() {
 }
 
 #[test]
-fn addon_3_a_large_allocation_stops_on_the_memory_limit() {
+fn addon_3_large_allocation_stops_on_memory_limit() {
     let script = load("function grow() return string.rep('x', 64 * 1024 * 1024) end");
     script.set_limits(Limits {
         memory: 4 << 20,
@@ -111,7 +111,7 @@ fn addon_3_a_large_allocation_stops_on_the_memory_limit() {
 }
 
 #[test]
-fn addon_3_a_script_error_is_a_failure_not_a_stop() {
+fn addon_3_script_error_is_failure_not_stop() {
     let script = load("function fail() error('no') end");
 
     let halt = script.call("fail", ()).expect_err("fails");

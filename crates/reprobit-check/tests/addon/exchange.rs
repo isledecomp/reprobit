@@ -40,7 +40,7 @@ fn minimum(dir: &Path, name: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn a_compare_turns_around_with_its_branch_mirrored() {
+fn compare_turns_around_with_its_branch_mirrored() {
     let dir = tempfile::tempdir().unwrap();
     let path = minimum(dir.path(), "f.obj");
     let output = exchange(&path, "2");
@@ -76,7 +76,7 @@ fn a_compare_turns_around_with_its_branch_mirrored() {
 }
 
 #[test]
-fn a_compare_keeps_its_order_when_a_later_instruction_reads_its_carry() {
+fn compare_keeps_its_order_when_later_instruction_reads_its_carry() {
     let dir = tempfile::tempdir().unwrap();
     // `jl +3` over `adc eax, 0`, which reads the carry the compare set.
     let path = object(
@@ -101,7 +101,7 @@ fn a_compare_keeps_its_order_when_a_later_instruction_reads_its_carry() {
 }
 
 #[test]
-fn a_branch_on_the_sign_has_no_mirror() {
+fn branch_on_sign_has_no_mirror() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -116,7 +116,7 @@ fn a_branch_on_the_sign_has_no_mirror() {
 }
 
 #[test]
-fn an_x87_load_and_product_trade_operands() {
+fn x87_load_and_product_trade_operands() {
     let dir = tempfile::tempdir().unwrap();
     // `fld dword [esp+4]`, `fmul dword [esp+8]`.
     let path = object(
@@ -135,7 +135,7 @@ fn an_x87_load_and_product_trade_operands() {
 }
 
 #[test]
-fn an_x87_pair_keeps_its_operands_when_a_branch_enters_between_them() {
+fn x87_pair_keeps_its_operands_when_branch_enters_between_them() {
     let dir = tempfile::tempdir().unwrap();
     // `test eax, eax`, `je +4` to `fadd dword [eax]` after `fld dword [esp+4]`,
     // whose start moves when the operands, of different lengths, trade places.
@@ -184,7 +184,7 @@ fn parts(code: &[Vec<u8>]) -> Vec<&[u8]> {
 }
 
 #[test]
-fn an_equality_test_loads_either_slot() {
+fn equality_test_loads_either_slot() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -199,7 +199,7 @@ fn an_equality_test_loads_either_slot() {
 }
 
 #[test]
-fn an_equality_test_keeps_its_slots_when_the_loaded_value_is_returned() {
+fn equality_test_keeps_its_slots_when_loaded_value_is_returned() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -218,7 +218,7 @@ fn an_equality_test_keeps_its_slots_when_the_loaded_value_is_returned() {
 }
 
 #[test]
-fn propose_finds_the_mirrored_compare() {
+fn propose_finds_mirrored_compare() {
     let dir = tempfile::tempdir().unwrap();
     let built = minimum(dir.path(), "built.obj");
     let reference = object(
@@ -254,7 +254,7 @@ fn propose_finds_the_mirrored_compare() {
 }
 
 #[test]
-fn propose_chains_a_mirror_with_a_rename() {
+fn propose_chains_mirror_with_rename() {
     let dir = tempfile::tempdir().unwrap();
     let clear_edx: &[u8] = &[0xba, 0, 0, 0, 0];
     let built = object(
@@ -312,7 +312,7 @@ fn propose_chains_a_mirror_with_a_rename() {
 }
 
 #[test]
-fn a_chain_writes_nothing_when_a_later_rewrite_fails() {
+fn chain_writes_nothing_when_later_rewrite_fails() {
     let dir = tempfile::tempdir().unwrap();
     let path = minimum(dir.path(), "f.obj");
     let before = std::fs::read(&path).unwrap();

@@ -212,7 +212,7 @@ fn succeeds(run: &Run) -> &Value {
 }
 
 #[test]
-fn installed_tools_live_under_the_home_and_can_be_removed() {
+fn installed_tools_live_under_home_and_can_be_removed() {
     let world = World::new();
     let installed = succeeds(&world.rbit(&["tool", "install", "fake-cc"]))[0]["path"]
         .as_str()
@@ -236,7 +236,7 @@ fn installed_tools_live_under_the_home_and_can_be_removed() {
 }
 
 #[test]
-fn a_command_nested_in_an_app_bundle_is_found_by_its_name() {
+fn command_nested_in_app_bundle_is_found_by_its_name() {
     let world = World::new();
     let catalog = world.temp.path().join("catalog.toml");
     let text = fs::read_to_string(&catalog).expect("catalog");
@@ -259,7 +259,7 @@ fn a_command_nested_in_an_app_bundle_is_found_by_its_name() {
 }
 
 #[test]
-fn a_download_with_the_wrong_digest_is_refused() {
+fn download_with_wrong_digest_is_refused() {
     let world = World::with_pin(Some(&"0".repeat(64)));
     let run = world.rbit(&["tool", "install", "fake-cc"]);
     assert_eq!(run.code, 2);
@@ -277,7 +277,7 @@ fn a_download_with_the_wrong_digest_is_refused() {
 }
 
 #[test]
-fn the_catalog_lists_and_describes_tools() {
+fn catalog_lists_and_describes_tools() {
     let world = World::new();
     let listed = succeeds(&world.rbit(&["tool", "list", "copies its input"])).clone();
     assert_eq!(listed.as_array().map(Vec::len), Some(1));
@@ -296,7 +296,7 @@ fn the_catalog_lists_and_describes_tools() {
 }
 
 #[test]
-fn init_writes_a_project_and_ignores_its_state() {
+fn init_writes_project_and_ignores_its_state() {
     let world = World::new();
     let fresh = world.temp.path().join("fresh");
     let dir = fresh.to_string_lossy().into_owned();
@@ -315,7 +315,7 @@ fn init_writes_a_project_and_ignores_its_state() {
 }
 
 #[test]
-fn status_names_the_next_step_until_verification_passes() {
+fn status_names_next_step_until_verification_passes() {
     let world = World::new();
     let before = world.rbit(&["status"]);
     assert_eq!(before.code, 1);
@@ -335,7 +335,7 @@ fn status_names_the_next_step_until_verification_passes() {
 }
 
 #[test]
-fn verify_passes_on_a_match_and_reports_where_a_mismatch_is() {
+fn verify_passes_on_match_and_reports_where_mismatch_is() {
     let world = World::new();
     succeeds(&world.rbit(&["setup"]));
     let passed = succeeds(&world.rbit(&["verify"])).clone();
@@ -355,7 +355,7 @@ fn verify_passes_on_a_match_and_reports_where_a_mismatch_is() {
 }
 
 #[test]
-fn verify_fails_when_the_project_declares_no_target() {
+fn verify_fails_when_project_declares_no_target() {
     let world = World::new();
     let without_target = PROJECT.split("[[target]]").next().expect("project text");
     world.edit("reprobit.toml", without_target);
@@ -366,7 +366,7 @@ fn verify_fails_when_the_project_declares_no_target() {
 }
 
 #[test]
-fn a_project_that_repeats_a_target_id_is_rejected() {
+fn project_that_repeats_target_id_is_rejected() {
     let world = World::new();
     let target = PROJECT.split_once("[[target]]").expect("project target").1;
     let target = target.split("\n[").next().expect("target table");
@@ -378,7 +378,7 @@ fn a_project_that_repeats_a_target_id_is_rejected() {
 
 /// Windows editors save UTF-8 with a byte order mark (rust-anything #1022).
 #[test]
-fn a_project_file_with_a_byte_order_mark_verifies() {
+fn project_file_with_byte_order_mark_verifies() {
     let world = World::new();
     world.edit("reprobit.toml", &format!("\u{feff}{PROJECT}"));
     succeeds(&world.rbit(&["setup"]));
@@ -387,7 +387,7 @@ fn a_project_file_with_a_byte_order_mark_verifies() {
 }
 
 #[test]
-fn verify_fails_when_the_reference_is_missing() {
+fn verify_fails_when_reference_is_missing() {
     let world = World::new();
     succeeds(&world.rbit(&["setup"]));
     fs::remove_file(world.project().join("reference/app.bin")).expect("remove reference");
@@ -402,7 +402,7 @@ fn verify_fails_when_the_reference_is_missing() {
 }
 
 #[test]
-fn build_reuses_unchanged_steps_and_diff_compares_the_last_build() {
+fn build_reuses_unchanged_steps_and_diff_compares_last_build() {
     let world = World::new();
     succeeds(&world.rbit(&["setup"]));
     assert_eq!(
@@ -426,7 +426,7 @@ fn build_reuses_unchanged_steps_and_diff_compares_the_last_build() {
 }
 
 #[test]
-fn repair_drops_a_prelude_only_when_the_build_still_matches() {
+fn repair_drops_prelude_only_when_build_still_matches() {
     let world = World::new();
     let project = fs::read_to_string(world.project().join("reprobit.toml")).expect("project");
     let with_prelude = project.replace(
@@ -460,7 +460,7 @@ fn powerpc_image(uuid: u8) -> Vec<u8> {
 }
 
 #[test]
-fn build_id_normalization_ignores_only_the_link_identity() {
+fn build_id_normalization_ignores_only_link_identity() {
     let world = World::new();
     fs::write(world.project().join("main.c"), powerpc_image(1)).expect("built image");
     fs::write(world.project().join("reference/app.bin"), powerpc_image(2)).expect("reference");
@@ -495,7 +495,7 @@ fn pe_image(timestamp: u32) -> Vec<u8> {
 }
 
 #[test]
-fn a_stamped_link_time_makes_the_artifact_itself_match() {
+fn stamped_link_time_makes_artifact_itself_match() {
     let world = World::new();
     fs::write(world.project().join("main.c"), pe_image(1)).expect("built image");
     fs::write(
@@ -524,7 +524,7 @@ fn a_stamped_link_time_makes_the_artifact_itself_match() {
 }
 
 #[test]
-fn steps_imported_from_a_compilation_database_build_and_verify() {
+fn steps_imported_from_compilation_database_build_and_verify() {
     let world = World::new();
     let root = world.project().canonicalize().expect("root");
     let database = json!([{
@@ -559,7 +559,7 @@ fn steps_imported_from_a_compilation_database_build_and_verify() {
 }
 
 #[test]
-fn a_compiler_that_changed_since_setup_is_refused() {
+fn compiler_that_changed_since_setup_is_refused() {
     let world = World::new();
     succeeds(&world.rbit(&["setup"]));
     assert!(
@@ -584,7 +584,7 @@ fn a_compiler_that_changed_since_setup_is_refused() {
 }
 
 #[test]
-fn a_step_may_not_read_a_reference() {
+fn step_may_not_read_reference() {
     let world = World::new();
     world.edit(
         "reprobit.toml",
@@ -606,7 +606,7 @@ fn a_step_may_not_read_a_reference() {
 }
 
 #[test]
-fn a_reference_that_does_not_match_its_pin_is_reported() {
+fn reference_that_does_not_match_its_pin_is_reported() {
     let world = World::new();
     world.edit(
         "reprobit.toml",
@@ -632,7 +632,7 @@ fn a_reference_that_does_not_match_its_pin_is_reported() {
 }
 
 #[test]
-fn the_published_schemas_are_the_ones_rbit_reads() {
+fn published_schemas_are_ones_rbit_reads() {
     let world = World::new();
     let published = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
     for name in ["project", "catalog"] {
@@ -658,7 +658,7 @@ fn names(run: &Run, key: &str) -> Vec<String> {
 }
 
 #[test]
-fn gc_frees_what_can_be_refetched_or_rebuilt_and_keeps_the_rest() {
+fn gc_frees_what_can_be_refetched_or_rebuilt_and_keeps_rest() {
     // Arrange: an install the catalog has since moved past, its successor, and a verified build.
     let world = World::new();
     succeeds(&world.rbit(&["tool", "install", "fake-cc"]));
@@ -689,7 +689,7 @@ fn gc_frees_what_can_be_refetched_or_rebuilt_and_keeps_the_rest() {
 }
 
 #[test]
-fn gc_drops_step_cache_entries_idle_longer_than_the_kept_days() {
+fn gc_drops_step_cache_entries_idle_longer_than_kept_days() {
     // Arrange: one cached step, used once since it was written.
     let world = World::new();
     succeeds(&world.rbit(&["setup"]));

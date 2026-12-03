@@ -18,7 +18,7 @@ fn entry<'run>(run: &'run Run, name: &str) -> &'run Value {
 }
 
 #[test]
-fn score_12_a_function_names_its_matched_twin() {
+fn score_12_function_names_its_matched_twin() {
     let world = World::new();
     let reference = object(&[
         ("_done", LOAD, Some("_a")),
@@ -40,7 +40,7 @@ fn score_12_a_function_names_its_matched_twin() {
 }
 
 #[test]
-fn score_12_a_project_twin_names_its_unit() {
+fn score_12_project_twin_names_its_unit() {
     let world = unit_world(
         &object(&[("_kept", ZERO, None), ("_dup", ZERO, None)]),
         &object(&[("_kept", ZERO, None)]),

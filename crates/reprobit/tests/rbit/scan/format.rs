@@ -33,7 +33,7 @@ fn r5900_elf() -> Vec<u8> {
 }
 
 #[test]
-fn scan_7_an_r5900_elf_is_ps2_and_type_0xff80_is_an_irx() {
+fn scan_7_r5900_elf_is_ps2_and_type_0xff80_is_irx() {
     let mut bytes = r5900_elf();
 
     let found = format(&bytes);
@@ -49,7 +49,7 @@ fn scan_7_an_r5900_elf_is_ps2_and_type_0xff80_is_an_irx() {
 }
 
 #[test]
-fn scan_7_a_dol_lists_its_text_section_and_entry() {
+fn scan_7_dol_lists_its_text_section_and_entry() {
     let mut dol = vec![0; 0x120];
     be32(&mut dol, 0x00, 0x100);
     be32(&mut dol, 0x48, 0x8000_3100);
@@ -70,7 +70,7 @@ fn scan_7_a_dol_lists_its_text_section_and_entry() {
 }
 
 #[test]
-fn scan_7_a_rel_lists_the_sections_that_have_bytes() {
+fn scan_7_rel_lists_sections_that_have_bytes() {
     let mut rel = vec![0; 0x60];
     be32(&mut rel, 0x00, 7);
     be32(&mut rel, 0x0c, 2);
@@ -91,7 +91,7 @@ fn scan_7_a_rel_lists_the_sections_that_have_bytes() {
 }
 
 #[test]
-fn scan_7_an_n64_rom_reads_the_same_in_z64_and_v64_order() {
+fn scan_7_n64_rom_reads_same_in_z64_and_v64_order() {
     let mut z64 = vec![0; 0x1000];
     put(&mut z64, 0, &[0x80, 0x37, 0x12, 0x40]);
     be32(&mut z64, 0x08, 0x8000_0400);
@@ -126,7 +126,7 @@ fn crc16(bytes: &[u8]) -> u16 {
 }
 
 #[test]
-fn scan_7_a_ds_rom_lists_arm9_arm7_and_its_overlays() {
+fn scan_7_ds_rom_lists_arm9_arm7_and_its_overlays() {
     let mut rom = vec![0; 0x280];
     put(&mut rom, 0, b"TESTGAME");
     // ARM9 at 0x200, ARM7 at 0x220, each 0x20 bytes.
@@ -174,7 +174,7 @@ fn scan_7_a_ds_rom_lists_arm9_arm7_and_its_overlays() {
 }
 
 #[test]
-fn scan_7_pe_coff_and_macho_name_their_platform_where_the_bytes_show_one() {
+fn scan_7_pe_coff_and_macho_name_their_platform_where_bytes_show_one() {
     let object = |format, architecture| {
         let mut file = write::Object::new(format, architecture, Endianness::Little);
         let text = file.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
@@ -201,6 +201,6 @@ fn scan_7_pe_coff_and_macho_name_their_platform_where_the_bytes_show_one() {
 }
 
 #[test]
-fn scan_7_a_file_in_no_known_format_has_no_format() {
+fn scan_7_file_in_no_known_format_has_no_format() {
     assert_eq!(format(&[0; 0x400]), Value::Null);
 }

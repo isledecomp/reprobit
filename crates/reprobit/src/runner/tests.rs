@@ -42,7 +42,7 @@ fn docker_is_ready_only_when_its_daemon_answers() {
 }
 
 #[test]
-fn runners_without_a_daemon_are_ready() {
+fn runners_without_daemon_are_ready() {
     Mode::Host.ready().expect("host needs no daemon");
 }
 
@@ -57,7 +57,7 @@ fn paths(source: &str, build: &str, toolchain: &str, temp: &str) -> Paths {
 
 /// BUILD-24: staging sources keeps a build root that lies inside the source root.
 #[test]
-fn build_24_a_build_root_inside_the_source_root_survives_staging() {
+fn build_24_build_root_inside_source_root_survives_staging() {
     let directory = tempfile::tempdir().expect("temp dir");
     let project = directory.path().join("project");
     fs::create_dir_all(&project).expect("project dir");

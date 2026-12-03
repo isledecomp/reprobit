@@ -1,13 +1,13 @@
 use super::{cpio, deb, pkg};
 
 #[test]
-fn deb_needs_an_ar_archive() {
+fn deb_needs_ar_archive() {
     let error = deb::data_tar(b"not an archive").expect_err("not ar");
     assert_eq!(error.to_string(), "not an ar archive");
 }
 
 #[test]
-fn deb_member_past_the_end_fails() {
+fn deb_member_past_end_fails() {
     let mut bytes = b"!<arch>\n".to_vec();
     bytes.extend(
         format!(
@@ -61,13 +61,13 @@ fn cpio_reads_newc() {
 }
 
 #[test]
-fn cpio_rejects_an_unknown_header() {
+fn cpio_rejects_unknown_header() {
     let error = cpio::entries(b"garbage").expect_err("no magic");
     assert!(error.to_string().contains("no cpio header"), "{error}");
 }
 
 #[test]
-fn pkg_needs_a_xar_archive() {
+fn pkg_needs_xar_archive() {
     let error = pkg::payloads(&[0; 40]).expect_err("not xar");
     assert_eq!(error.to_string(), "not a xar archive");
 }

@@ -45,7 +45,7 @@ fn split_cuts_at_top_level_commas_only() {
 }
 
 #[test]
-fn open_before_finds_the_matching_bracket() {
+fn open_before_finds_matching_bracket() {
     let masked = "x((a)(b))";
 
     assert_eq!(open_before(masked, 8), Some(1));
@@ -70,7 +70,7 @@ fn survey_reads_only_mangled_extern_c_declarations() {
 }
 
 #[test]
-fn survey_names_the_kind_of_each_form_and_why_some_stay() {
+fn survey_names_kind_of_each_form_and_why_some_stay() {
     let files = texts(&[(
         "a.cpp",
         "extern \"C\" void* __nw__FUi(unsigned);\nextern \"C\" void* __nwa__FUi(unsigned);\nextern \"C\" void* __ct__7PhysicsFv(void*);\nextern \"C\" void __dt__6PArrayFv(void*, int);\nextern \"C\" int Count__6PArrayFv(void*);\nextern \"C\" int Make__6PArrayFv(void);\nextern \"C\" void __dl__FPv(void*);\nextern \"C\" void* __nw__Q23std3FooFUi(unsigned);\nextern \"C\" int Run__Q23std3FooFv(void*);\n",
@@ -116,7 +116,7 @@ fn calls_lists_each_call_with_its_line_and_counts_other_uses() {
 }
 
 #[test]
-fn declared_tells_a_definition_from_a_forward_declaration_and_an_enum() {
+fn declared_tells_definition_from_forward_declaration_and_enum() {
     let files = texts(&[
         (
             "a.h",
@@ -134,7 +134,7 @@ fn declared_tells_a_definition_from_a_forward_declaration_and_an_enum() {
 }
 
 #[test]
-fn a_method_call_becomes_a_cast_arrow_call_and_the_class_gains_the_declaration() {
+fn method_call_becomes_cast_arrow_call_and_class_gains_declaration() {
     let files = texts(&[
         ("a.h", ARRAY),
         (
@@ -161,7 +161,7 @@ fn a_method_call_becomes_a_cast_arrow_call_and_the_class_gains_the_declaration()
 }
 
 #[test]
-fn a_const_method_keeps_const_on_the_pointer_and_the_declaration() {
+fn const_method_keeps_const_on_pointer_and_declaration() {
     let files = texts(&[
         ("a.h", ARRAY),
         (
@@ -181,7 +181,7 @@ fn a_const_method_keeps_const_on_the_pointer_and_the_declaration() {
 }
 
 #[test]
-fn a_method_the_class_already_declares_is_not_declared_twice() {
+fn method_class_already_declares_is_not_declared_twice() {
     let files = texts(&[
         ("a.h", "class PArray {\npublic:\n    void Add(void*);\n};\n"),
         (
@@ -197,7 +197,7 @@ fn a_method_the_class_already_declares_is_not_declared_twice() {
 }
 
 #[test]
-fn a_virtual_method_is_called_qualified_so_it_stays_a_direct_call() {
+fn virtual_method_is_called_qualified_so_it_stays_direct_call() {
     let files = texts(&[
         (
             "a.h",
@@ -215,7 +215,7 @@ fn a_virtual_method_is_called_qualified_so_it_stays_a_direct_call() {
 }
 
 #[test]
-fn declaring_a_method_virtual_in_a_base_is_refused() {
+fn declaring_method_virtual_in_base_is_refused() {
     let files = texts(&[
         (
             "a.h",
@@ -233,7 +233,7 @@ fn declaring_a_method_virtual_in_a_base_is_refused() {
 }
 
 #[test]
-fn a_class_without_a_body_in_the_project_is_refused() {
+fn class_without_body_in_project_is_refused() {
     let forward = texts(&[(
         "a.cpp",
         "class PArray;\nextern \"C\" void Add__6PArrayFPv(void*, void*);\nvoid f(void* p) { Add__6PArrayFPv(p, p); }\n",
@@ -256,7 +256,7 @@ fn a_class_without_a_body_in_the_project_is_refused() {
 }
 
 #[test]
-fn a_use_that_is_not_a_call_is_left() {
+fn use_that_is_not_call_is_left() {
     let files = texts(&[
         ("a.h", ARRAY),
         (
@@ -271,7 +271,7 @@ fn a_use_that_is_not_a_call_is_left() {
 }
 
 #[test]
-fn a_static_method_becomes_a_scoped_call() {
+fn static_method_becomes_scoped_call() {
     let files = texts(&[
         ("a.h", ARRAY),
         (
@@ -296,7 +296,7 @@ fn a_static_method_becomes_a_scoped_call() {
 }
 
 #[test]
-fn a_constructor_over_a_new_call_becomes_new_and_drops_the_cast() {
+fn constructor_over_new_call_becomes_new_and_drops_cast() {
     let files = texts(&[
         ("a.h", "class Physics {\npublic:\n    int x;\n};\n"),
         (
@@ -322,7 +322,7 @@ fn a_constructor_over_a_new_call_becomes_new_and_drops_the_cast() {
 }
 
 #[test]
-fn a_constructor_on_existing_storage_is_refused() {
+fn constructor_on_existing_storage_is_refused() {
     let files = texts(&[
         ("a.h", "class Physics {\npublic:\n    int x;\n};\n"),
         (
@@ -337,7 +337,7 @@ fn a_constructor_on_existing_storage_is_refused() {
 }
 
 #[test]
-fn a_destructor_call_keeps_its_null_test_and_gains_braces() {
+fn destructor_call_keeps_its_null_test_and_gains_braces() {
     let files = texts(&[
         ("a.h", ARRAY),
         (
@@ -354,7 +354,7 @@ fn a_destructor_call_keeps_its_null_test_and_gains_braces() {
 }
 
 #[test]
-fn a_destructor_with_another_flag_or_used_as_a_value_is_refused() {
+fn destructor_with_another_flag_or_used_as_value_is_refused() {
     let files = texts(&[
         ("a.h", ARRAY),
         (
@@ -381,7 +381,7 @@ fn a_destructor_with_another_flag_or_used_as_a_value_is_refused() {
 }
 
 #[test]
-fn an_array_allocation_with_a_known_element_size_becomes_new_array() {
+fn array_allocation_with_known_element_size_becomes_new_array() {
     let files = texts(&[(
         "a.cpp",
         "extern \"C\" void* __nwa__FUi(unsigned);\nvoid f(int n) {\n    char** a = (char**)__nwa__FUi(n * 4);\n    short* b = (short*)__nwa__FUi(2 * (n + 1));\n    Foo* c = (Foo*)__nwa__FUi(n * 12);\n}\n",
@@ -400,7 +400,7 @@ fn an_array_allocation_with_a_known_element_size_becomes_new_array() {
 }
 
 #[test]
-fn static_data_becomes_a_scoped_member_and_the_class_declares_it() {
+fn static_data_becomes_scoped_member_and_class_declares_it() {
     let files = texts(&[
         ("a.h", "class Counter {\npublic:\n    int x;\n};\n"),
         (
@@ -425,7 +425,7 @@ fn static_data_becomes_a_scoped_member_and_the_class_declares_it() {
 }
 
 #[test]
-fn a_declaration_goes_once_nothing_uses_it_and_not_before() {
+fn declaration_goes_once_nothing_uses_it_and_not_before() {
     let used = texts(&[(
         "a.cpp",
         "extern \"C\" void Add__6PArrayFPv(void*, void*);\nvoid f(void* p) { Add__6PArrayFPv(p, p); }\n",
@@ -441,7 +441,7 @@ fn a_declaration_goes_once_nothing_uses_it_and_not_before() {
 }
 
 #[test]
-fn a_header_declaration_stays_while_another_file_uses_it() {
+fn header_declaration_stays_while_another_file_uses_it() {
     let files = texts(&[
         ("a.h", "extern \"C\" void Add__6PArrayFPv(void*, void*);\n"),
         ("a.cpp", "void f(void* p) { Add__6PArrayFPv(p, p); }\n"),

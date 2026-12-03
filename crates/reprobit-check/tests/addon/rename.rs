@@ -59,7 +59,7 @@ fn stderr(output: &crate::Output) -> String {
 }
 
 #[test]
-fn a_value_moves_to_another_register_along_all_its_uses() {
+fn value_moves_to_another_register_along_all_its_uses() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -77,7 +77,7 @@ fn a_value_moves_to_another_register_along_all_its_uses() {
 }
 
 #[test]
-fn a_use_renamed_apart_from_its_definition_is_refused() {
+fn use_renamed_apart_from_its_definition_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -98,7 +98,7 @@ fn a_use_renamed_apart_from_its_definition_is_refused() {
 }
 
 #[test]
-fn a_place_entered_from_outside_starts_with_the_original_values() {
+fn place_entered_from_outside_starts_with_original_values() {
     let dir = tempfile::tempdir().unwrap();
     // Data names `add edx, edx`, so it may run with any `edx` and `ecx`.
     let path = entered(
@@ -119,7 +119,7 @@ fn a_place_entered_from_outside_starts_with_the_original_values() {
 }
 
 #[test]
-fn a_register_the_caller_sees_must_keep_its_value() {
+fn register_caller_sees_must_keep_its_value() {
     let dir = tempfile::tempdir().unwrap();
     // Without `mov edx, 0`, the caller would see the doubled value in `edx`.
     let path = object(
@@ -154,7 +154,7 @@ fn branching(renamed: [bool; 3]) -> Vec<Vec<u8>> {
 }
 
 #[test]
-fn a_value_that_merges_from_two_paths_moves_only_when_both_move() {
+fn value_that_merges_from_two_paths_moves_only_when_both_move() {
     let dir = tempfile::tempdir().unwrap();
     let original = branching([false; 3]);
     let parts: Vec<&[u8]> = original.iter().map(Vec::as_slice).collect();
@@ -174,7 +174,7 @@ fn a_value_that_merges_from_two_paths_moves_only_when_both_move() {
 }
 
 #[test]
-fn propose_finds_the_registers_that_trade_places() {
+fn propose_finds_registers_that_trade_places() {
     let dir = tempfile::tempdir().unwrap();
     // `sub ecx, edx` and `sub edx, ecx`, then `mov eax, ecx` and `mov eax, edx`.
     let built = object(
@@ -257,7 +257,7 @@ fn guarded(ebp: bool) -> Vec<Vec<u8>> {
 }
 
 #[test]
-fn a_longer_base_takes_the_padding_and_its_branch_follows() {
+fn longer_base_takes_padding_and_its_branch_follows() {
     let dir = tempfile::tempdir().unwrap();
     let original = guarded(false);
     let parts: Vec<&[u8]> = original.iter().map(Vec::as_slice).collect();
@@ -335,7 +335,7 @@ fn followed(dir: &Path, name: &str, code: &[&[u8]]) -> std::path::PathBuf {
 }
 
 #[test]
-fn a_longer_function_without_padding_moves_what_follows_it() {
+fn longer_function_without_padding_moves_what_follows_it() {
     let dir = tempfile::tempdir().unwrap();
     let path = followed(
         dir.path(),
@@ -369,7 +369,7 @@ fn a_longer_function_without_padding_moves_what_follows_it() {
 }
 
 #[test]
-fn propose_finds_a_rename_that_changes_the_length() {
+fn propose_finds_rename_that_changes_length() {
     let dir = tempfile::tempdir().unwrap();
     let (ours, theirs) = (guarded(false), guarded(true));
     let built = object(

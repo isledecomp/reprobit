@@ -141,6 +141,6 @@ fn cases() -> String {
 
 /// PROOF-3: the committed cases hold `check`'s verdicts, for `lake test` to compare.
 #[test]
-fn proof_3_check_verdicts_match_the_cases_lean_replays() {
+fn proof_3_check_verdicts_match_cases_lean_replays() {
     agree("correspond.cases", &cases());
 }

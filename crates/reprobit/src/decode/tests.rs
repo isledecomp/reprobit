@@ -12,7 +12,7 @@ const PS2: Isa = Isa::Mips {
 };
 
 #[test]
-fn r5900_reads_a_parallel_add() {
+fn r5900_reads_parallel_add() {
     // `paddw v0,a0,a1` from mips-ps2-decompals-as -march=r5900.
     assert!(first(PS2, &0x7085_1008_u32.to_le_bytes()).contains("paddw"));
 }
@@ -28,7 +28,7 @@ fn r5900_parallel_adds_differ_in_their_destination_register() {
 }
 
 #[test]
-fn allegrex_reads_max_where_the_base_set_reads_dadd() {
+fn allegrex_reads_max_where_base_set_reads_dadd() {
     let word = 0x0085_102c_u32.to_le_bytes();
     let as_cpu = Isa::Mips {
         cpu: Mips::Cpu,
@@ -52,7 +52,7 @@ fn allegrex_reads_max_where_the_base_set_reads_dadd() {
 }
 
 #[test]
-fn rsp_reads_a_vector_add() {
+fn rsp_reads_vector_add() {
     let rsp = Isa::Mips {
         cpu: Mips::Rsp,
         big: true,
@@ -61,7 +61,7 @@ fn rsp_reads_a_vector_add() {
 }
 
 #[test]
-fn gte_reads_a_perspective_transform() {
+fn gte_reads_perspective_transform() {
     let gte = Isa::Mips {
         cpu: Mips::Gte,
         big: false,
@@ -114,7 +114,7 @@ fn superh_moves_differ_in_immediate_or_register() {
 }
 
 #[test]
-fn a_trailing_fragment_is_raw_bytes() {
+fn trailing_fragment_is_raw_bytes() {
     let lines = listing(PS2, &[0x08, 0x00, 0xe0, 0x03, 0xab, 0xcd]);
 
     assert_eq!(lines.len(), 2, "{lines:?}");

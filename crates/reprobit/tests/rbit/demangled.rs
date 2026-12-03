@@ -41,7 +41,7 @@ fn built_world() -> World {
 }
 
 #[test]
-fn demangle_6_scan_shows_the_demangled_name_of_a_mangled_symbol() {
+fn demangle_6_scan_shows_demangled_name_of_mangled_symbol() {
     let world = World::new();
     fs::write(
         world.project().join("target.obj"),
@@ -60,7 +60,7 @@ fn demangle_6_scan_shows_the_demangled_name_of_a_mangled_symbol() {
 }
 
 #[test]
-fn demangle_6_triage_shows_the_demangled_name_of_a_mangled_function() {
+fn demangle_6_triage_shows_demangled_name_of_mangled_function() {
     let world = built_world();
 
     let run = world.rbit(&["triage"]);
@@ -73,7 +73,7 @@ fn demangle_6_triage_shows_the_demangled_name_of_a_mangled_function() {
 }
 
 #[test]
-fn demangle_6_claim_shows_the_demangled_name_of_the_claimed_function() {
+fn demangle_6_claim_shows_demangled_name_of_claimed_function() {
     let world = built_world();
 
     let run = world.rbit(&["claim", "--name", RAVEN]);
@@ -87,7 +87,7 @@ fn demangle_6_claim_shows_the_demangled_name_of_the_claimed_function() {
 }
 
 #[test]
-fn demangle_6_locate_shows_the_demangled_name_of_a_placed_function() {
+fn demangle_6_locate_shows_demangled_name_of_placed_function() {
     let world = World::new();
     let code = [ZERO, &[0xcc], ZERO].concat();
     fs::write(

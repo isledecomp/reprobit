@@ -49,7 +49,7 @@ fn world(check: &str, artifact: &str) -> World {
 }
 
 #[test]
-fn a_recompiled_target_with_other_bytes_and_the_same_output_agrees() {
+fn recompiled_target_with_other_bytes_and_same_output_agrees() {
     let world = world(
         GREETS,
         "read text\nprintf 'hello %s %s\\n' \"$1\" \"$text\"\n",
@@ -70,7 +70,7 @@ fn a_recompiled_target_with_other_bytes_and_the_same_output_agrees() {
 }
 
 #[test]
-fn different_output_or_a_hang_fails_the_check() {
+fn different_output_or_hang_fails_check() {
     let changed = world(GREETS, "read line; echo \"goodbye $1\"\n");
     let run = changed.rbit(&["behave"]);
     assert_eq!(run.code, 1, "{}", run.stderr);
@@ -90,7 +90,7 @@ fn different_output_or_a_hang_fails_the_check() {
 }
 
 #[test]
-fn a_check_must_name_a_target_and_pass_the_binary() {
+fn check_must_name_target_and_pass_binary() {
     let world = World::new();
     world.edit(
         "reprobit.toml",

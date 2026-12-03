@@ -77,7 +77,7 @@ fn exists(world: &World, relative: &str) -> bool {
 }
 
 #[test]
-fn onboard_1_a_binary_becomes_a_project_with_its_reference_and_symbols() {
+fn onboard_1_binary_becomes_project_with_its_reference_and_symbols() {
     let elf = ps2_elf();
 
     let (world, found) = onboard("game.elf", &elf);
@@ -133,7 +133,7 @@ fn onboard_1_a_binary_becomes_a_project_with_its_reference_and_symbols() {
 }
 
 #[test]
-fn onboard_1_an_existing_project_is_left_alone() {
+fn onboard_1_existing_project_is_left_alone() {
     let world = World::new();
     fs::write(world.project().join("game.elf"), ps2_elf()).expect("binary");
     let before = fs::read(world.project().join("reprobit.toml")).expect("project");
@@ -149,7 +149,7 @@ fn onboard_1_an_existing_project_is_left_alone() {
 }
 
 #[test]
-fn onboard_2_the_context_declares_each_symbol_with_a_c_name() {
+fn onboard_2_context_declares_each_symbol_with_c_name() {
     let (world, _) = onboard("game.elf", &ps2_elf());
 
     let context = read(&world, "include/ctx.h");
@@ -168,7 +168,7 @@ fn onboard_2_the_context_declares_each_symbol_with_a_c_name() {
 }
 
 #[test]
-fn onboard_3_a_ps2_elf_gets_a_splat_config() {
+fn onboard_3_ps2_elf_gets_splat_config() {
     let (world, found) = onboard("game.elf", &ps2_elf());
 
     assert_eq!(found["splitter"], "splat");
@@ -188,7 +188,7 @@ fn onboard_3_a_ps2_elf_gets_a_splat_config() {
 }
 
 #[test]
-fn onboard_3_a_dol_gets_a_dtk_config_and_a_pe_gets_none() {
+fn onboard_3_dol_gets_dtk_config_and_pe_gets_none() {
     let (world, found) = onboard("main.dol", &dol());
     assert_eq!(found["splitter"], "dtk");
     assert!(
@@ -244,7 +244,7 @@ fn split(tail: &str, extra: &[&str]) -> (World, super::Run) {
 }
 
 #[test]
-fn onboard_4_split_runs_the_catalog_splitter_in_the_project() {
+fn onboard_4_split_runs_catalog_splitter_in_project() {
     let (world, run) = split("exit 0", &[]);
 
     let found = succeeds(&run);
@@ -255,7 +255,7 @@ fn onboard_4_split_runs_the_catalog_splitter_in_the_project() {
 }
 
 #[test]
-fn onboard_4_a_failed_split_fails_and_keeps_the_skeleton() {
+fn onboard_4_failed_split_fails_and_keeps_skeleton() {
     let (world, run) = split(if cfg!(windows) { "exit /b 3" } else { "exit 3" }, &[]);
 
     assert_ne!(run.code, 0);
@@ -264,7 +264,7 @@ fn onboard_4_a_failed_split_fails_and_keeps_the_skeleton() {
 }
 
 #[test]
-fn onboard_4_a_split_past_its_timeout_is_stopped() {
+fn onboard_4_split_past_its_timeout_is_stopped() {
     let wait = if cfg!(windows) {
         "ping -n 30 127.0.0.1 >nul"
     } else {

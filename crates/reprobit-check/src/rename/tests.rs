@@ -96,7 +96,7 @@ fn case(rng: &mut Rng) -> String {
 }
 
 #[test]
-fn proof_4_check_verdicts_match_the_cases_lean_replays() {
+fn proof_4_check_verdicts_match_cases_lean_replays() {
     let mut rng = Rng(0x5eed_4e4a_3e00_0004);
     let mut generated = format!("esp | {}\n", number(Location::Register(Register::ESP)));
     for _ in 0..CASES {

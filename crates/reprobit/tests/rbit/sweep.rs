@@ -42,7 +42,7 @@ fn age(world: &World, id: &str) {
 
 /// SWEEP-1: an idle tool the project doesn't name goes; the project's tool and cache stay.
 #[test]
-fn sweep_1_an_idle_tool_the_project_does_not_name_goes() {
+fn sweep_1_idle_tool_project_does_not_name_goes() {
     let world = arranged();
     age(&world, "spare");
     age(&world, "fake-cc");
@@ -59,7 +59,7 @@ fn sweep_1_an_idle_tool_the_project_does_not_name_goes() {
 
 /// SWEEP-2: resolving a tool's command counts as a use.
 #[test]
-fn sweep_2_a_use_keeps_a_tool() {
+fn sweep_2_use_keeps_tool() {
     let world = arranged();
     age(&world, "spare");
 
@@ -71,7 +71,7 @@ fn sweep_2_a_use_keeps_a_tool() {
 
 /// SWEEP-3: a second writing command within 24 hours doesn't sweep.
 #[test]
-fn sweep_3_one_sweep_a_day() {
+fn sweep_3_one_sweep_day() {
     let world = arranged();
     succeeds(&world.rbit(&["setup"]));
     age(&world, "spare");
@@ -83,7 +83,7 @@ fn sweep_3_one_sweep_a_day() {
 
 /// SWEEP-4: `REPROBIT_AUTO_GC=off` turns the sweep off.
 #[test]
-fn sweep_4_the_sweep_turns_off() {
+fn sweep_4_sweep_turns_off() {
     let world = arranged();
     age(&world, "spare");
     // No sweep ran today, whatever the arranging commands did, so only the switch keeps `spare`.

@@ -76,7 +76,7 @@ fn refused(run: &Run, world: &World, before: &str) {
 
 /// ACCEPT-1: a flag that keeps every other match is saved.
 #[test]
-fn accept_1_a_flag_that_keeps_the_unit_is_saved() {
+fn accept_1_flag_that_keeps_unit_is_saved() {
     let world = accept_world(true);
 
     let run = flags(&world);
@@ -99,7 +99,7 @@ fn accept_1_a_flag_that_keeps_the_unit_is_saved() {
 
 /// ACCEPT-1: a prelude that keeps every other match is saved.
 #[test]
-fn accept_1_a_prelude_that_keeps_the_unit_is_saved() {
+fn accept_1_prelude_that_keeps_unit_is_saved() {
     let world = accept_world(true);
 
     let run = grind(&world);
@@ -112,7 +112,7 @@ fn accept_1_a_prelude_that_keeps_the_unit_is_saved() {
 
 /// ACCEPT-2: a flag that costs `_g` its match is refused.
 #[test]
-fn accept_2_a_flag_that_breaks_another_function_is_refused() {
+fn accept_2_flag_that_breaks_another_function_is_refused() {
     let world = accept_world(false);
     let before = project(&world);
 
@@ -124,7 +124,7 @@ fn accept_2_a_flag_that_breaks_another_function_is_refused() {
 
 /// ACCEPT-2: a prelude that costs `_g` its match is refused.
 #[test]
-fn accept_2_a_prelude_that_breaks_another_function_is_refused() {
+fn accept_2_prelude_that_breaks_another_function_is_refused() {
     let world = accept_world(false);
     let before = project(&world);
 

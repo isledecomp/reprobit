@@ -23,7 +23,7 @@ fn installed(script: &[u8]) -> tempfile::TempDir {
 }
 
 #[test]
-fn addon_1_a_script_that_matches_its_pin_is_read() {
+fn addon_1_script_that_matches_its_pin_is_read() {
     let dir = installed(SCRIPT);
     let tool = addon(Some("init.lua"), Some(&digest::bytes(SCRIPT)));
 
@@ -33,7 +33,7 @@ fn addon_1_a_script_that_matches_its_pin_is_read() {
 }
 
 #[test]
-fn addon_1_a_script_whose_hash_differs_is_refused_with_both_digests() {
+fn addon_1_script_whose_hash_differs_is_refused_with_both_digests() {
     let dir = installed(b"function propose() return { { 'schedule' } } end");
     let pin = digest::bytes(SCRIPT);
     let tool = addon(Some("init.lua"), Some(&pin));
@@ -51,7 +51,7 @@ fn addon_1_a_script_whose_hash_differs_is_refused_with_both_digests() {
 }
 
 #[test]
-fn addon_1_an_add_on_without_an_entry_or_a_pin_is_refused() {
+fn addon_1_add_on_without_entry_or_pin_is_refused() {
     let dir = installed(SCRIPT);
 
     let unnamed = read_script(&addon(None, Some(&digest::bytes(SCRIPT))), dir.path());

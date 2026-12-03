@@ -55,7 +55,7 @@ fn text(reply: &Value) -> String {
 
 /// MCP-1: the result arrives once, as compact JSON text.
 #[test]
-fn an_mcp_reply_carries_its_result_once() {
+fn mcp_reply_carries_its_result_once() {
     let world = World::new();
     let dir = world.project().to_string_lossy().into_owned();
     let replies = session(
@@ -83,7 +83,7 @@ fn an_mcp_reply_carries_its_result_once() {
 
 /// ERROR-4: the `verify` tool refuses a project with no target, as the command does.
 #[test]
-fn error_4_the_verify_tool_without_a_target_is_a_usage_error() {
+fn error_4_verify_tool_without_target_is_usage_error() {
     let world = World::without_targets();
     let dir = world.project().to_string_lossy().into_owned();
     let replies = session(
@@ -107,7 +107,7 @@ fn error_4_the_verify_tool_without_a_target_is_a_usage_error() {
 
 /// MCP-2: a result over the budget becomes an error that says how to get it.
 #[test]
-fn an_mcp_reply_over_the_budget_names_the_command_to_run_instead() {
+fn mcp_reply_over_budget_names_command_to_run_instead() {
     let world = World::new();
     fs::write(
         world.project().join("image.obj"),
@@ -158,7 +158,7 @@ fn an_mcp_reply_over_the_budget_names_the_command_to_run_instead() {
 
 /// MCP-3: annotations say which tools only read and which delete.
 #[test]
-fn the_mcp_tools_declare_what_they_change() {
+fn mcp_tools_declare_what_they_change() {
     let world = World::new();
     let replies = session(&world, &[("tools/list", json!({}))]);
     let hint = |name: &str, key: &str| {
@@ -188,7 +188,7 @@ fn the_mcp_tools_declare_what_they_change() {
 
 /// MCP-4: `--tools` lists and serves only the named tools.
 #[test]
-fn mcp_4_a_server_started_with_tools_serves_only_those() {
+fn mcp_4_server_started_with_tools_serves_only_those() {
     let world = World::new();
     let replies = serve(
         &world,
@@ -215,7 +215,7 @@ fn mcp_4_a_server_started_with_tools_serves_only_those() {
 
 /// MCP-4: an unknown tool name stops the server before it serves.
 #[test]
-fn mcp_4_an_unknown_tool_name_stops_the_server() {
+fn mcp_4_unknown_tool_name_stops_server() {
     let world = World::new();
     let output = world
         .command()
@@ -233,7 +233,7 @@ fn mcp_4_an_unknown_tool_name_stops_the_server() {
 
 /// MCP-6: a line that is not JSON and a failing call leave the server answering.
 #[test]
-fn mcp_6_a_bad_request_does_not_end_the_session() {
+fn mcp_6_bad_request_does_not_end_session() {
     let world = World::new();
     let empty = world
         .project()
@@ -271,7 +271,7 @@ fn mcp_6_a_bad_request_does_not_end_the_session() {
 /// The tool list every agent loads into its context, pinned so a change to a
 /// description or argument shows in review with its size.
 #[test]
-fn the_mcp_tool_list_is_the_published_one() {
+fn mcp_tool_list_is_published_one() {
     let world = World::new();
     let mut server = world
         .command()
@@ -308,7 +308,7 @@ fn the_mcp_tool_list_is_the_published_one() {
 }
 
 #[test]
-fn the_mcp_server_answers_both_handshakes_and_runs_commands() {
+fn mcp_server_answers_both_handshakes_and_runs_commands() {
     let world = World::new();
     let mut server = world
         .command()

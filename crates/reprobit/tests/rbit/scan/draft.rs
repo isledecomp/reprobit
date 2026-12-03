@@ -34,7 +34,7 @@ fn ps2_gcc_elf() -> Vec<u8> {
 }
 
 #[test]
-fn scan_10_a_named_compiler_picks_the_platform_compilers_and_drafts_the_project() {
+fn scan_10_named_compiler_picks_platform_compilers_and_drafts_project() {
     let elf = ps2_gcc_elf();
 
     let draft = scan_as("game.elf", &elf, &["--draft"])["draft"].clone();
@@ -69,7 +69,7 @@ fn scan_10_a_named_compiler_picks_the_platform_compilers_and_drafts_the_project(
 }
 
 #[test]
-fn scan_10_with_no_named_compiler_the_draft_leaves_the_compiler_to_choose() {
+fn scan_10_with_no_named_compiler_draft_leaves_compiler_to_choose() {
     let draft = scan_as("app.exe", &pe_importing(&["Frobnicate"]), &["--draft"])["draft"].clone();
 
     assert_eq!(draft["platform"], "win32");
@@ -85,6 +85,6 @@ fn scan_10_with_no_named_compiler_the_draft_leaves_the_compiler_to_choose() {
 }
 
 #[test]
-fn scan_10_without_the_flag_there_is_no_draft() {
+fn scan_10_without_flag_there_is_no_draft() {
     assert_eq!(scan_as("game.elf", &ps2_gcc_elf(), &[]).get("draft"), None);
 }

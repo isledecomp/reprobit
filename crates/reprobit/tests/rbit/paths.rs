@@ -97,7 +97,7 @@ const POSIX: &str = "source = \"/Users/me/game\"\nbuild = \"/Users/me/game/build
 
 /// BUILD-20: POSIX roots reach a Win32 compiler as literal paths.
 #[test]
-fn build_20_posix_roots_reach_a_win32_compiler_unchanged() {
+fn build_20_posix_roots_reach_win32_compiler_unchanged() {
     let launch = launch(
         POSIX,
         "args = [\"-I${SOURCE}/include\", \"-o\", \"${BUILD}/x.o\", \"src/x.c\"]\ncwd = \"source\"",
@@ -208,7 +208,7 @@ fn build_23_mixed_or_unusable_roots_are_refused() {
 /// beside the staged sources. A step's outputs recreate the build root, so the
 /// temp root is the one nothing else would bring back.
 #[test]
-fn build_24_roots_inside_the_source_root_reach_the_container() {
+fn build_24_roots_inside_source_root_reach_container() {
     let launch = launch(
         "source = \"/Users/me/game\"\nbuild = \"/Users/me/game/build\"\ntoolchain = \"/opt/cc\"\ntemp = \"/Users/me/game/tmp\"",
         "args = [\"src/x.c\"]\ncwd = \"source\"",

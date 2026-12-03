@@ -143,7 +143,7 @@ fn score_grades_each_function_and_counts_progress() {
 }
 
 #[test]
-fn score_passes_when_the_named_functions_match_and_rejects_unknown_ones() {
+fn score_passes_when_named_functions_match_and_rejects_unknown_ones() {
     let world = World::new();
     let reference = object(&[("_a", ZERO, None), ("_b", ONE, None)]);
     let built = object(&[("_a", ZERO, None), ("_b", ZERO, None)]);
@@ -187,7 +187,7 @@ pub(crate) fn unit_world(reference: &[u8], built: &[u8]) -> World {
 }
 
 #[test]
-fn score_with_no_objects_grades_every_unit_of_the_project() {
+fn score_with_no_objects_grades_every_unit_of_project() {
     let reference = object(&[("_kept", ZERO, None), ("_changed", ONE, None)]);
     let world = unit_world(
         &reference,
@@ -219,7 +219,7 @@ fn score_with_no_objects_grades_every_unit_of_the_project() {
 
 /// SCORE-5: a lone directory argument scores the project there, like `--dir`.
 #[test]
-fn score_5_a_directory_names_the_project() {
+fn score_5_directory_names_project() {
     let world = unit_world(
         &object(&[("_kept", ZERO, None), ("_changed", ONE, None)]),
         &object(&[("_kept", ZERO, None), ("_changed", TWO, None)]),
@@ -242,7 +242,7 @@ fn score_5_a_directory_names_the_project() {
 
 /// SCORE-6: after `rbit verify` rebuilds a unit, the score grades that newer object.
 #[test]
-fn score_6_the_newest_build_is_graded() {
+fn score_6_newest_build_is_graded() {
     let reference = object(&[("_f", ONE, None)]);
     let world = unit_world(&reference, &object(&[("_f", TWO, None)]));
     world.edit(
@@ -295,7 +295,7 @@ fn regressed(run: &Run) -> Vec<String> {
 
 /// SCORE-1: a function that matched in an earlier score and no longer does is regressed.
 #[test]
-fn score_names_a_function_that_matched_before_as_regressed() {
+fn score_names_function_that_matched_before_as_regressed() {
     let world = regressed_world();
     let run = world.rbit(&["score"]);
     assert_eq!(run.code, 1, "{}", run.stderr);
@@ -305,7 +305,7 @@ fn score_names_a_function_that_matched_before_as_regressed() {
 
 /// SCORE-2: `--regressions` passes on unfinished work and fails on a regression.
 #[test]
-fn score_regressions_fails_only_when_a_match_was_lost() {
+fn score_regressions_fails_only_when_match_was_lost() {
     let reference = object(&[("_kept", ZERO, None), ("_changed", ONE, None)]);
     let world = unit_world(
         &reference,
@@ -325,7 +325,7 @@ fn score_regressions_fails_only_when_a_match_was_lost() {
 
 /// SCORE-3: `--forget` drops the regressed function, so the next score reports none.
 #[test]
-fn score_forget_drops_a_regressed_function_from_the_record() {
+fn score_forget_drops_regressed_function_from_record() {
     let world = regressed_world();
     world.rbit(&["score", "--forget"]);
     let after = world.rbit(&["score", "--regressions"]);
@@ -608,7 +608,7 @@ fn grade_of(run: &Run, name: &str) -> Option<String> {
 
 /// SCORE-7: functions are carved from the linked image and graded with relocations masked.
 #[test]
-fn score_7_functions_are_carved_from_a_linked_binary() {
+fn score_7_functions_are_carved_from_linked_binary() {
     let world = linked_world(SPLAT_MAP, &linked_built());
 
     let run = world.rbit(&["score"]);
@@ -640,7 +640,7 @@ const JUMP_OBJECT: &[u8] = &[0, 0, 0, 0x08];
 
 /// SCORE-11: only the relocated field of a MIPS instruction is masked; its opcode compares.
 #[test]
-fn score_11_a_mips_opcode_difference_is_a_mismatch() {
+fn score_11_mips_opcode_difference_is_mismatch() {
     let world = World::new();
     let reference = mips_object_with(&[
         (
@@ -686,7 +686,7 @@ fn score_11_a_mips_opcode_difference_is_a_mismatch() {
 
 /// SCORE-11: a big-endian MIPS instruction is masked in its relocated field too.
 #[test]
-fn score_11_a_big_endian_mips_opcode_difference_is_a_mismatch() {
+fn score_11_big_endian_mips_opcode_difference_is_mismatch() {
     let world = World::new();
     let swap = |code: &[u8]| -> Vec<u8> {
         code.chunks(4)
@@ -714,7 +714,7 @@ fn score_11_a_big_endian_mips_opcode_difference_is_a_mismatch() {
 
 /// SCORE-11: a 64-bit MIPS object is masked in its relocated field too.
 #[test]
-fn score_11_a_mips64_opcode_difference_is_a_mismatch() {
+fn score_11_mips64_opcode_difference_is_mismatch() {
     let world = World::new();
     let object = |jumped, word, field| {
         relocated_trio(
@@ -769,7 +769,7 @@ fn score_8_both_symbol_map_formats_grade_alike() {
 
 /// SCORE-8: a splat line without a size carves the built function's length.
 #[test]
-fn score_8_a_missing_size_carves_the_built_length() {
+fn score_8_missing_size_carves_built_length() {
     let world = linked_world("_linked = 0x100008;\n", &linked_built());
 
     let run = world.rbit(&["score"]);
@@ -784,7 +784,7 @@ fn score_8_a_missing_size_carves_the_built_length() {
 
 /// SCORE-9: a linked-binary function that matched and then changed is regressed.
 #[test]
-fn score_9_a_linked_score_feeds_the_regression_gate() {
+fn score_9_linked_score_feeds_regression_gate() {
     let world = linked_world(SPLAT_MAP, &linked_built());
     let first = world.rbit(&["score"]);
     assert_eq!(first.json["regressed"], 0, "{}", first.json);
@@ -806,7 +806,7 @@ fn score_9_a_linked_score_feeds_the_regression_gate() {
 
 /// SCORE-10: a linked reference needs its map and excludes an object reference.
 #[test]
-fn score_10_a_linked_reference_needs_its_map() {
+fn score_10_linked_reference_needs_its_map() {
     for (name, project) in [
         (
             "no map",

@@ -22,7 +22,7 @@ fn msvc_4x() -> Script {
 }
 
 #[test]
-fn addon_11_init_lua_proposes_what_the_binary_proposed() {
+fn addon_11_init_lua_proposes_what_binary_proposed() {
     let script = msvc_4x();
     let recorded = recorded();
     assert!(
@@ -86,7 +86,7 @@ fn scheduling(order: &str, extra: &str) -> Script {
 }
 
 #[test]
-fn addon_8_an_honest_proposal_is_applied() {
+fn addon_8_honest_proposal_is_applied() {
     // The two moves are independent, so the reference may hold them in either order.
     let built = object(&[&MOV_EAX_1, &MOV_ECX_2, &[RET]]);
     let reference = object(&[&MOV_ECX_2, &MOV_EAX_1, &[RET]]);
@@ -107,7 +107,7 @@ fn addon_8_an_honest_proposal_is_applied() {
 }
 
 #[test]
-fn addon_8_a_proposal_that_breaks_a_dependence_is_refused_with_the_checkers_reason() {
+fn addon_8_proposal_that_breaks_dependence_is_refused_with_checkers_reason() {
     // The add reads the move's result, so they cannot swap.
     let built = object(&[&MOV_EAX_1, &ADD_EAX_2, &[RET]]);
     let reference = object(&[&ADD_EAX_2, &MOV_EAX_1, &[RET]]);
@@ -131,7 +131,7 @@ fn addon_8_a_proposal_that_breaks_a_dependence_is_refused_with_the_checkers_reas
 }
 
 #[test]
-fn addon_9_a_script_that_claims_equivalence_does_not_make_a_pair_equivalent() {
+fn addon_9_script_that_claims_equivalence_does_not_make_pair_equivalent() {
     let built = object(&[&MOV_EAX_1, &[RET]]);
     let reference = object(&[&MOV_EAX_2, &[RET]]);
     let script = load(
@@ -151,7 +151,7 @@ fn addon_9_a_script_that_claims_equivalence_does_not_make_a_pair_equivalent() {
 }
 
 #[test]
-fn addon_9_extra_fields_on_a_proposal_neither_apply_it_nor_excuse_it() {
+fn addon_9_extra_fields_on_proposal_neither_apply_it_nor_excuse_it() {
     let claims = ", equivalent = true, matched = true, grade = 100";
     let built = object(&[&MOV_EAX_1, &ADD_EAX_2, &[RET]]);
     let reference = object(&[&MOV_EAX_2, &[RET]]);
@@ -165,7 +165,7 @@ fn addon_9_extra_fields_on_a_proposal_neither_apply_it_nor_excuse_it() {
 }
 
 #[test]
-fn addon_9_a_pair_the_validator_accepts_is_equivalent_whatever_the_script_returns() {
+fn addon_9_pair_validator_accepts_is_equivalent_whatever_script_returns() {
     let built = object(&[&MOV_EAX_1, &MOV_ECX_2, &[RET]]);
     let reference = built.clone();
     let script = load("function propose() return { equivalent = false, matched = false } end");
@@ -177,7 +177,7 @@ fn addon_9_a_pair_the_validator_accepts_is_equivalent_whatever_the_script_return
 }
 
 #[test]
-fn addon_8_a_script_that_returns_the_wrong_shape_fails() {
+fn addon_8_script_that_returns_wrong_shape_fails() {
     let built = object(&[&MOV_EAX_1, &[RET]]);
     for source in [
         "function propose() return 7 end",
@@ -192,7 +192,7 @@ fn addon_8_a_script_that_returns_the_wrong_shape_fails() {
 }
 
 #[test]
-fn addon_8_a_script_without_propose_fails_naming_it() {
+fn addon_8_script_without_propose_fails_naming_it() {
     let built = object(&[&MOV_EAX_1, &[RET]]);
 
     let failed = propose(&load("x = 1"), &built, &built, "_f").expect_err("fails");

@@ -21,7 +21,7 @@ fn unmapped() -> World {
 
 /// TOOLS-1: a command named without `.exe` finds the nested `.exe` on every host.
 #[test]
-fn tools_1_a_command_named_without_exe_finds_the_nested_exe() {
+fn tools_1_command_named_without_exe_finds_nested_exe() {
     let world = unmapped();
     let which = succeeds(&world.rbit(&["tool", "which", "fake-cc", "tool"]))["path"]
         .as_str()
@@ -32,7 +32,7 @@ fn tools_1_a_command_named_without_exe_finds_the_nested_exe() {
 
 /// TOOLS-2: without a `bin` map and a command name, the error names the files in `bin/`.
 #[test]
-fn tools_2_an_unmapped_tool_names_the_files_in_its_bin() {
+fn tools_2_unmapped_tool_names_files_in_its_bin() {
     let world = unmapped();
     let run = world.rbit(&["tool", "which", "fake-cc"]);
     assert_eq!(run.code, 2, "{}", run.json);
@@ -82,7 +82,7 @@ fn zipped(world: &World, files: &[(&str, &[u8])], extra: &str) {
 /// TOOLS-6: a `bin` command from a zip that stores no file modes is executable.
 #[cfg(unix)]
 #[test]
-fn tools_6_a_command_unpacked_without_file_modes_runs() {
+fn tools_6_command_unpacked_without_file_modes_runs() {
     let world = World::new();
     zipped(&world, &[("bin/cc", b"#!/bin/sh\nexit 0\n")], "");
 
@@ -94,7 +94,7 @@ fn tools_6_a_command_unpacked_without_file_modes_runs() {
 /// TOOLS-14: a host tool run sets the entry's `env`, with `${TOOLCHAIN}` its install.
 #[cfg(unix)]
 #[test]
-fn tools_14_a_host_tool_run_gets_its_catalog_environment() {
+fn tools_14_host_tool_run_gets_its_catalog_environment() {
     let world = World::new();
     zipped(
         &world,

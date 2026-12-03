@@ -31,7 +31,7 @@ fn tagged(catalog: &Table, tag: &str) -> usize {
 }
 
 #[test]
-fn the_catalog_covers_the_architectures_and_roles_a_decompilation_needs() {
+fn catalog_covers_architectures_and_roles_decompilation_needs() {
     let catalog = catalog();
     for (tag, floor) in [("x86", 8), ("mips", 12), ("ppc", 6), ("arm", 4)] {
         let found = tagged(&catalog, tag);
@@ -64,7 +64,7 @@ fn the_catalog_covers_the_architectures_and_roles_a_decompilation_needs() {
 }
 
 #[test]
-fn the_decomp_me_collection_serves_every_platform_it_names() {
+fn decomp_me_collection_serves_every_platform_it_names() {
     let catalog = catalog();
     let platforms = catalog["collections"]["decompme"]["platforms"]
         .as_table()
@@ -80,7 +80,7 @@ fn the_decomp_me_collection_serves_every_platform_it_names() {
 }
 
 #[test]
-fn no_catalog_entry_needs_a_purchase_or_an_account() {
+fn no_catalog_entry_needs_purchase_or_account() {
     let catalog = catalog();
     for (id, tool) in tools(&catalog) {
         let licence = tool["license"].as_str().unwrap_or_default().to_lowercase();
@@ -106,7 +106,7 @@ fn no_catalog_entry_needs_a_purchase_or_an_account() {
 }
 
 #[test]
-fn proof_1_the_catalog_lean_is_the_release_lean_toolchain_pins() {
+fn proof_1_catalog_lean_is_release_lean_toolchain_pins() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let pin = fs::read_to_string(root.join("lean-toolchain")).expect("lean-toolchain");
     let release = pin
@@ -129,7 +129,7 @@ fn proof_1_the_catalog_lean_is_the_release_lean_toolchain_pins() {
 /// ADDON-1: an add-on is a script, `init.lua`, pinned by SHA-256, and the pinned script is
 /// the one the repository ships at `catalog/addons/<id>/init.lua`.
 #[test]
-fn addon_1_every_add_on_is_an_init_lua_pinned_by_sha_256() {
+fn addon_1_every_add_on_is_init_lua_pinned_by_sha_256() {
     use sha2::{Digest, Sha256};
 
     let catalog = catalog();
@@ -168,7 +168,7 @@ fn addon_1_every_add_on_is_an_init_lua_pinned_by_sha_256() {
 /// TOOLS-10: every `sdk` entry is a pinned, proprietary archive from the archive.org item
 /// `ps2_sdks`, and there are 41 of them.
 #[test]
-fn tools_10_the_sdk_entries_are_pinned_archive_org_downloads() {
+fn tools_10_sdk_entries_are_pinned_archive_org_downloads() {
     let catalog = catalog();
     let mut found = 0;
     for (id, tool) in tools(&catalog) {

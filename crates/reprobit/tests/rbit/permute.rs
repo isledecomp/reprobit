@@ -92,7 +92,7 @@ fn stopped<'a>(run: &'a Run, stop: &str) -> &'a Value {
 
 /// PERMUTE-1: a function far from its reference is refused before the permuter runs.
 #[test]
-fn permute_1_a_far_function_is_refused() {
+fn permute_1_far_function_is_refused() {
     let world = permute_world(RETURNS_ZERO);
 
     let run = permute(&world, Some(SAVES_EDI_FIRST), &[]);
@@ -104,7 +104,7 @@ fn permute_1_a_far_function_is_refused() {
 
 /// PERMUTE-1: `--force` runs the permuter past the gate.
 #[test]
-fn permute_1_force_passes_the_gate() {
+fn permute_1_force_passes_gate() {
     let world = permute_world(RETURNS_ZERO);
 
     let run = permute(&world, Some(SAVES_EDI_FIRST), &["--force"]);
@@ -115,7 +115,7 @@ fn permute_1_force_passes_the_gate() {
 
 /// PERMUTE-1: a function that already matches needs no permuter.
 #[test]
-fn permute_1_a_match_needs_no_permuter() {
+fn permute_1_match_needs_no_permuter() {
     let world = permute_world(SAVES_EDI_FIRST);
 
     let run = permute(&world, None, &[]);
@@ -127,7 +127,7 @@ fn permute_1_a_match_needs_no_permuter() {
 
 /// PERMUTE-2: a zero-score output whose rebuild matches is found.
 #[test]
-fn permute_2_a_rebuilt_match_is_found() {
+fn permute_2_rebuilt_match_is_found() {
     let world = permute_world(&adds_two());
 
     let run = permute(&world, Some(SAVES_EDI_FIRST), &[]);
@@ -146,7 +146,7 @@ fn permute_2_a_rebuilt_match_is_found() {
 
 /// PERMUTE-2: a zero-score output whose rebuild differs is not trusted.
 #[test]
-fn permute_2_a_score_without_a_rebuilt_match_is_not_found() {
+fn permute_2_score_without_rebuilt_match_is_not_found() {
     let world = permute_world(&adds_two());
 
     let run = permute(&world, Some(SAVES_ESI_FIRST), &[]);
@@ -156,7 +156,7 @@ fn permute_2_a_score_without_a_rebuilt_match_is_not_found() {
 
 /// PERMUTE-3: the permuter stops on its budget, a stall and its timeout, each typed.
 #[test]
-fn permute_3_the_permuter_stops_on_its_limits() {
+fn permute_3_permuter_stops_on_its_limits() {
     let world = permute_world(&adds_two());
 
     let budget = permute(&world, None, &["--limit", "2", "--timeout", "30"]);
@@ -175,7 +175,7 @@ fn permute_3_the_permuter_stops_on_its_limits() {
 /// PERMUTE-3: a stop ends every process the permuter started, so none writes to
 /// its directory once `rbit permute` returns.
 #[test]
-fn permute_3_a_stop_ends_the_permuters_children() {
+fn permute_3_stop_ends_permuters_children() {
     let world = permute_world(&adds_two());
 
     let run = world.rbit_env(

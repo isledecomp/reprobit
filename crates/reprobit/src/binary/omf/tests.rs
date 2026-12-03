@@ -71,7 +71,7 @@ fn module(more: &[Vec<u8>]) -> Vec<u8> {
 
 /// DECODE-5
 #[test]
-fn decode_5_the_builder_reproduces_the_specifications_checksums() {
+fn decode_5_builder_reproduces_specifications_checksums() {
     let theadr = record(0x80, &[7, b'h', b'e', b'l', b'l', b'o', b'.', b'c']);
 
     assert_eq!(theadr, THEADR_HELLO);
@@ -79,7 +79,7 @@ fn decode_5_the_builder_reproduces_the_specifications_checksums() {
 
 /// DECODE-5
 #[test]
-fn decode_5_a_code_segment_and_its_public_name_are_read() {
+fn decode_5_code_segment_and_its_public_name_are_read() {
     let bytes = module(&[ledata(0, &[0x90, 0x90, 0xc3])]);
 
     let module = parse(&bytes).expect("module");
@@ -116,7 +116,7 @@ fn decode_5_iterated_data_expands_its_nested_blocks() {
 
 /// DECODE-5
 #[test]
-fn decode_5_data_records_fill_a_segment_at_their_offsets() {
+fn decode_5_data_records_fill_segment_at_their_offsets() {
     let bytes = module(&[ledata(4, &[0xaa]), ledata(0, &[0xbb, 0xcc])]);
 
     let module = parse(&bytes).expect("module");
@@ -126,7 +126,7 @@ fn decode_5_data_records_fill_a_segment_at_their_offsets() {
 
 /// DECODE-5
 #[test]
-fn decode_5_only_an_omf_header_makes_an_omf_object() {
+fn decode_5_only_omf_header_makes_omf_object() {
     assert!(is_omf(THEADR_HELLO));
     // A COFF i386 header, an ELF header, and a THEADR whose length disagrees with its name.
     assert!(!is_omf(&[0x4c, 0x01, 0x03, 0x00]));
@@ -137,7 +137,7 @@ fn decode_5_only_an_omf_header_makes_an_omf_object() {
 
 /// DECODE-6
 #[test]
-fn decode_6_a_fixup_is_a_relocation_as_wide_as_its_location() {
+fn decode_6_fixup_is_relocation_as_wide_as_its_location() {
     // call _g: e8 00 00; self-relative 16-bit offset at 1, frame by target, external 1.
     let fixupp = record(0x9c, &[0x84, 0x01, 0x56, 0x01]);
     let bytes = module(&[extdef(&["_g"]), ledata(0, &[0xe8, 0, 0, 0xc3]), fixupp]);
@@ -156,7 +156,7 @@ fn decode_6_a_fixup_is_a_relocation_as_wide_as_its_location() {
 
 /// DECODE-6
 #[test]
-fn decode_6_a_fixup_through_a_target_thread_names_the_threads_target() {
+fn decode_6_fixup_through_target_thread_names_threads_target() {
     // THREAD: target thread 0, method 2 (external), index 1; then a fixup that names it
     // (F=1 frame thread 0, T=1, P=1, thread 0) with a 16-bit segment-relative offset at 1.
     let fixupp = record(0x9c, &[0x08, 0x01, 0xc4, 0x01, 0x8c]);
@@ -176,7 +176,7 @@ fn decode_6_a_fixup_through_a_target_thread_names_the_threads_target() {
 
 /// DECODE-6
 #[test]
-fn decode_6_a_target_displacement_is_read_past() {
+fn decode_6_target_displacement_is_read_past() {
     // Frame datum (F0, segment 1), explicit target T0 segment 1 with a 2-byte displacement,
     // then a second fixup that must start where the first one ends.
     let fixupp = record(
@@ -195,7 +195,7 @@ fn decode_6_a_target_displacement_is_read_past() {
 
 /// DECODE-6
 #[test]
-fn decode_6_a_location_type_sets_the_width() {
+fn decode_6_location_type_sets_width() {
     for (location, width) in [(0u8, 1), (1, 2), (2, 2), (3, 4), (4, 1), (9, 4), (11, 6)] {
         // Segment-relative, location type `location`, offset 0; frame F4 (no datum),
         // target segment 1 by index, no displacement.
@@ -219,7 +219,7 @@ fn decode_6_a_location_type_sets_the_width() {
 
 /// DECODE-7
 #[test]
-fn decode_7_a_malformed_object_is_an_error_not_a_panic() {
+fn decode_7_malformed_object_is_error_not_panic() {
     let fixupp = record(0x9c, &[0x84, 0x01, 0x56, 0x01]);
     let whole = module(&[
         extdef(&["_g"]),

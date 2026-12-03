@@ -170,7 +170,7 @@ fn scan_3_strings_carry_their_offset_and_encoding() {
 
 /// SCAN-4: `--limit` caps the listed strings, and `strings_total` counts them all.
 #[test]
-fn scan_4_the_limit_keeps_the_first_strings_and_counts_all() {
+fn scan_4_limit_keeps_first_strings_and_counts_all() {
     let found = scan(b"\x01first\x01second\x01third\x01", &["--limit", "2"]);
 
     let listed: Vec<String> = strings(&found).into_iter().map(|item| item.2).collect();
@@ -180,7 +180,7 @@ fn scan_4_the_limit_keeps_the_first_strings_and_counts_all() {
 
 /// SCAN-5: an ELF's DWARF, `.mdebug` and `.comment` lines are listed by kind.
 #[test]
-fn scan_5_an_elf_lists_its_debug_sections() {
+fn scan_5_elf_lists_its_debug_sections() {
     use object::{Architecture, BinaryFormat, Endianness, SectionKind, write};
     let mut elf = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
     let info = elf.add_section(Vec::new(), b".debug_info".to_vec(), SectionKind::Debug);
@@ -205,7 +205,7 @@ fn scan_5_an_elf_lists_its_debug_sections() {
 
 /// SCAN-5: a PE's `CodeView` record gives the PDB path the linker wrote.
 #[test]
-fn scan_5_a_pe_names_its_pdb() {
+fn scan_5_pe_names_its_pdb() {
     let mut file = pe_importing(&["CreateFileA"]);
     let optional = 0x58;
     let (entry, record) = (0x1100_u32, 0x1120_u32);

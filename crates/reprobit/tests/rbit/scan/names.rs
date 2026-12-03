@@ -94,7 +94,7 @@ fn compilers(found: &Value) -> Vec<(String, Value, String)> {
 
 /// SCAN-9: `.comment` lines and DWARF producers name their compiler and version.
 #[test]
-fn scan_9_comment_and_dwarf_producer_name_the_compiler() {
+fn scan_9_comment_and_dwarf_producer_name_compiler() {
     let mut file = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
     let comment = file.add_section(Vec::new(), b".comment".to_vec(), SectionKind::OtherString);
     file.append_section_data(comment, b"\0GCC: (GNU) 2.95.2\0", 1);
@@ -124,7 +124,7 @@ fn scan_9_comment_and_dwarf_producer_name_the_compiler() {
 
 /// SCAN-9: each Rich header entry gives an MSVC build.
 #[test]
-fn scan_9_a_rich_header_gives_the_msvc_build() {
+fn scan_9_rich_header_gives_msvc_build() {
     let mut file = vec![0; 0x200];
     put(&mut file, 0, b"MZ");
     put(&mut file, 0x3c, &0x100_u32.to_le_bytes());
@@ -153,7 +153,7 @@ fn scan_9_a_rich_header_gives_the_msvc_build() {
 
 /// SCAN-9: a string that names a compiler is one, and a file naming none has none.
 #[test]
-fn scan_9_a_compiler_string_is_found_and_plain_bytes_name_none() {
+fn scan_9_compiler_string_is_found_and_plain_bytes_name_none() {
     let text = "Metrowerks CodeWarrior C/C++ x86 V2.4";
     let mut file = vec![0; 0x80];
     put(&mut file, 0x10, text.as_bytes());

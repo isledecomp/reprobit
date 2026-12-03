@@ -51,7 +51,7 @@ pub(super) fn executable(path: &Path, text: &str) {
 
 /// BUILD-1: a program past its `timeout` is stopped and the step fails.
 #[test]
-fn build_1_a_step_that_runs_too_long_is_stopped() {
+fn build_1_step_that_runs_too_long_is_stopped() {
     let world = installed(World::with_compiler(b"#!/bin/sh\nexec sleep 30\n", None));
     world.edit(
         "reprobit.toml",
@@ -71,7 +71,7 @@ fn build_1_a_step_that_runs_too_long_is_stopped() {
 
 /// BUILD-2: a timed-out container step kills its container by name.
 #[test]
-fn build_2_a_contained_steps_container_stops_with_it() {
+fn build_2_contained_steps_container_stops_with_it() {
     let world = installed(World::new());
     let bin = world.temp.path().join("bin");
     fs::create_dir_all(&bin).expect("bin dir");
@@ -118,7 +118,7 @@ fn build_2_a_contained_steps_container_stops_with_it() {
 /// BUILD-8: a step whose program exits while a background child holds its
 /// output open is still stopped at the step's `timeout`.
 #[test]
-fn build_8_the_deadline_covers_what_the_step_holds_open() {
+fn build_8_deadline_covers_what_step_holds_open() {
     let world = installed(World::with_compiler(
         b"#!/bin/sh\nsleep 30 &\nexit 0\n",
         None,
@@ -216,7 +216,7 @@ fn image_build_stops(
 
 /// BUILD-11: an image build past `image-timeout` stops the build before any step runs.
 #[test]
-fn build_11_an_image_build_past_its_limit_is_stopped() {
+fn build_11_image_build_past_its_limit_is_stopped() {
     let calls = image_build_stops(
         "image-timeout = 1",
         HANGING_BUILD,
@@ -231,7 +231,7 @@ fn build_11_an_image_build_past_its_limit_is_stopped() {
 
 /// BUILD-11: an `image inspect` that never answers stops the build after 15 seconds.
 #[test]
-fn build_11_an_image_inspect_that_hangs_is_stopped() {
+fn build_11_image_inspect_that_hangs_is_stopped() {
     image_build_stops(
         "",
         "case \"$1\" in image) exec sleep 60;; esac\nexit 0\n",
@@ -242,7 +242,7 @@ fn build_11_an_image_inspect_that_hangs_is_stopped() {
 
 /// BUILD-11: `REPROBIT_IMAGE_TIMEOUT` sets the limit when the project does not.
 #[test]
-fn build_11_the_environment_sets_the_image_limit() {
+fn build_11_environment_sets_image_limit() {
     image_build_stops(
         "",
         HANGING_BUILD,
@@ -253,7 +253,7 @@ fn build_11_the_environment_sets_the_image_limit() {
 
 /// BUILD-11: the project's `image-timeout` wins over the environment.
 #[test]
-fn build_11_the_project_image_limit_wins() {
+fn build_11_project_image_limit_wins() {
     image_build_stops(
         "image-timeout = 1",
         HANGING_BUILD,
@@ -283,7 +283,7 @@ fn client(status: u32, inspect: u32) -> String {
 /// BUILD-9: a client that exits 137 on both runs, with its container gone,
 /// fails the step after exactly two runs, under two names.
 #[test]
-fn build_9_a_container_that_vanishes_twice_fails_the_step() {
+fn build_9_container_that_vanishes_twice_fails_step() {
     let (run, calls) = docker_build(20, &client(137, 1));
     let names = run_names(&calls);
     assert_eq!(names.len(), 2, "{calls:?}");
@@ -297,7 +297,7 @@ fn build_9_a_container_that_vanishes_twice_fails_the_step() {
 /// BUILD-9: a client that exits 137 or 125 once, with its container gone, is
 /// run again, and that run's success is the step's.
 #[test]
-fn build_9_a_container_that_vanishes_once_is_retried() {
+fn build_9_container_that_vanishes_once_is_retried() {
     for status in [137, 125] {
         let (run, calls) = docker_build(
             20,
@@ -314,7 +314,7 @@ fn build_9_a_container_that_vanishes_once_is_retried() {
 /// BUILD-9: a client that exits 137 or 125 with its container still present
 /// is not retried, and the container is removed.
 #[test]
-fn build_9_a_container_that_is_present_is_not_retried() {
+fn build_9_container_that_is_present_is_not_retried() {
     for status in [137, 125] {
         let (run, calls) = docker_build(20, &client(status, 0));
         let names = run_names(&calls);
@@ -364,7 +364,7 @@ fn build_9_other_client_failures_are_not_retried() {
 
 /// BUILD-3: a second build waits for the first instead of sharing its stage.
 #[test]
-fn build_3_one_build_at_a_time_per_project() {
+fn build_3_one_build_at_time_per_project() {
     let world = installed(World::with_compiler(
         b"#!/bin/sh\necho start >> \"$STEP_LOG\"\nsleep 1\necho end >> \"$STEP_LOG\"\nwhile [ $# -gt 2 ]; do shift; done\ncp \"$1\" \"$2\"\n",
         None,
@@ -395,7 +395,7 @@ fn build_3_one_build_at_a_time_per_project() {
 
 /// BUILD-4: a `[paths]` change reruns the step.
 #[test]
-fn build_4_the_compilers_paths_key_the_step_cache() {
+fn build_4_compilers_paths_key_step_cache() {
     let world = installed(World::new());
     world.edit("reprobit.toml", &project("", COPY, ""));
     succeeds(&world.rbit(&["build"]));
@@ -420,7 +420,7 @@ fn build_4_the_compilers_paths_key_the_step_cache() {
 
 /// BUILD-5: relative arguments resolve from the step's `cwd`.
 #[test]
-fn build_5_a_steps_working_directory() {
+fn build_5_steps_working_directory() {
     let world = installed(World::new());
     fs::create_dir_all(world.project().join("sub")).expect("sub dir");
     world.edit("sub/data.txt", "original program\n");
@@ -437,7 +437,7 @@ fn build_5_a_steps_working_directory() {
 
 /// BUILD-5: a `cwd` outside `source/` and `build/` is refused.
 #[test]
-fn build_5_a_cwd_outside_the_stage_is_refused() {
+fn build_5_cwd_outside_stage_is_refused() {
     let world = installed(World::new());
     world.edit(
         "reprobit.toml",
@@ -454,7 +454,7 @@ fn build_5_a_cwd_outside_the_stage_is_refused() {
 
 /// BUILD-6: headers behind a linked directory are staged; a loop is walked once.
 #[test]
-fn build_6_headers_behind_a_linked_directory_are_staged() {
+fn build_6_headers_behind_linked_directory_are_staged() {
     let world = installed(World::new());
     let shared = world.temp.path().join("shared");
     fs::create_dir_all(&shared).expect("shared dir");
@@ -482,7 +482,7 @@ fn nested(step: &str) -> World {
 /// BUILD-25: a nested project's header that cannot be read does not fail the build, as
 /// one deleted mid-scan by a throwaway project did.
 #[test]
-fn build_25_an_unreadable_header_in_a_nested_project_is_not_read() {
+fn build_25_unreadable_header_in_nested_project_is_not_read() {
     let world = nested(COPY);
     let header = world.project().join("scratch/y.h");
     fs::set_permissions(&header, fs::Permissions::from_mode(0o000)).expect("chmod");
@@ -493,7 +493,7 @@ fn build_25_an_unreadable_header_in_a_nested_project_is_not_read() {
 
 /// BUILD-25: a nested project's header is not staged.
 #[test]
-fn build_25_a_nested_projects_header_is_not_staged() {
+fn build_25_nested_projects_header_is_not_staged() {
     let world = nested("args = [\"${SOURCE}/scratch/y.h\", \"app.bin\"]");
     let run = world.rbit(&["build"]);
     assert_ne!(run.code, 0, "{}\n{}", run.json, run.stderr);

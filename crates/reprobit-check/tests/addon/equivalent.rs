@@ -70,7 +70,7 @@ fn equivalent(value: &Value) -> bool {
 }
 
 #[test]
-fn equivalent_accepts_another_encoding_of_the_same_instructions() {
+fn equivalent_accepts_another_encoding_of_same_instructions() {
     let add = verdict(
         (&[&LOAD_EAX, &ADD_LONG, &RET], &[]),
         (&[&LOAD_EAX, &ADD_SHORT, &RET], &[]),
@@ -84,7 +84,7 @@ fn equivalent_accepts_another_encoding_of_the_same_instructions() {
 }
 
 #[test]
-fn equivalent_accepts_a_consistent_register_rename() {
+fn equivalent_accepts_consistent_register_rename() {
     let value = verdict(
         (
             &[&LOAD_EDX, &DOUBLE_EDX, &RETURN_EDX, &CLEAR_EDX, &RET],
@@ -99,7 +99,7 @@ fn equivalent_accepts_a_consistent_register_rename() {
 }
 
 #[test]
-fn equivalent_refuses_a_build_that_computes_something_else() {
+fn equivalent_refuses_build_that_computes_something_else() {
     let cases: [(&str, Function<'_>, Function<'_>); 4] = [
         (
             "immediate",
@@ -136,7 +136,7 @@ fn equivalent_refuses_a_build_that_computes_something_else() {
 }
 
 #[test]
-fn equivalent_fails_on_a_symbol_the_build_lacks() {
+fn equivalent_fails_on_symbol_build_lacks() {
     let dir = tempfile::tempdir().unwrap();
     let output = run(
         dir.path(),

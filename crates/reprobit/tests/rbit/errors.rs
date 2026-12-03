@@ -13,7 +13,7 @@ fn failed(run: &Run) -> (&Value, &Value) {
 
 /// ERROR-1: a missing object fails with `kind` `io` and `retryable` false.
 #[test]
-fn error_1_a_missing_object_is_an_io_error_not_worth_retrying() {
+fn error_1_missing_object_is_io_error_not_worth_retrying() {
     let world = World::new();
     let run = world.rbit(&["score", "absent.obj", "other.obj"]);
     assert_eq!(failed(&run), (&json!("io"), &json!(false)));
@@ -28,7 +28,7 @@ fn error_1_a_missing_object_is_an_io_error_not_worth_retrying() {
 
 /// ERROR-3: an unknown command or flag is a typed usage error under `--json`.
 #[test]
-fn error_3_a_command_line_that_does_not_parse_is_a_usage_error() {
+fn error_3_command_line_that_does_not_parse_is_usage_error() {
     let world = World::new();
     for (args, rejected) in [
         (&["nosuch"][..], "nosuch"),
@@ -48,7 +48,7 @@ fn error_3_a_command_line_that_does_not_parse_is_a_usage_error() {
 
 /// ERROR-4: verify on a project with no target fails instead of passing.
 #[test]
-fn error_4_verify_without_a_target_is_a_usage_error() {
+fn error_4_verify_without_target_is_usage_error() {
     let run = World::without_targets().rbit(&["verify"]);
     assert_eq!(failed(&run), (&json!("usage"), &json!(false)));
     assert!(
@@ -62,7 +62,7 @@ fn error_4_verify_without_a_target_is_a_usage_error() {
 
 /// ERROR-4: status asks for a target instead of suggesting verify.
 #[test]
-fn error_4_status_without_a_target_says_what_to_add() {
+fn error_4_status_without_target_says_what_to_add() {
     let world = World::without_targets();
     assert_eq!(world.rbit(&["setup"]).code, 0);
     let run = world.rbit(&["status"]);
@@ -76,14 +76,14 @@ fn error_4_status_without_a_target_says_what_to_add() {
 
 /// ERROR-3: help is not an error, under `--json` too.
 #[test]
-fn error_3_help_is_not_an_error() {
+fn error_3_help_is_not_error() {
     let run = World::new().rbit(&["--help"]);
     assert_eq!(run.code, 0, "{}", run.stderr);
 }
 
 /// ERROR-1: a directory with no project is an io error that names the directory.
 #[test]
-fn error_1_a_missing_project_is_an_io_error_not_worth_retrying() {
+fn error_1_missing_project_is_io_error_not_worth_retrying() {
     let world = World::new();
     let run = world.rbit(&["verify", "absent-project"]);
     assert_eq!(run.code, 2, "{}", run.stderr);
@@ -99,7 +99,7 @@ fn error_1_a_missing_project_is_an_io_error_not_worth_retrying() {
 
 /// ERROR-1: the MCP error for the same call carries the same `kind` and `retryable`.
 #[test]
-fn error_1_an_mcp_error_carries_the_same_kind() {
+fn error_1_mcp_error_carries_same_kind() {
     let world = World::new();
     let dir = world.project().to_string_lossy().into_owned();
     let replies = super::mcp::session(
@@ -122,7 +122,7 @@ fn error_1_an_mcp_error_carries_the_same_kind() {
 
 /// ERROR-2: a download from a host that does not answer fails as a retryable network error.
 #[test]
-fn error_2_an_unreachable_host_is_a_retryable_network_error() {
+fn error_2_unreachable_host_is_retryable_network_error() {
     let world = World::new();
     let catalog = world.temp.path().join("catalog.toml");
     let text = fs::read_to_string(&catalog).expect("catalog");

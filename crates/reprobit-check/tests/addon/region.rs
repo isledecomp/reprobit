@@ -37,7 +37,7 @@ fn stderr(output: &crate::Output) -> String {
 }
 
 #[test]
-fn a_product_keeps_its_value_when_its_operands_trade_registers() {
+fn product_keeps_its_value_when_its_operands_trade_registers() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -55,7 +55,7 @@ fn a_product_keeps_its_value_when_its_operands_trade_registers() {
 }
 
 #[test]
-fn a_difference_whose_operands_trade_registers_is_refused() {
+fn difference_whose_operands_trade_registers_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -96,7 +96,7 @@ fn stores_that_may_overlap_keep_their_order() {
 }
 
 #[test]
-fn a_run_that_a_branch_enters_in_its_middle_is_refused() {
+fn run_that_branch_enters_in_its_middle_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     // `test eax, eax` and `je` to `mov ecx, [esp+8]`
     let path = object(
@@ -123,7 +123,7 @@ fn a_run_that_a_branch_enters_in_its_middle_is_refused() {
 }
 
 #[test]
-fn propose_reorders_and_renames_a_run_at_once() {
+fn propose_reorders_and_renames_run_at_once() {
     let dir = tempfile::tempdir().unwrap();
     let built = object(
         dir.path(),
@@ -175,7 +175,7 @@ fn stores_to_separate_stack_slots_trade_places() {
 }
 
 #[test]
-fn a_sum_keeps_its_value_when_its_addends_come_in_another_order() {
+fn sum_keeps_its_value_when_its_addends_come_in_another_order() {
     let dir = tempfile::tempdir().unwrap();
     // `add eax, [esp+8]` and `add eax, [esp+12]`, whose flags differ between
     // the orders but are dead at `ret`.
@@ -222,7 +222,7 @@ fn x87_loads_keep_their_order() {
 }
 
 #[test]
-fn a_register_zeroed_for_a_sum_may_be_another() {
+fn register_zeroed_for_sum_may_be_another() {
     let dir = tempfile::tempdir().unwrap();
     // `xor ecx, ecx` / `add eax, ecx`, then `mov edx, 0` before `ret`, so
     // `edx` may hold the zero in the run.

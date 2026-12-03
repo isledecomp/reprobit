@@ -1,7 +1,7 @@
 use super::describe;
 
 #[test]
-fn describes_each_instruction_with_the_facts_a_proposer_keys_on() {
+fn describes_each_instruction_with_facts_proposer_keys_on() {
     // mov al, [ebp+8]; mov ecx, [esp+4]; jne +0; ret
     let code = [0x8a, 0x45, 0x08, 0x8b, 0x4c, 0x24, 0x04, 0x75, 0x00, 0xc3];
 

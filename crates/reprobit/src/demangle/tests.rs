@@ -9,12 +9,12 @@ fn arguments_split_only_at_top_level_commas() {
 }
 
 #[test]
-fn an_empty_parameter_list_has_no_arguments() {
+fn empty_parameter_list_has_no_arguments() {
     assert_eq!(split_arguments("").len(), 0);
 }
 
 #[test]
-fn the_last_parameter_list_is_found_past_nested_parentheses() {
+fn last_parameter_list_is_found_past_nested_parentheses() {
     assert_eq!(
         split_params("foo::bar(void (*)(int), char) const"),
         Some(("void (*)(int), char", "const"))
@@ -23,7 +23,7 @@ fn the_last_parameter_list_is_found_past_nested_parentheses() {
 }
 
 #[test]
-fn a_class_ends_at_the_last_scope_outside_template_arguments() {
+fn class_ends_at_last_scope_outside_template_arguments() {
     assert_eq!(
         split_class("a::b<c::d>::run"),
         (Some("a::b<c::d>".to_owned()), "run".to_owned())

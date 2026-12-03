@@ -138,7 +138,7 @@ fn locate_named(image: &[(&str, &[u8], Option<&str>)], archives: &[&Members<'_>]
 
 /// LOCATE-1: a function placed once is found at its address despite its filled relocation.
 #[test]
-fn locate_finds_a_function_placed_once_at_its_address() {
+fn locate_finds_function_placed_once_at_its_address() {
     let run = locate(&[]);
     let load = function(&run, "a.obj", "_load");
     assert_eq!(
@@ -149,7 +149,7 @@ fn locate_finds_a_function_placed_once_at_its_address() {
 
 /// LOCATE-2: a member is linked only when every function it defines is found.
 #[test]
-fn locate_counts_a_member_linked_only_when_all_its_functions_are_found() {
+fn locate_counts_member_linked_only_when_all_its_functions_are_found() {
     let run = locate(&["--all"]);
     assert_eq!(function(&run, "a.obj", "_two")["address"], 10);
     assert_eq!(function(&run, "b.obj", "_one")["status"], "absent");
@@ -162,7 +162,7 @@ fn locate_counts_a_member_linked_only_when_all_its_functions_are_found() {
 
 /// LOCATE-3: a function at several places is ambiguous, and its member is not linked.
 #[test]
-fn locate_reports_a_function_at_several_places_as_ambiguous() {
+fn locate_reports_function_at_several_places_as_ambiguous() {
     let run = locate(&[]);
     let zero = function(&run, "c.obj", "_zero");
     assert_eq!(
@@ -174,7 +174,7 @@ fn locate_reports_a_function_at_several_places_as_ambiguous() {
 
 /// LOCATE-4: a shared place goes to the one claimant whose member is otherwise found.
 #[test]
-fn locate_gives_a_shared_place_only_to_a_member_found_in_full() {
+fn locate_gives_shared_place_only_to_member_found_in_full() {
     let code = [&[0xcc][..], TWO, ONE, &[0xcc]].concat();
     let run = locate_in(
         &code,
@@ -230,7 +230,7 @@ fn locate_counts_members_with_nothing_placed_instead_of_listing_them() {
 
 /// LOCATE-5: without `--all`, a listed member counts its absent functions.
 #[test]
-fn locate_counts_a_listed_members_absent_functions() {
+fn locate_counts_listed_members_absent_functions() {
     let code = [&[0xcc][..], ONE, &[0xcc]].concat();
     let run = locate_in(
         &code,
@@ -309,7 +309,7 @@ fn locate_counts_copies_of_one_member_in_several_archives_once() {
 
 /// LOCATE-8: a function at several places is found where its member's other function puts it.
 #[test]
-fn locate_places_a_short_function_beside_its_members_other_function() {
+fn locate_places_short_function_beside_its_members_other_function() {
     let member: &Members<'_> = &[("m.obj", &[("_one", ONE, None), ("_zero", ZERO, None)])];
     let beside = [ZERO, &[0xcc], ONE, ZERO, &[0xcc]].concat();
     let run = locate_named(&[("_image", &beside, None)], &[member]);
@@ -331,7 +331,7 @@ fn locate_places_a_short_function_beside_its_members_other_function() {
 
 /// LOCATE-9: the binary's symbol of the same name settles which place is the function's.
 #[test]
-fn locate_settles_places_by_the_binarys_symbol_names() {
+fn locate_settles_places_by_binarys_symbol_names() {
     let member: &Members<'_> = &[("t.obj", &[("_zero", ZERO, None)])];
     let run = locate_named(&[("_pad", ZERO, None), ("_zero", ZERO, None)], &[member]);
     assert_eq!(entries(&run), [("found".to_owned(), Some(3), true)]);
@@ -356,7 +356,7 @@ fn locate_settles_places_by_the_binarys_symbol_names() {
 
 /// LOCATE-10: a relocated MIPS `lw` is masked only in its immediate, so `sw` is not a place.
 #[test]
-fn locate_10_a_mips_opcode_difference_is_not_a_place() {
+fn locate_10_mips_opcode_difference_is_not_place() {
     let reloc = Some(("_data", object::elf::R_MIPS_LO16));
     let place = |code: &'static [u8]| {
         let world = World::new();

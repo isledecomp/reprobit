@@ -43,7 +43,7 @@ fn listed(row: &serde_json::Value, key: &str) -> Vec<String> {
 
 /// TOOLS-7: installing an `sdk` reports its root and the lib and include directories it lists.
 #[test]
-fn tools_7_an_sdk_install_reports_its_lib_and_include_directories() {
+fn tools_7_sdk_install_reports_its_lib_and_include_directories() {
     let world = World::new();
     let archive = mirror(&world, "sdk.zip");
     archives::zip(&archive, &SDK_FILES);
@@ -68,7 +68,7 @@ fn tools_7_an_sdk_install_reports_its_lib_and_include_directories() {
 
 /// TOOLS-7: a listed directory the archive lacks fails the install and installs nothing.
 #[test]
-fn tools_7_a_missing_include_directory_fails_the_install() {
+fn tools_7_missing_include_directory_fails_install() {
     let world = World::new();
     let archive = mirror(&world, "sdk.zip");
     archives::zip(&archive, &SDK_FILES);
@@ -96,7 +96,7 @@ fn tools_7_a_missing_include_directory_fails_the_install() {
 /// TOOLS-8: `which` and `run` refuse an `sdk`, and nothing runs.
 #[cfg(unix)]
 #[test]
-fn tools_8_an_sdk_is_never_run() {
+fn tools_8_sdk_is_never_run() {
     let world = World::new();
     let archive = mirror(&world, "sdk.zip");
     archives::zip(&archive, &[("bin/tool", b"#!/bin/sh\ntouch ran\n")]);
@@ -123,7 +123,7 @@ fn tools_8_an_sdk_is_never_run() {
 
 /// TOOLS-8: an `sdk` entry with a `bin` map does not install.
 #[test]
-fn tools_8_an_sdk_with_a_bin_map_fails_to_install() {
+fn tools_8_sdk_with_bin_map_fails_to_install() {
     let world = World::new();
     let archive = mirror(&world, "sdk.zip");
     archives::zip(&archive, &[("bin/tool", b"x")]);
@@ -148,7 +148,7 @@ fn tools_8_an_sdk_with_a_bin_map_fails_to_install() {
 
 /// TOOLS-9: a 7z and a RAR archive unpack with the archive's bytes.
 #[test]
-fn tools_9_a_rar_or_7z_archive_unpacks() {
+fn tools_9_rar_or_7z_archive_unpacks() {
     let world = World::new();
     let files: [(&str, &[u8]); 2] = [("lib/a.lib", b"library"), ("include/a.h", b"header")];
     let sevenz = mirror(&world, "sdk.7z");
@@ -170,7 +170,7 @@ fn tools_9_a_rar_or_7z_archive_unpacks() {
 
 /// TOOLS-9: a 7z entry that climbs out with `..` stays inside the install.
 #[test]
-fn tools_9_a_climbing_7z_entry_stays_inside_the_install() {
+fn tools_9_climbing_7z_entry_stays_inside_install() {
     let world = World::new();
     let sevenz = mirror(&world, "sdk.7z");
     archives::sevenz(&sevenz, &[("../escape.txt", b"x"), ("ok.txt", b"y")]);
@@ -185,7 +185,7 @@ fn tools_9_a_climbing_7z_entry_stays_inside_the_install() {
 
 /// TOOLS-11: a tar hard link becomes a second name for its file inside the install.
 #[test]
-fn tools_11_a_tar_hard_link_names_a_file_in_the_install() {
+fn tools_11_tar_hard_link_names_file_in_install() {
     let world = World::new();
     let tar = mirror(&world, "sdk.tar");
     archives::tar(
@@ -207,7 +207,7 @@ fn tools_11_a_tar_hard_link_names_a_file_in_the_install() {
 
 /// TOOLS-11: a tar hard link to a file the install does not hold fails the install.
 #[test]
-fn tools_11_a_hard_link_to_a_missing_file_fails_the_install() {
+fn tools_11_hard_link_to_missing_file_fails_install() {
     let world = World::new();
     let tar = mirror(&world, "sdk.tar");
     archives::tar(&tar, &[("ok.txt", b"y")], &[("bin/bad", "missing.txt")]);
@@ -221,7 +221,7 @@ fn tools_11_a_hard_link_to_a_missing_file_fails_the_install() {
 
 /// TOOLS-12: a `.deb` unpacks its `data.tar.xz` below `strip`, symlinks included.
 #[test]
-fn tools_12_a_debian_package_unpacks_its_data() {
+fn tools_12_debian_package_unpacks_its_data() {
     let world = World::new();
     let deb = mirror(&world, "tool.deb");
     // Windows makes a tar symlink only with a privilege the test runner may lack.
@@ -257,7 +257,7 @@ fn tools_12_a_debian_package_unpacks_its_data() {
 
 /// TOOLS-12: a `.deb` without a `data.tar` fails the install and says so.
 #[test]
-fn tools_12_a_debian_package_without_data_fails() {
+fn tools_12_debian_package_without_data_fails() {
     let world = World::new();
     let deb = mirror(&world, "tool.deb");
     archives::deb(
@@ -284,7 +284,7 @@ fn strip_last(world: &World, strip: &str) {
 
 /// TOOLS-13: a product `.pkg` unpacks its component's gzip cpio payload below `strip`.
 #[test]
-fn tools_13_a_macos_package_unpacks_its_payloads() {
+fn tools_13_macos_package_unpacks_its_payloads() {
     use archives::CpioEntry::{File, Symlink};
     let world = World::new();
     let pkg = mirror(&world, "tool.pkg");
@@ -334,7 +334,7 @@ fn tools_13_a_macos_package_unpacks_its_payloads() {
 
 /// TOOLS-13: a pbzx payload unpacks, and a climbing entry stays inside the install.
 #[test]
-fn tools_13_a_pbzx_payload_unpacks_inside_the_install() {
+fn tools_13_pbzx_payload_unpacks_inside_install() {
     use archives::CpioEntry::File;
     let world = World::new();
     let pkg = mirror(&world, "tool.pkg");
@@ -355,7 +355,7 @@ fn tools_13_a_pbzx_payload_unpacks_inside_the_install() {
 
 /// TOOLS-13: a payload symlink that points outside the install fails the install.
 #[test]
-fn tools_13_a_symlink_out_of_the_install_fails() {
+fn tools_13_symlink_out_of_install_fails() {
     use archives::CpioEntry::{File, Symlink};
     let world = World::new();
     let pkg = mirror(&world, "tool.pkg");

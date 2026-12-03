@@ -14,7 +14,7 @@ fn splat_lines_read_address_and_size_and_skip_other_attributes() {
 }
 
 #[test]
-fn plain_lines_are_hex_with_or_without_a_prefix() {
+fn plain_lines_are_hex_with_or_without_prefix() {
     let map = parse("# c\n00100000 40 foo\n0x100040 0x8 bar\n").expect("map");
 
     assert_eq!(map["foo"], place(0x0010_0000, Some(0x40)));
@@ -22,7 +22,7 @@ fn plain_lines_are_hex_with_or_without_a_prefix() {
 }
 
 #[test]
-fn a_malformed_line_names_its_number() {
+fn malformed_line_names_its_number() {
     for text in ["foo bar\n", "a b c d\n", "x = zz;\n", "1000 zz foo\n"] {
         let error = format!("{:#}", parse(text).expect_err(text));
         assert!(error.contains("line 1"), "{text:?}: {error}");

@@ -153,7 +153,7 @@ fn agents_are_described_briefly() {
 }
 
 #[test]
-fn harness_plugins_carry_identical_copies_of_the_universal_skills() {
+fn harness_plugins_carry_identical_copies_of_universal_skills() {
     let universal = repo().join("plugins").join(UNIVERSAL).join("skills");
     let mut problems = Vec::new();
     let harnesses: Vec<PathBuf> = plugins()
@@ -188,7 +188,7 @@ fn harness_plugins_carry_identical_copies_of_the_universal_skills() {
 }
 
 #[test]
-fn codex_agents_in_the_repo_match_the_plugin_copies() {
+fn codex_agents_in_repo_match_plugin_copies() {
     let shipped = repo().join("plugins/reprobit-codex/agents");
     let local = repo().join(".codex/agents");
     assert_eq!(files(&shipped), files(&local));
@@ -310,7 +310,7 @@ fn servers(plugin: &Path) -> Vec<String> {
 
 /// MCP-5: only the opt-in plugin starts the server.
 #[test]
-fn mcp_5_only_the_mcp_plugin_registers_a_server() {
+fn mcp_5_only_mcp_plugin_registers_server() {
     let mut problems = Vec::new();
     for plugin in plugins() {
         let found = servers(&plugin);
@@ -331,7 +331,7 @@ fn mcp_5_only_the_mcp_plugin_registers_a_server() {
 
 /// A release moves every plugin manifest and the crate to one version together.
 #[test]
-fn every_plugin_manifest_carries_the_crate_version() {
+fn every_plugin_manifest_carries_crate_version() {
     let expected = env!("CARGO_PKG_VERSION");
     let mut problems = Vec::new();
     let mut seen = 0;
@@ -385,7 +385,7 @@ fn fnscore(log: &[&str], extra: &[&str]) -> (i32, String) {
 
 /// MATCH-1: the scorer refuses an attempt past the function's budget.
 #[test]
-fn match_1_the_scorer_stops_a_function_at_its_budget() {
+fn match_1_scorer_stops_function_at_its_budget() {
     let log: Vec<String> = (0..25).map(|at| format!("DIFF {}", 30 - at)).collect();
     let log: Vec<&str> = log.iter().map(String::as_str).collect();
 
@@ -399,7 +399,7 @@ fn match_1_the_scorer_stops_a_function_at_its_budget() {
 
 /// MATCH-2: the scorer refuses an attempt after 8 that did not improve.
 #[test]
-fn match_2_the_scorer_stops_a_stalled_function() {
+fn match_2_scorer_stops_stalled_function() {
     let stalled = [
         "DIFF 5", "DIFF 5", "DIFF 6", "DIFF 7", "DIFF 5", "DIFF 9", "DIFF 6", "DIFF 5", "DIFF 8",
     ];
@@ -418,7 +418,7 @@ fn match_2_the_scorer_stops_a_stalled_function() {
 
 /// MATCH-3: the scorer refuses an attempt once its timeout passed since the first timed one.
 #[test]
-fn match_3_the_scorer_stops_at_its_timeout() {
+fn match_3_scorer_stops_at_its_timeout() {
     let log = ["DIFF 5\t1000"];
 
     let (code, out) = fnscore(&log, &[]);

@@ -58,7 +58,7 @@ fn attempts(world: &World, counts: &[(&str, usize)]) {
 }
 
 #[test]
-fn triage_1_lists_twins_then_near_misses_then_the_rest() {
+fn triage_1_lists_twins_then_near_misses_then_rest() {
     let world = built_world();
 
     let run = world.rbit(&["triage"]);
@@ -79,7 +79,7 @@ fn triage_1_lists_twins_then_near_misses_then_the_rest() {
 }
 
 #[test]
-fn triage_2_each_function_carries_the_budget_left() {
+fn triage_2_each_function_carries_budget_left() {
     let world = built_world();
     attempts(&world, &[("_near", 3), ("_far", 25)]);
 
@@ -110,7 +110,7 @@ fn triage_3_writes_no_record_of_matches() {
 }
 
 #[test]
-fn triage_4_a_limit_shortens_the_list_but_not_the_total() {
+fn triage_4_limit_shortens_list_but_not_total() {
     let world = built_world();
 
     let run = world.rbit(&["triage", "--limit", "2"]);

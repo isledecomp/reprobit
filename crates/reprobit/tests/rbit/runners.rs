@@ -107,7 +107,7 @@ fn project(extra: &str, steps: &str) -> String {
 
 /// BUILD-7: a step of a second tool that needs a container runs in one, with its own install mounted.
 #[test]
-fn build_7_a_second_tool_runs_in_its_own_container() {
+fn build_7_second_tool_runs_in_its_own_container() {
     let world = world();
     world.edit(
         "reprobit.toml",
@@ -154,7 +154,7 @@ fn set_up_run(world: &World) {
 
 /// TOOLS-3: `rbit tool run` stages the current directory for a container tool and writes outputs back.
 #[test]
-fn tools_3_a_container_tool_runs_from_the_command_line() {
+fn tools_3_container_tool_runs_from_command_line() {
     let world = world();
     set_up_run(&world);
     let run = rbit(
@@ -184,7 +184,7 @@ fn tools_3_a_container_tool_runs_from_the_command_line() {
 
 /// TOOLS-4: a staged run is given only what its arguments name, and files outside the directory are refused.
 #[test]
-fn tools_4_a_staged_run_sees_only_the_files_it_is_given() {
+fn tools_4_staged_run_sees_only_files_it_is_given() {
     let world = world();
     set_up_run(&world);
     let outside = world.temp.path().join("outside.c");
@@ -228,7 +228,7 @@ fn tools_4_a_staged_run_sees_only_the_files_it_is_given() {
 
 /// TOOLS-5: a path glued to a flag is staged, and refused when it leaves the directory or is a reference.
 #[test]
-fn tools_5_a_path_glued_to_a_flag_is_staged_and_checked() {
+fn tools_5_path_glued_to_flag_is_staged_and_checked() {
     let world = world();
     set_up_run(&world);
     let include = world.project().join("include");

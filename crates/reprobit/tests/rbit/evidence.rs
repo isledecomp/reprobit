@@ -87,7 +87,7 @@ fn evidence_2_progress_counts_only_verified_bytes() {
 
 /// EVIDENCE-2: a build and a score alone verify nothing.
 #[test]
-fn evidence_2_no_progress_before_a_verification() {
+fn evidence_2_no_progress_before_verification() {
     let world = evidence_world(ZERO, true);
     succeeds(&world.rbit(&["build"]));
     succeeds(&world.rbit(&["score"]));
@@ -99,7 +99,7 @@ fn evidence_2_no_progress_before_a_verification() {
 
 /// EVIDENCE-2: a reloc function counts once every target is identical.
 #[test]
-fn evidence_2_an_identical_target_verifies_its_reloc_functions() {
+fn evidence_2_identical_target_verifies_its_reloc_functions() {
     let world = evidence_world(ZERO, true);
 
     let run = world.rbit(&["verify"]);
@@ -124,7 +124,7 @@ const ZERO_OTHER_ENCODING: &[u8] = &[0x33, 0xc0, 0xc3];
 
 /// EVIDENCE-3: only the different function is asked about, and it counts apart.
 #[test]
-fn evidence_3_an_equivalent_function_is_reported_apart() {
+fn evidence_3_equivalent_function_is_reported_apart() {
     let world = evidence_world_for(ZERO, ZERO_OTHER_ENCODING, false);
     world.addon(ADDON, "equivalent = true\n");
     succeeds(&world.rbit(&["setup"]));
@@ -162,7 +162,7 @@ fn evidence_3_an_equivalent_function_is_reported_apart() {
 
 /// EVIDENCE-3: a function the checker does not prove stays different, whatever the script says.
 #[test]
-fn evidence_3_a_function_the_checker_does_not_prove_is_not_reported_equivalent() {
+fn evidence_3_function_checker_does_not_prove_is_not_reported_equivalent() {
     let world = evidence_world(TWO, false);
     world.addon(ADDON, "equivalent = true\n");
     succeeds(&world.rbit(&["setup"]));
@@ -175,7 +175,7 @@ fn evidence_3_a_function_the_checker_does_not_prove_is_not_reported_equivalent()
 
 /// EVIDENCE-3: an add-on whose entry does not set `equivalent` is not asked.
 #[test]
-fn evidence_3_an_add_on_without_the_flag_is_not_asked() {
+fn evidence_3_add_on_without_flag_is_not_asked() {
     let world = evidence_world_for(ZERO, ZERO_OTHER_ENCODING, false);
     world.addon(ADDON, "");
     succeeds(&world.rbit(&["setup"]));
@@ -207,7 +207,7 @@ fn installed_scripts(world: &World) -> Vec<std::path::PathBuf> {
 /// ADDON-1, EVIDENCE-3: an installed script that no longer matches its pin fails a
 /// verification that would otherwise pass.
 #[test]
-fn evidence_3_a_changed_add_on_script_fails_the_verification() {
+fn evidence_3_changed_add_on_script_fails_verification() {
     let world = evidence_world(TWO, true);
     world.addon(ADDON, "equivalent = true\n");
     succeeds(&world.rbit(&["setup"]));

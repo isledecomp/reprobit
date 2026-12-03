@@ -122,7 +122,7 @@ fn rename_all(world: &World, artifact: &str, functions: &[&str]) {
 }
 
 #[test]
-fn grind_finds_a_register_rename_and_the_saved_rename_matches() {
+fn grind_finds_register_rename_and_saved_rename_matches() {
     let world = object_world(
         "main.obj",
         &coff_function(SAVES_ESI_FIRST),
@@ -156,7 +156,7 @@ fn grind_finds_a_register_rename_and_the_saved_rename_matches() {
 
 /// GRIND-1: with no `--reference-object`, grind uses the one the step names.
 #[test]
-fn grind_1_the_steps_reference_object_is_the_default() {
+fn grind_1_steps_reference_object_is_default() {
     let world = object_world(
         "main.obj",
         &coff_function(SAVES_ESI_FIRST),
@@ -227,7 +227,7 @@ fn grind_2_stops_at_its_budget() {
 
 /// GRIND-3: grind stops a search whose distance stopped falling, and `--stall` raises it.
 #[test]
-fn grind_3_stops_a_stalled_search() {
+fn grind_3_stops_stalled_search() {
     stopped(
         &grind_unmatched(&["--family", "forward", "--limit", "10", "--stall", "2"]),
         3,
@@ -252,7 +252,7 @@ fn grind_4_stops_at_its_timeout() {
 
 /// GRIND-5: a search with no candidates left stops as exhausted; a match carries no stop.
 #[test]
-fn grind_5_a_search_with_nothing_left_says_so() {
+fn grind_5_search_with_nothing_left_says_so() {
     stopped(&grind_unmatched(&["--family", "none"]), 1, "exhausted");
     let found = grind_unmatched(&["--family", "registers"]);
     assert_eq!(succeeds(&found)["stop"], Value::Null, "{}", found.json);
@@ -260,7 +260,7 @@ fn grind_5_a_search_with_nothing_left_says_so() {
 
 /// GRIND-1: a step with no `reference-object` needs the flag.
 #[test]
-fn grind_1_without_a_reference_object_is_a_usage_error() {
+fn grind_1_without_reference_object_is_usage_error() {
     let world = object_world(
         "main.obj",
         &coff_function(SAVES_ESI_FIRST),
@@ -282,7 +282,7 @@ fn grind_1_without_a_reference_object_is_a_usage_error() {
 }
 
 #[test]
-fn a_rename_that_would_miss_an_implicit_register_use_is_refused() {
+fn rename_that_would_miss_implicit_register_use_is_refused() {
     // `movsd` copies from [esi] to [edi] without naming either register.
     let world = object_world(
         "main.obj",
@@ -373,7 +373,7 @@ fn dwarf_info(functions: &[(&str, u8)]) -> [DebugSection; 2] {
 }
 
 #[test]
-fn a_register_rename_carries_into_dwarf_locations_and_unwind_rules() {
+fn register_rename_carries_into_dwarf_locations_and_unwind_rules() {
     // `g` saves and keeps a variable in esi too; only `f` is renamed.
     let object = |code: &[u8], saves: &[u8], location: u8| {
         let mut debug = vec![eh_frame(&[("f", saves), ("g", &[0x41, 0x0e, 8, 0x86, 2])])];
@@ -407,7 +407,7 @@ fn a_register_rename_carries_into_dwarf_locations_and_unwind_rules() {
 /// Every function of a step's `registers` table is renamed once in DWARF, however many
 /// share the object: a second rename of the same bytes would undo the first.
 #[test]
-fn a_register_rename_of_several_functions_reaches_each_functions_dwarf_once() {
+fn register_rename_of_several_functions_reaches_each_functions_dwarf_once() {
     let object = |code: &[u8], saves: &[u8], location: u8| {
         let mut debug = vec![eh_frame(&[("f", saves), ("g", saves)])];
         debug.extend(dwarf_info(&[("f", location), ("g", location)]));
@@ -543,7 +543,7 @@ fn codeview_registers(object: &[u8]) -> Vec<(u16, String)> {
 }
 
 #[test]
-fn a_register_rename_carries_into_codeview_records_without_touching_shared_ones() {
+fn register_rename_carries_into_codeview_records_without_touching_shared_ones() {
     let functions = [
         ("_f", SAVES_ESI_FIRST),
         ("_g", SAVES_ESI_FIRST),
@@ -580,7 +580,7 @@ fn a_register_rename_carries_into_codeview_records_without_touching_shared_ones(
 const MSVC_4X: &[u8] = include_bytes!("../../../../catalog/addons/msvc-4x/init.lua");
 
 #[test]
-fn grind_saves_an_add_on_rewrite_that_makes_the_function_match() {
+fn grind_saves_add_on_rewrite_that_makes_function_match() {
     // `mov eax, 1; mov ecx, 2; ret`, and the reference with the independent moves swapped.
     let world = object_world(
         "main.obj",
@@ -661,7 +661,7 @@ mod addon_limits {
     const WAIT: &str = "local n = 0 while n < 1e12 do n = n + 1 end";
 
     #[test]
-    fn addon_3_a_script_out_of_instructions_stops_and_a_larger_budget_finishes() {
+    fn addon_3_script_out_of_instructions_stops_and_larger_budget_finishes() {
         let world = world(BURN);
 
         let stopped = grind(&world, &["--addon-budget", "100000"]);
@@ -677,7 +677,7 @@ mod addon_limits {
     }
 
     #[test]
-    fn addon_3_a_script_out_of_memory_stops_and_a_larger_limit_finishes() {
+    fn addon_3_script_out_of_memory_stops_and_larger_limit_finishes() {
         let world = world(HOLD);
 
         let stopped = grind(&world, &["--addon-memory", "1"]);
@@ -692,7 +692,7 @@ mod addon_limits {
     }
 
     #[test]
-    fn addon_3_a_script_out_of_time_stops_on_the_add_on_timeout() {
+    fn addon_3_script_out_of_time_stops_on_add_on_timeout() {
         let world = world(WAIT);
 
         let stopped = grind(
@@ -736,7 +736,7 @@ mod addon_example {
     }
 
     #[test]
-    fn addon_8_the_example_swaps_two_independent_moves_and_the_checker_certifies_it() {
+    fn addon_8_example_swaps_two_independent_moves_and_checker_certifies_it() {
         // `mov eax, 1; mov ecx, 2; ret`, and the reference with the moves swapped.
         let run = grind(
             &[0xb8, 1, 0, 0, 0, 0xb9, 2, 0, 0, 0, 0xc3],
@@ -752,7 +752,7 @@ mod addon_example {
     }
 
     #[test]
-    fn addon_8_the_example_proposes_a_swap_of_dependent_instructions_and_the_checker_refuses_it() {
+    fn addon_8_example_proposes_swap_of_dependent_instructions_and_checker_refuses_it() {
         // `mov eax, 1; add eax, 2; ret`, and the reference with those two swapped.
         let run = grind(
             &[0xb8, 1, 0, 0, 0, 0x83, 0xc0, 2, 0xc3],

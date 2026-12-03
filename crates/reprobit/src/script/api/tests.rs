@@ -35,7 +35,7 @@ fn calling() -> Handle {
 }
 
 #[test]
-fn addon_4_a_mips_function_decodes_to_its_ops() {
+fn addon_4_mips_function_decodes_to_its_ops() {
     let script = load(
         "function probe(h)
            local code = h:bytes('f')
@@ -64,7 +64,7 @@ fn addon_4_a_mips_function_decodes_to_its_ops() {
 }
 
 #[test]
-fn addon_4_an_x86_function_lists_its_relocations() {
+fn addon_4_x86_function_lists_its_relocations() {
     let script = load(
         "function probe(h)
            local rows = h:relocations('_f')
@@ -119,7 +119,7 @@ fn addon_4_symbols_sections_and_function_bytes_are_listed() {
 }
 
 #[test]
-fn addon_5_an_x86_instruction_carries_what_a_proposer_needs() {
+fn addon_5_x86_instruction_carries_what_proposer_needs() {
     let script = load(
         "function probe(h)
            local code, why = h:bytes('_f')
@@ -177,7 +177,7 @@ fn addon_5_each_instruction_set_decodes_by_name() {
 }
 
 #[test]
-fn addon_5_an_unknown_instruction_set_is_an_error() {
+fn addon_5_unknown_instruction_set_is_error() {
     let script = load("function probe() return rbit.decode('z80', 'x') end");
 
     let halt = script.call("probe", ()).expect_err("fails");
@@ -186,7 +186,7 @@ fn addon_5_an_unknown_instruction_set_is_an_error() {
 }
 
 #[test]
-fn addon_6_no_path_or_io_reaches_a_file() {
+fn addon_6_no_path_or_io_reaches_file() {
     let script = load(
         "function probe(h)
            local names = {}
@@ -213,7 +213,7 @@ fn addon_6_no_path_or_io_reaches_a_file() {
 }
 
 #[test]
-fn addon_7_rewrite_returns_a_new_handle_and_leaves_the_old_one() {
+fn addon_7_rewrite_returns_new_handle_and_leaves_old_one() {
     // mov eax, 1; mov ecx, 2; ret: the two moves are independent.
     let handle = coff("_f", &[0xb8, 1, 0, 0, 0, 0xb9, 2, 0, 0, 0, 0xc3], &[]);
     let script = load(
@@ -232,7 +232,7 @@ fn addon_7_rewrite_returns_a_new_handle_and_leaves_the_old_one() {
 }
 
 #[test]
-fn addon_7_rewrite_refuses_with_the_checkers_reason() {
+fn addon_7_rewrite_refuses_with_checkers_reason() {
     // mov eax, 1; add eax, 2; ret: the add reads the move's result.
     let handle = coff("_f", &[0xb8, 1, 0, 0, 0, 0x83, 0xc0, 2, 0xc3], &[]);
     let script = load(
@@ -261,7 +261,7 @@ fn swapped() -> (Handle, Handle) {
 }
 
 #[test]
-fn addon_10_propose_returns_the_chains_the_search_finds() {
+fn addon_10_propose_returns_chains_search_finds() {
     let (built, reference) = swapped();
     let script = load(
         "function probe(built, reference)
@@ -282,7 +282,7 @@ fn addon_10_propose_returns_the_chains_the_search_finds() {
 }
 
 #[test]
-fn addon_10_propose_returns_nil_and_a_reason_for_a_missing_symbol() {
+fn addon_10_propose_returns_nil_and_reason_for_missing_symbol() {
     let (built, reference) = swapped();
     let script = load(
         "function probe(built, reference)

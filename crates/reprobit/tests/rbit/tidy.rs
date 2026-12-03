@@ -119,7 +119,7 @@ fn tidy_6_listing_writes_nothing() {
 
 /// TIDY-2: a constructor over a `__nw__` call becomes `new`, and the declarations nothing uses go.
 #[test]
-fn tidy_2_accept_rewrites_a_constructor_over_new_and_drops_unused_declarations() {
+fn tidy_2_accept_rewrites_constructor_over_new_and_drops_unused_declarations() {
     let world = tidy_world(ONE, ONE);
 
     let run = world.rbit(&["tidy", "--accept"]);
@@ -136,7 +136,7 @@ fn tidy_2_accept_rewrites_a_constructor_over_new_and_drops_unused_declarations()
 
 /// TIDY-3: a destructor behind a null test becomes a braced `delete`.
 #[test]
-fn tidy_3_accept_rewrites_a_destructor_behind_a_null_test() {
+fn tidy_3_accept_rewrites_destructor_behind_null_test() {
     let world = tidy_world(ONE, ONE);
 
     let run = world.rbit(&["tidy", "--accept"]);
@@ -151,7 +151,7 @@ fn tidy_3_accept_rewrites_a_destructor_behind_a_null_test() {
 /// TIDY-4: an edit that changes a function's verdict is put back and reported; the edits that
 /// keep every verdict stay.
 #[test]
-fn tidy_4_accept_reverts_an_edit_that_changes_a_verdict() {
+fn tidy_4_accept_reverts_edit_that_changes_verdict() {
     let world = tidy_world(ONE, TWO);
 
     let run = world.rbit(&["tidy", "--accept"]);

@@ -123,7 +123,7 @@ described below. A script cannot add a kind.
 [`examples/addons/swap-moves/init.lua`](../examples/addons/swap-moves/init.lua) is a short
 script that reads both functions with `rbit.decode`, finds the adjacent swap that makes the
 built function read as the reference, and proposes the `schedule` for it. Its test,
-`addon_8_the_example_swaps_two_independent_moves_and_the_checker_certifies_it`, runs it through
+`addon_8_example_swaps_two_independent_moves_and_checker_certifies_it`, runs it through
 `rbit grind`, and the next one shows the checker refusing a swap of dependent instructions the
 script proposes just the same.
 

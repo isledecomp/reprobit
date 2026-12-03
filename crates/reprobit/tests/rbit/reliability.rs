@@ -27,7 +27,7 @@ fn survived(run: &Run, what: &str) {
 }
 
 #[test]
-fn a_corrupt_object_or_binary_never_crashes_a_command() {
+fn corrupt_object_or_binary_never_crashes_command() {
     let world = World::new();
     for (name, bytes) in HOSTILE {
         std::fs::write(world.project().join(format!("{name}.bin")), bytes).expect("fixture");
@@ -45,7 +45,7 @@ fn a_corrupt_object_or_binary_never_crashes_a_command() {
 }
 
 #[test]
-fn a_corrupt_project_file_is_a_typed_error() {
+fn corrupt_project_file_is_typed_error() {
     let world = World::new();
     for (name, bytes) in HOSTILE {
         std::fs::write(world.project().join("reprobit.toml"), bytes).expect("fixture");

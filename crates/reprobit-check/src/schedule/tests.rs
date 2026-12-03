@@ -83,6 +83,6 @@ fn cases() -> String {
 
 /// PROOF-2: the committed cases hold `check`'s verdicts, for `lake test` to compare.
 #[test]
-fn proof_2_check_verdicts_match_the_cases_lean_replays() {
+fn proof_2_check_verdicts_match_cases_lean_replays() {
     agree("reorder.cases", &cases());
 }
