@@ -1,24 +1,30 @@
 //! TIDY-1 to TIDY-6: `rbit tidy` lists mangled `extern "C"` declarations, and `--accept`
 //! rewrites their calls into C++ only where every function's verdict stays. The fake compiler
 //! copies `main.old` while the source still calls the constructor over `__nw__`, else `main.new`.
-//! That compiler is a shell script, so the `--accept` tests, which run it, are Unix only.
+//! It is a batch file on Windows and a shell script elsewhere, as `World::with_pin`'s is.
 
 #![cfg(test)]
 
 use std::fs;
 
-#[cfg(unix)]
-use serde_json::Value;
-use serde_json::json;
+use serde_json::{Value, json};
 
-#[cfg(unix)]
-use super::Run;
-#[cfg(unix)]
-use super::score::TWO;
-use super::score::{ONE, object};
-use super::{World, succeeds};
+use super::score::{ONE, TWO, object};
+use super::{Run, World, succeeds};
 
-const PICKS: &[u8] = b"#!/bin/sh\nwhile [ $# -gt 2 ]; do shift; done\nif grep -q \"__ct__7PhysicsFv(__nw__\" \"$1\"; then cp \"${1%.cpp}.old\" \"$2\"; else cp \"${1%.cpp}.new\" \"$2\"; fi\n";
+const PICKS: &[u8] = if cfg!(windows) {
+    concat!(
+        "@echo off\r\n:next\r\nif not \"%~3\"==\"\" (shift & goto next)\r\n",
+        // `copy` reads `/` as a switch; compilers take either separator.
+        "set \"from=%~1\"\r\nset \"to=%~2\"\r\nset \"from=%from:/=\\%\"\r\nset \"to=%to:/=\\%\"\r\n",
+        "for %%f in (\"%from%\") do set \"stem=%%~dpnf\"\r\nset \"pick=old\"\r\n",
+        "findstr /l /c:\"__ct__7PhysicsFv(__nw__\" \"%from%\" >nul\r\n",
+        "if errorlevel 1 set \"pick=new\"\r\ncopy /b /y \"%stem%.%pick%\" \"%to%\" >nul\r\n",
+    )
+    .as_bytes()
+} else {
+    b"#!/bin/sh\nwhile [ $# -gt 2 ]; do shift; done\nif grep -q \"__ct__7PhysicsFv(__nw__\" \"$1\"; then cp \"${1%.cpp}.old\" \"$2\"; else cp \"${1%.cpp}.new\" \"$2\"; fi\n"
+};
 
 const SOURCE: &str = "class PArray {\npublic:\n    int n;\n};\nclass Physics {\npublic:\n    int x;\n};\nextern \"C\" void* __nw__FUi(unsigned);\nextern \"C\" void* __ct__7PhysicsFv(void*);\nextern \"C\" void __dt__6PArrayFv(void*, int);\nextern \"C\" void Add__6PArrayFPv(void*, void*);\nvoid f(PArray* p) {\n    Physics* q = (Physics*)__ct__7PhysicsFv(__nw__FUi(0x40));\n    if (p) __dt__6PArrayFv(p, 1);\n    Add__6PArrayFPv(p, q);\n}\n";
 
@@ -44,12 +50,10 @@ fn source(world: &World) -> String {
     fs::read_to_string(world.project().join("main.cpp")).expect("main.cpp")
 }
 
-#[cfg(unix)]
 fn edits(run: &Run) -> &Vec<Value> {
     run.json["edits"].as_array().expect("edits")
 }
 
-#[cfg(unix)]
 fn status_of<'a>(run: &'a Run, before: &str) -> &'a Value {
     edits(run)
         .iter()
@@ -114,7 +118,6 @@ fn tidy_6_listing_writes_nothing() {
 }
 
 /// TIDY-2: a constructor over a `__nw__` call becomes `new`, and the declarations nothing uses go.
-#[cfg(unix)]
 #[test]
 fn tidy_2_accept_rewrites_a_constructor_over_new_and_drops_unused_declarations() {
     let world = tidy_world(ONE, ONE);
@@ -132,7 +135,6 @@ fn tidy_2_accept_rewrites_a_constructor_over_new_and_drops_unused_declarations()
 }
 
 /// TIDY-3: a destructor behind a null test becomes a braced `delete`.
-#[cfg(unix)]
 #[test]
 fn tidy_3_accept_rewrites_a_destructor_behind_a_null_test() {
     let world = tidy_world(ONE, ONE);
@@ -148,7 +150,6 @@ fn tidy_3_accept_rewrites_a_destructor_behind_a_null_test() {
 
 /// TIDY-4: an edit that changes a function's verdict is put back and reported; the edits that
 /// keep every verdict stay.
-#[cfg(unix)]
 #[test]
 fn tidy_4_accept_reverts_an_edit_that_changes_a_verdict() {
     let world = tidy_world(ONE, TWO);
@@ -179,7 +180,6 @@ fn tidy_4_accept_reverts_an_edit_that_changes_a_verdict() {
 }
 
 /// TIDY-5: a form tidy does not rewrite is left and reported with its reason.
-#[cfg(unix)]
 #[test]
 fn tidy_5_accept_leaves_and_reports_forms_it_does_not_rewrite() {
     let world = tidy_world(ONE, ONE);
