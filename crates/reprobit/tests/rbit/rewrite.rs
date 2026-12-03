@@ -707,3 +707,59 @@ mod addon_limits {
         );
     }
 }
+
+/// ADDON-8 and ADDON-12: the worked example in `examples/addons/swap-moves` proposes, and the
+/// host's checker alone decides.
+mod addon_example {
+    use super::{coff_function, object_world, succeeds};
+
+    /// The example add-on's script.
+    const SWAP_MOVES: &[u8] = include_bytes!("../../../../examples/addons/swap-moves/init.lua");
+
+    /// `rbit grind --accept` of `_f` through the example, on a built and a reference function.
+    fn grind(built: &[u8], reference: &[u8]) -> crate::Run {
+        let world = object_world("main.obj", &coff_function(built), &coff_function(reference));
+        world.addon(SWAP_MOVES, "");
+        succeeds(&world.rbit(&["setup"]));
+        world.rbit(&[
+            "grind",
+            "--step",
+            "compile.main",
+            "--symbol",
+            "_f",
+            "--reference-object",
+            "reference/main.obj",
+            "--family",
+            "fake-addon",
+            "--accept",
+        ])
+    }
+
+    #[test]
+    fn addon_8_the_example_swaps_two_independent_moves_and_the_checker_certifies_it() {
+        // `mov eax, 1; mov ecx, 2; ret`, and the reference with the moves swapped.
+        let run = grind(
+            &[0xb8, 1, 0, 0, 0, 0xb9, 2, 0, 0, 0, 0xc3],
+            &[0xb9, 2, 0, 0, 0, 0xb8, 1, 0, 0, 0, 0xc3],
+        );
+
+        let rewrite = succeeds(&run)["found"]["rewrite"].clone();
+        let [saved] = rewrite.as_array().expect("a list").as_slice() else {
+            panic!("one rewrite is saved: {rewrite}");
+        };
+        assert_eq!(saved["args"][0], "schedule", "{rewrite}");
+        assert_eq!(saved["args"][4], "1,0,2", "{rewrite}");
+    }
+
+    #[test]
+    fn addon_8_the_example_proposes_a_swap_of_dependent_instructions_and_the_checker_refuses_it() {
+        // `mov eax, 1; add eax, 2; ret`, and the reference with those two swapped.
+        let run = grind(
+            &[0xb8, 1, 0, 0, 0, 0x83, 0xc0, 2, 0xc3],
+            &[0x83, 0xc0, 2, 0xb8, 1, 0, 0, 0, 0xc3],
+        );
+
+        assert_eq!(run.code, 1, "{} {}", run.json, run.stderr);
+        assert!(run.json["found"].is_null(), "{}", run.json);
+    }
+}
