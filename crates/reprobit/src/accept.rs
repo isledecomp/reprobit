@@ -7,10 +7,11 @@ use std::fs;
 
 use anyhow::Result;
 
+use crate::addon::{Judge, Reference};
 use crate::build;
 use crate::catalog::Catalog;
 use crate::project::{Loaded, Step};
-use crate::score::{self, Grade};
+use crate::score;
 
 /// The functions of `reference` that the step as saved matches and `changed`, the
 /// same step with the change made, does not.
@@ -23,13 +24,16 @@ pub(crate) fn regressions(
     let catalog = Catalog::load()?;
     let compiler = build::compiler(loaded, &catalog)?;
     let (stage, headers) = build::stage(loaded, &compiler, &loaded.state().join("accept"))?;
+    // A verdict hook demotes a function the engine matched, and a demoted one is not kept.
+    let judge = Judge::open(loaded)?;
     let matched = |step: &Step| -> Result<BTreeSet<String>> {
         build::run_step(loaded, &catalog, &compiler, &stage, step, &headers, true)?;
         let built = fs::read(stage.build().join(step.object()?))?;
-        Ok(score::score(reference, &built, &[], step.isa())?
-            .symbols
+        let mut graded = score::score(reference, &built, &[], step.isa())?.symbols;
+        judge.demote(&mut graded, &built, &Reference::Object(reference))?;
+        Ok(graded
             .into_iter()
-            .filter(|scored| matches!(scored.grade, Grade::Exact | Grade::Reloc))
+            .filter(score::Scored::matched)
             .map(|scored| scored.name)
             .collect())
     };

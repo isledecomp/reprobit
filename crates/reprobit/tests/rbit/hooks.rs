@@ -15,10 +15,15 @@ fn project(world: &World) -> String {
 
 /// Appends `[hooks]` with `verdict` to the project of a world that lists the add-on.
 fn hook(world: &World, verdict: &str) {
+    hook_key(world, "verdict", verdict);
+}
+
+/// Appends `[hooks]` with `key` set to the TOML `value`.
+pub(super) fn hook_key(world: &World, key: &str, value: &str) {
     let text = project(world);
     world.edit(
         "reprobit.toml",
-        &format!("{text}\n[hooks]\nverdict = {verdict}\n"),
+        &format!("{text}\n[hooks]\n{key} = {value}\n"),
     );
 }
 
@@ -177,7 +182,7 @@ fn addon_15_hook_that_is_not_add_on_is_refused() {
     );
 }
 
-/// ADDON-15: `score`, `source` and `symbols` are not defined yet.
+/// ADDON-15: `source` and `symbols` are not defined yet.
 #[test]
 fn addon_15_undefined_hook_key_is_refused() {
     let both = object(&[("_f", ZERO, None)]);
@@ -185,7 +190,7 @@ fn addon_15_undefined_hook_key_is_refused() {
     let text = project(&world);
     world.edit(
         "reprobit.toml",
-        &format!("{text}\n[hooks]\nscore = \"fake-addon\"\n"),
+        &format!("{text}\n[hooks]\nsource = \"fake-addon\"\n"),
     );
 
     let run = world.rbit(&["score"]);
@@ -309,4 +314,95 @@ fn addon_18_equal_addend_is_kept() {
     let clean = mips_world(&same, &same, true).rbit(&["score"]);
     assert_eq!(clean.code, 0, "{} {}", clean.json, clean.stderr);
     assert!(row(&clean, "_f").get("hook").is_none(), "{}", clean.json);
+}
+
+/// Two functions graded `different` that the engine ranks equal, `_p` before `_q`.
+fn equal_pair() -> World {
+    let reference = object(&[("_p", ONE, None), ("_q", ONE, None)]);
+    let built = object(&[("_p", TWO, None), ("_q", TWO, None)]);
+    let world = unit_world(&reference, &built);
+    succeeds(&world.rbit(&["setup"]));
+    world
+}
+
+fn listed(run: &Run) -> Vec<&str> {
+    run.json["functions"]
+        .as_array()
+        .expect("functions")
+        .iter()
+        .map(|item| item["name"].as_str().expect("a name"))
+        .collect()
+}
+
+/// Hooks the add-on `script` into `world` as its score.
+fn scored_by(world: &World, script: &str) {
+    world.addon(script.as_bytes(), "");
+    hook_key(world, "score", "\"fake-addon\"");
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+}
+
+const B_IS_CLOSER: &str = r#"
+function score(input)
+  if input.symbol == "_p" then return 9 end
+  return 1
+end
+"#;
+
+/// ADDON-19: triage ranks equal functions by the add-on's score.
+#[test]
+fn addon_19_triage_ranks_by_score() {
+    let world = equal_pair();
+    succeeds(&world.rbit(&["build"]));
+    let plain = world.rbit(&["triage"]);
+    assert_eq!(listed(&plain), ["_p", "_q"], "{}", plain.json);
+
+    scored_by(&world, B_IS_CLOSER);
+    let run = world.rbit(&["triage"]);
+
+    succeeds(&run);
+    assert_eq!(listed(&run), ["_q", "_p"], "{}", run.json);
+}
+
+/// ADDON-19: a score of zero grades nothing.
+#[test]
+fn addon_19_zero_score_certifies_nothing() {
+    let world = equal_pair();
+    scored_by(&world, "function score(input) return 0 end");
+
+    let run = world.rbit(&["score"]);
+
+    assert_eq!(run.code, 1, "{} {}", run.json, run.stderr);
+    assert_eq!(row(&run, "_p")["grade"], "different");
+    assert_eq!(row(&run, "_p")["score"], 0);
+    assert_eq!(run.json["different"], 2);
+}
+
+/// ADDON-19: a score that is no non-negative integer fails the run, naming the add-on.
+#[test]
+fn addon_19_bad_score_fails_run_naming_add_on() {
+    for answer in ["-1", "\"far\"", "1.5", "nil"] {
+        let world = equal_pair();
+        scored_by(
+            &world,
+            &format!("function score(input) return {answer} end"),
+        );
+
+        let run = world.rbit(&["score"]);
+
+        assert_ne!(run.code, 0, "{answer}: {} {}", run.json, run.stderr);
+        assert!(error(&run).contains("fake-addon"), "{answer}: {}", run.json);
+    }
+}
+
+/// ADDON-19: a score hook outside `toolchain.tools` is refused, naming the id.
+#[test]
+fn addon_19_score_hook_outside_toolchain_tools_is_refused() {
+    let world = equal_pair();
+    hook_key(&world, "score", "\"nope\"");
+
+    let run = world.rbit(&["score"]);
+
+    assert_eq!(run.code, 2, "{} {}", run.json, run.stderr);
+    assert!(error(&run).contains("nope"), "{}", run.json);
 }

@@ -10,7 +10,7 @@ use std::path::Path;
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
-use crate::addon::Addon;
+use crate::addon::{Addon, Judge};
 use crate::catalog::Catalog;
 use crate::failure;
 use crate::limits::{Limits, Meter, Stop};
@@ -19,7 +19,7 @@ use crate::rewrite::{self, Registers};
 use crate::script::{Halt, Limits as ScriptLimits};
 use crate::ui;
 use crate::{accept, build};
-use crate::{binary, score, verify};
+use crate::{binary, verify};
 
 /// What bounds a grind: its own search, and each call of an add-on's script.
 #[derive(Debug, Clone, Copy)]
@@ -124,6 +124,7 @@ pub(crate) fn grind(
         limits,
     };
     let mut meter = Meter::new(limits);
+    let judge = Judge::open(loaded)?;
     let current = Match {
         prelude: step.prelude.clone(),
         registers: step.registers.get(symbol).cloned().unwrap_or_default(),
@@ -185,7 +186,8 @@ pub(crate) fn grind(
             outcome.stop = None;
             break;
         }
-        if let Some(stop) = meter.record(score::distance(&reference, &built, symbol, step.isa())) {
+        let distance = judge.distance(&reference, &built, symbol, step.isa())?;
+        if let Some(stop) = meter.record(distance) {
             outcome.stop = Some(stop);
             break;
         }

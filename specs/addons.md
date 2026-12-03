@@ -181,7 +181,7 @@ Then the function is reported in `equivalent`, and one the checker does not prov
 
 ## ADDON-15 A Project Names the Add-ons That Judge Its Matches in a `[hooks]` Table
 
-`reprobit.toml` may hold a `[hooks]` table, with no key `rbit` does not know. Its `verdict` is a list of add-on ids. Each id must be in `toolchain.tools` and of kind `addon`, and a project that lists one that is not is refused before anything is graded, naming the id. The engine holds the hook point and each add-on holds the compiler or platform fact; no compiler or platform name is in the engine. The keys `score` and `symbols` are not defined yet, so `rbit` refuses them as unknown keys until a requirement defines each.
+`reprobit.toml` may hold a `[hooks]` table, with no key `rbit` does not know. Its `verdict` is a list of add-on ids. Each id must be in `toolchain.tools` and of kind `addon`, and a project that lists one that is not is refused before anything is graded, naming the id. The engine holds the hook point and each add-on holds the compiler or platform fact; no compiler or platform name is in the engine. The key `symbols` is not defined yet, so `rbit` refuses it as an unknown key until a requirement defines it.
 
 Given a project whose `[hooks]` lists `verdict = ["nope"]` and whose `toolchain.tools` lacks `nope`
 When `rbit score` runs
@@ -279,3 +279,31 @@ Then it returns `env.MWCIncludes`
 Given a step whose compiler id is `ee-gcc2.95.3-136`
 When its `source` runs
 Then it returns no `env`
+
+## ADDON-19 A Score Hook Ranks the Functions That Do Not Match
+
+`[hooks]` may also hold `score`, one add-on id, which must be in `toolchain.tools` and of kind `addon`, and a project that lists one that is not is refused before anything is graded, naming the id. The add-on's global `score(input)` is called for each function graded `different`, with the table a verdict hook gets (`grade` being `"different"`) and the engine's `distance`, and returns a non-negative integer: how far that function is from its reference. The score row carries it as `score`. `rbit triage` lists the functions of one reason in ascending `score`, where the engine's `distance` ranked them before, and `rbit flags` and `rbit grind` record it as the distance their limits watch, in place of the engine's. A score never changes a grade: only the engine's match test and the verdict hooks grade a function `exact` or `reloc`, so a score of 0 certifies nothing. A hook that fails, stops at a limit, or returns anything but a non-negative integer fails the run, naming the add-on.
+
+Given two functions graded `different` that the engine ranks equal, and a score add-on that returns 9 for `_a` and 1 for `_b`
+When `rbit triage` runs
+Then it lists `_b` before `_a`, and without the hook it lists `_a` first
+
+Given a score add-on that returns 0 for a function graded `different`
+When `rbit score --json` runs
+Then the function is still `different`, with `score` 0, and the run exits 1
+
+Given a score add-on that returns a negative number, or a string
+When `rbit score` runs
+Then the run fails, naming the add-on
+
+Given a score add-on that returns 7 and a flag trial that does not match
+When `rbit flags` runs
+Then the trial's `distance` is 7
+
+## ADDON-20 Every Command That Certifies a Match Goes Through the Verdict Hooks
+
+`--accept` on `rbit grind` and `rbit flags` saves a change only when each function that matched before still matches, and a function a verdict hook demotes does not match. A function that a verdict hook demotes is therefore never counted as matched there, and `rbit flags` does not report a build it demotes as the match. `rbit permute` treats a demoted function as not already matching, and as a near miss where its distance says so.
+
+Given a project whose verdict add-on demotes `_g` in the build a flag makes, and `_g` matching in the build before it
+When `rbit flags --accept` finds the flag that matches `_f`
+Then it refuses the change, naming `_g` as regressed, and writes nothing

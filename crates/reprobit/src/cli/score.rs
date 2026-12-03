@@ -153,7 +153,7 @@ pub(super) fn graded(
             }
             let object = read(&built)?;
             let mut graded = score::score(&reference, &object, &names, isa)?.symbols;
-            judge.demote(&mut graded, &object, &Reference::Object(&reference))?;
+            judge.apply(&mut graded, &object, &Reference::Object(&reference))?;
             graded
         } else {
             score::unbuilt(&reference, isa)?
@@ -198,7 +198,7 @@ fn linked_unit(
         .with_context(|| format!("step {}", step.id))?
         .symbols;
     judge
-        .demote(
+        .apply(
             &mut graded,
             &built,
             &Reference::Linked {
@@ -235,13 +235,13 @@ pub(super) fn unit_graded(
     let graded = if let Some(reference) = &step.reference_object {
         let reference = read(&loaded.root.join(reference))?;
         let mut graded = score::score(&reference, &built, symbols, step.isa())?.symbols;
-        judge.demote(&mut graded, &built, &Reference::Object(&reference))?;
+        judge.apply(&mut graded, &built, &Reference::Object(&reference))?;
         graded
     } else if let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) {
         let image = read(&loaded.root.join(binary))?;
         let map = symbol_map(loaded, map)?;
         let mut graded = score::score_linked(&image, &map, &built, symbols, step.isa())?.symbols;
-        judge.demote(
+        judge.apply(
             &mut graded,
             &built,
             &Reference::Linked {

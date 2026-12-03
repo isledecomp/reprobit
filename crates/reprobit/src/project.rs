@@ -77,24 +77,28 @@ pub(crate) struct Hooks {
     /// environment from its source, before the step runs.
     #[serde(default)]
     pub(crate) source: Vec<String>,
+    /// The add-on whose `score(input)` ranks the functions that do not match.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) score: Option<String>,
 }
 
 impl Hooks {
-    /// Refuses a hook add-on that is not in `tools`, the project's `toolchain.tools`.
+    /// Refuses a hook that names an add-on `tools`, the project's `toolchain.tools`, does not list.
     fn check(&self, tools: &[String]) -> Result<()> {
-        for (hook, ids) in [("verdict", &self.verdict), ("source", &self.source)] {
-            for id in ids {
-                ensure!(
-                    tools.contains(id),
-                    "hooks.{hook} names {id}, which is not in toolchain.tools"
-                );
-            }
+        let named = (self.verdict.iter().map(|id| ("verdict", id)))
+            .chain(self.source.iter().map(|id| ("source", id)))
+            .chain(self.score.iter().map(|id| ("score", id)));
+        for (hook, id) in named {
+            ensure!(
+                tools.contains(id),
+                "hooks.{hook} names {id}, which is not in toolchain.tools"
+            );
         }
         Ok(())
     }
 
     fn is_empty(&self) -> bool {
-        self.verdict.is_empty() && self.source.is_empty()
+        self.verdict.is_empty() && self.source.is_empty() && self.score.is_none()
     }
 }
 

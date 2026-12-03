@@ -13,11 +13,12 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
 
+use crate::addon::Judge;
 use crate::catalog::Catalog;
 use crate::grind::reference_of;
 use crate::limits::{Limits, Meter, Stop};
 use crate::project::{Loaded, Step};
-use crate::{binary, build, score, tools};
+use crate::{binary, build, tools};
 
 /// How often the permuter's directory is read for new compiles and outputs.
 const POLL: Duration = Duration::from_millis(50);
@@ -68,16 +69,17 @@ pub(crate) fn permute(loaded: &Loaded, request: &Request<'_>) -> Result<Outcome>
     let wanted = binary::function(&reference, request.symbol).context("in the reference object")?;
     let root = loaded.state().join("permute");
     let built = compile(loaded, request.step, None, &root.join("check"))?;
-    let scored = score::score(&reference, &built, &[request.symbol.to_owned()], step.isa())?
-        .symbols
-        .into_iter()
-        .next()
+    let judge = Judge::open(loaded)?;
+    let scored = judge
+        .grade(&reference, &built, request.symbol, step.isa())?
         .context("the score names no function")?;
     let mut outcome = Outcome {
         step: request.step.into(),
         symbol: request.symbol.into(),
         near: scored.near(),
-        already_matches: binary::function(&built, request.symbol).is_ok_and(|got| got == wanted),
+        // The same bytes do not match where a verdict hook demotes them.
+        already_matches: scored.hook.is_none()
+            && binary::function(&built, request.symbol).is_ok_and(|got| got == wanted),
         tried: 0,
         best: None,
         found: None,
@@ -101,7 +103,10 @@ pub(crate) fn permute(loaded: &Loaded, request: &Request<'_>) -> Result<Outcome>
     outcome.best = outputs.iter().map(|(score, _)| *score).min();
     for (_, source) in outputs.iter().filter(|(score, _)| *score == 0) {
         let rebuilt = compile(loaded, request.step, Some(source), &root.join("check"))?;
-        if binary::function(&rebuilt, request.symbol).is_ok_and(|got| got == wanted) {
+        let demoted = judge
+            .grade(&reference, &rebuilt, request.symbol, step.isa())?
+            .is_some_and(|graded| graded.hook.is_some());
+        if !demoted && binary::function(&rebuilt, request.symbol).is_ok_and(|got| got == wanted) {
             outcome.found = Some(source.clone());
             return Ok(outcome);
         }

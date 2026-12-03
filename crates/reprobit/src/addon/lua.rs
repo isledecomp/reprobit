@@ -74,11 +74,13 @@ impl FromLua for Proposals {
     }
 }
 
-/// What a verdict hook is asked about one function the engine graded a match.
-pub(crate) struct VerdictInput {
+/// What a `verdict` or `score` hook is asked about one graded function.
+pub(crate) struct HookInput {
     pub(crate) symbol: String,
-    /// `exact` or `reloc`.
+    /// `exact` or `reloc` for a verdict hook, `different` for a score hook.
     pub(crate) grade: &'static str,
+    /// The engine's own distance, where the architecture is one `decode` reads.
+    pub(crate) distance: Option<u64>,
     pub(crate) built: Handle,
     /// The reference object, for a step with a `reference-object`.
     pub(crate) reference: Option<Handle>,
@@ -88,11 +90,12 @@ pub(crate) struct VerdictInput {
     pub(crate) address: Option<u64>,
 }
 
-impl IntoLua for VerdictInput {
+impl IntoLua for HookInput {
     fn into_lua(self, lua: &Lua) -> mlua::Result<Value> {
         let input = lua.create_table()?;
         input.set("symbol", self.symbol)?;
         input.set("grade", self.grade)?;
+        input.set("distance", self.distance)?;
         input.set("built", self.built)?;
         input.set("reference", self.reference)?;
         input.set("reference_bytes", lua.create_string(self.reference_bytes)?)?;
@@ -122,9 +125,50 @@ impl FromLua for Reason {
 /// # Errors
 ///
 /// When the script fails or stops, or returns something but `nil` or a string.
-pub(crate) fn verdict(script: &Script, input: VerdictInput) -> Result<Option<String>> {
+pub(crate) fn verdict(script: &Script, input: HookInput) -> Result<Option<String>> {
     let Reason(reason) = script.call_as("verdict", input)?;
     Ok(reason)
+}
+
+/// What `score` returned: a distance, as a non-negative whole number.
+struct Distance(u64);
+
+/// The largest whole number a Lua number holds exactly.
+const EXACT: f64 = 9_007_199_254_740_992.0;
+
+impl FromLua for Distance {
+    fn from_lua(value: Value, _: &Lua) -> mlua::Result<Self> {
+        let wrong = |what: String| {
+            mlua::Error::runtime(format!("score returned {what}, not a non-negative integer"))
+        };
+        match value {
+            Value::Integer(number) => u64::try_from(number)
+                .map(Self)
+                .map_err(|_| wrong(number.to_string())),
+            // Luau has one number type, so a whole float counts as an integer.
+            Value::Number(number) if number.fract() == 0.0 && (0.0..EXACT).contains(&number) =>
+            {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "checked whole and in range"
+                )]
+                Ok(Self(number as u64))
+            }
+            Value::Number(number) => Err(wrong(number.to_string())),
+            other => Err(wrong(other.type_name().to_owned())),
+        }
+    }
+}
+
+/// Calls `script`'s `score` and returns the distance it gives.
+///
+/// # Errors
+///
+/// When the script fails or stops, or returns anything but a non-negative integer.
+pub(crate) fn score(script: &Script, input: HookInput) -> Result<u64> {
+    let Distance(distance) = script.call_as("score", input)?;
+    Ok(distance)
 }
 
 /// Words in one rewrite: `<name> --symbol <symbol> <flag> <value>`.

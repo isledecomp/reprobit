@@ -146,6 +146,13 @@
       "description": "The add-ons a project lists at the engine's hook points. Each id must be in\n`toolchain.tools`. The engine knows no compiler or platform; an add-on holds those facts.",
       "type": "object",
       "properties": {
+        "score": {
+          "description": "The add-on whose `score(input)` ranks the functions that do not match.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "source": {
           "description": "Add-ons whose `source(input)` overrides a compile step's compiler, arguments and\nenvironment from its source, before the step runs.",
           "type": "array",

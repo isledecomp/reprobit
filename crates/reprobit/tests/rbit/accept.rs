@@ -6,6 +6,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 
+use super::hooks::hook_key;
 use super::score::{ONE, TWO, ZERO, object};
 use super::{Run, World, succeeds};
 
@@ -132,4 +133,57 @@ fn accept_2_prelude_that_breaks_another_function_is_refused() {
 
     refused(&run, &world, &before);
     assert_ne!(run.json["found"], Value::Null, "{}", run.json);
+}
+
+/// Hooks the add-on `script` into `world` at `key`.
+fn hooked(world: &World, key: &str, value: &str, script: &str) {
+    world.addon(script.as_bytes(), "");
+    hook_key(world, key, value);
+    succeeds(&world.rbit(&["setup"]));
+}
+
+/// ADDON-20: a flag after which a verdict hook demotes `_g` costs `_g` its match.
+#[test]
+fn addon_20_accept_refuses_change_demoted_by_verdict_hook() {
+    let world = accept_world(true);
+    hooked(
+        &world,
+        "verdict",
+        "[\"fake-addon\"]",
+        r#"function verdict(input)
+             if input.symbol == "_g" and string.byte(input.built:bytes("_f"), 2) == 1 then
+               return "demoted after the change"
+             end
+           end"#,
+    );
+    let before = project(&world);
+
+    let run = flags(&world);
+
+    refused(&run, &world, &before);
+}
+
+/// ADDON-19: a flag trial's distance is the score add-on's.
+#[test]
+fn addon_19_flags_trial_distance_is_score() {
+    let world = accept_world(true);
+    hooked(
+        &world,
+        "score",
+        "\"fake-addon\"",
+        "function score(input) return 7 end",
+    );
+
+    let run = world.rbit(&[
+        "flags",
+        "--step",
+        "compile.main",
+        "--symbol",
+        "_f",
+        "--flag",
+        "-O2",
+    ]);
+
+    let report = succeeds(&run);
+    assert_eq!(report["trials"][0]["distance"], 7, "{report}");
 }

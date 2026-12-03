@@ -140,16 +140,19 @@ A project lists add-ons under `[hooks]` to judge its matches. Each id must also 
 ```toml
 [hooks]
 verdict = ["mips-elf-verdict"]
+score = "my-scorer"
 ```
 
-`verdict` and `source` are the keys so far; `score` and `symbols` are refused as unknown. After the
+`verdict` and `source` are lists of add-ons and `score` names one; `symbols` is refused as
+unknown. After the
 engine grades a function `exact` or `reloc`, each verdict add-on global `verdict(input)` is
 called with a table:
 
 | Field | Value |
 | --- | --- |
 | `symbol` | the function name |
-| `grade` | `"exact"` or `"reloc"` |
+| `grade` | `"exact"` or `"reloc"` for a verdict hook, `"different"` for a score hook |
+| `distance` | the engine's instruction distance, or `nil` where `decode` does not read the architecture |
 | `built` | a handle of the built object |
 | `reference` | a handle of the reference object; `nil` for a step graded against a linked binary |
 | `reference_bytes` | the reference function bytes as a string |
@@ -164,9 +167,20 @@ hook can only demote: it is not called for a `different` or `missing` function, 
 returns cannot raise a grade. A hook that errors, stops at a limit, or returns anything but `nil`
 or a string fails the run, naming the add-on, rather than passing the function.
 
-Grading in `rbit score`, `verify`, `tidy` and the work queue goes through the hooks, so they agree.
-The commands that grade a candidate on their own, `accept`, `permute`, `grind` and `flags`,
-do not yet call them.
+The `score` add-on global `score(input)` is called with the same table for each function graded
+`different`, and returns a non-negative integer: how far the function is from its reference. The
+score row carries it as `score`. `rbit triage` lists the functions of one reason in ascending
+`score`, and `rbit flags` and `rbit grind` record it as the distance their limits watch, in place
+of the engine's. It never changes a grade, so a score of 0 certifies nothing. A hook that errors,
+stops at a limit, or returns anything else fails the run, naming the add-on.
+
+Grading in `rbit score`, `verify`, `tidy` and the work queue goes through the hooks, so they
+agree. So do the commands that grade a candidate on their own, where they decide a match:
+`accept` (`--accept` on `grind` and `flags`) counts a function a verdict hook demotes as not
+matching, `flags` does not report a demoted build as the match, and `permute` treats a demoted
+function as not already matching and does not report a demoted rebuild as found. `permute`'s
+limits watch the permuter's own score, which the `score` hook does not replace, and `grind` takes
+a match from its own register or rewrite check, which the verdict hooks do not re-check.
 
 [`catalog/addons/mips-elf-verdict/init.lua`](../catalog/addons/mips-elf-verdict/init.lua) is a
 verdict add-on for MIPS ELF objects. It compares each relocation of the reference function with

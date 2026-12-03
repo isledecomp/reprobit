@@ -59,6 +59,10 @@ pub(crate) struct Scored {
     /// Why a verdict hook demoted a match to `different`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) hook: Option<String>,
+    /// How far a score hook puts a function that does not match from its reference. It ranks
+    /// the function and never grades it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) score: Option<u64>,
     /// The reference's bytes outside its relocated fields, and those fields: equal shapes
     /// compile from the same source.
     #[serde(skip)]
@@ -81,6 +85,7 @@ impl Scored {
             regressed: false,
             twin: None,
             hook: None,
+            score: None,
             shape: Vec::new(),
         }
     }
@@ -96,6 +101,22 @@ impl Scored {
         self.grade = Grade::Different;
         self.matching_percent = self.matching_percent.min(99.99);
         self.hook = Some(reason);
+    }
+
+    /// The distance a command that minimises one watches: the score hook's where there is
+    /// one, else the instruction distance, else the share of bytes that differ, in hundredths
+    /// of a percent.
+    pub(crate) fn ranking(&self) -> u64 {
+        self.score.or(self.distance).unwrap_or_else(|| {
+            let differing = (100.0 - self.matching_percent) * 100.0;
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a share from 0 to 10000 fits a u64"
+            )]
+            let differing = differing.round() as u64;
+            differing
+        })
     }
 
     /// A function that differs by at most a tenth of its distance from an empty one, or,
@@ -157,29 +178,6 @@ pub(crate) fn score(
         scored.push(compared(name, &wanted, got, isa, false));
     }
     Ok(total(scored))
-}
-
-/// How far `symbol` in `built` is from `reference`: the instruction distance where `decode`
-/// reads the architecture, else the
-/// share of bytes that differ, in hundredths of a percent.
-pub(crate) fn distance(
-    reference: &[u8],
-    built: &[u8],
-    symbol: &str,
-    isa: Option<Isa>,
-) -> Option<u64> {
-    let summary = score(reference, built, &[symbol.to_owned()], isa).ok()?;
-    let scored = summary.symbols.first()?;
-    scored.distance.or_else(|| {
-        let differing = (100.0 - scored.matching_percent) * 100.0;
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a share from 0 to 10000 fits a u64"
-        )]
-        let differing = differing.round() as u64;
-        Some(differing)
-    })
 }
 
 /// Grades the functions `built` defines that `map` places in the linked binary
@@ -283,6 +281,7 @@ fn missing(name: String, wanted: &Function, isa: Option<Isa>) -> Scored {
         regressed: false,
         twin: None,
         hook: None,
+        score: None,
         shape: shape(wanted),
     }
 }

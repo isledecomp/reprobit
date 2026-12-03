@@ -10,11 +10,13 @@ use std::path::Path;
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
+use crate::addon::Judge;
 use crate::catalog::Catalog;
 use crate::grind::reference_of;
 use crate::limits::{Limits, Meter, Stop};
 use crate::project::Loaded;
-use crate::{accept, binary, build, score, ui};
+use crate::score::Scored;
+use crate::{accept, binary, build, ui};
 
 /// Flags whose next argument is a path, so dropping them alone only breaks the build. The
 /// list is a spelling shared by every compiler the catalog holds, not one compiler's fact.
@@ -138,6 +140,7 @@ pub(crate) fn sweep(loaded: &Loaded, wanted: &Sweep<'_>) -> Result<Outcome> {
         limits: wanted.limits,
     };
     let mut meter = Meter::new(wanted.limits);
+    let judge = Judge::open(loaded)?;
     let candidates = if wanted.candidates.is_empty() {
         &compiler.tool.flags
     } else {
@@ -158,11 +161,17 @@ pub(crate) fn sweep(loaded: &Loaded, wanted: &Sweep<'_>) -> Result<Outcome> {
         let built = build::run_step(loaded, &catalog, &compiler, &stage, &trial, &headers, true)
             .and_then(|_| Ok(fs::read(stage.build().join(&object))?));
         let (distance, error, matched) = match built {
-            Ok(built) => (
-                score::distance(&reference, &built, wanted.symbol, step.isa()),
-                None,
-                binary::function(&built, wanted.symbol).is_ok_and(|got| got == function),
-            ),
+            Ok(built) => {
+                let graded = judge.grade(&reference, &built, wanted.symbol, step.isa())?;
+                // The same bytes still do not match where a verdict hook demotes them.
+                let demoted = graded.as_ref().is_some_and(|graded| graded.hook.is_some());
+                (
+                    graded.as_ref().map(Scored::ranking),
+                    None,
+                    !demoted
+                        && binary::function(&built, wanted.symbol).is_ok_and(|got| got == function),
+                )
+            }
             Err(error) => (None, Some(format!("{error:#}")), false),
         };
         outcome.trials.push(Trial {

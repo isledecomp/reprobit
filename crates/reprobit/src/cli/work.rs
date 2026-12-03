@@ -55,6 +55,9 @@ struct Entry {
     distance: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     max_distance: Option<u64>,
+    /// The score hook's distance, which ranks the entry where there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    score: Option<u64>,
     matching_percent: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     twin: Option<Twin>,
@@ -118,13 +121,19 @@ fn entries(loaded: &Loaded) -> Result<(Vec<Entry>, usize)> {
             grade: item.grade,
             distance: item.distance,
             max_distance: item.max_distance,
+            score: item.score,
             matching_percent: item.matching_percent,
             twin: item.twin,
             budget,
         });
     }
     // Stable, so equal keys keep the project's unit and symbol order.
-    entries.sort_by_key(|entry| (entry.reason, entry.distance.unwrap_or(u64::MAX)));
+    entries.sort_by_key(|entry| {
+        (
+            entry.reason,
+            entry.score.or(entry.distance).unwrap_or(u64::MAX),
+        )
+    });
     Ok((entries, stopped))
 }
 
