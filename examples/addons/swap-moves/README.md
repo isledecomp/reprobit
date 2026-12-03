@@ -1,4 +1,4 @@
-# swap-moves
+# The `swap-moves` Add-on
 
 A small add-on for i386 objects. Its `propose` decodes the built and the reference function
 with `rbit.decode`, finds the one adjacent pair of instructions whose swap makes the built
