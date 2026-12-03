@@ -82,6 +82,34 @@ fn addon_20_changed_flags_line_misses_cache() {
     );
 }
 
+/// ADDON-20: the hook add-on's own content is part of the step's cache key, so the same
+/// source and step rebuild when the script that reads the source changes.
+#[test]
+fn addon_20_changed_hook_script_misses_cache() {
+    let world = hooked(FLAGS);
+    world.edit("main.c", "// FLAGS: -DX\nint main;\n");
+    succeeds(&world.rbit(&["build"]));
+    assert_eq!(
+        succeeds(&world.rbit(&["build"]))["steps"][0]["cached"],
+        true
+    );
+
+    let swapped = format!("{FLAGS}\n-- the same hook with another script\n");
+    let mirror = world.temp.path().join("mirror").join("init.lua");
+    fs::write(&mirror, &swapped).expect("add-on");
+    let catalog = world.temp.path().join("catalog.toml");
+    let text = fs::read_to_string(&catalog).expect("catalog").replace(
+        &hex::encode(Sha256::digest(FLAGS)),
+        &hex::encode(Sha256::digest(&swapped)),
+    );
+    fs::write(&catalog, text).expect("catalog");
+    succeeds(&world.rbit(&["tool", "remove", "fake-addon"]));
+    succeeds(&world.rbit(&["setup"]));
+    let rebuilt = succeeds(&world.rbit(&["build"])).clone();
+
+    assert_eq!(rebuilt["steps"][0]["cached"], false);
+}
+
 /// ADDON-20: the hook may replace the arguments and add environment.
 #[test]
 fn addon_20_source_hook_replaces_args_and_adds_env() {

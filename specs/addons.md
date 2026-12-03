@@ -262,7 +262,7 @@ The catalog add-on `mwccps2` is a source hook. It reads `// COMPILER: <id>` and 
 
 Given a source whose first line is `// COMPILER: mwcps2-3.0-011126` and whose second is `// FLAGS: -inline off`
 When the add-on's `source` runs for it
-Then it returns `compiler = "decompme/ps2/mwcps2-3.0-011126"` and `append_args = {"-inline", "off"}`
+Then it returns `compiler = "decompme/ps2/mwcps2-3.0-011126"`, `append_args = {"-inline", "off"}` and, because that compiler is an mwcps2 one, the `env` of ADDON-22
 
 Given a source with `// FLAGS:` on its fifth line
 When the add-on's `source` runs for it

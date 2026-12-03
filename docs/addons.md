@@ -142,7 +142,7 @@ A project lists add-ons under `[hooks]` to judge its matches. Each id must also 
 verdict = ["mips-elf-verdict"]
 ```
 
-`verdict` is the only key; `score`, `source` and `symbols` are refused as unknown. After the
+`verdict` and `source` are the keys so far; `score` and `symbols` are refused as unknown. After the
 engine grades a function `exact` or `reloc`, each verdict add-on global `verdict(input)` is
 called with a table:
 
@@ -174,6 +174,39 @@ the built one, by offset, type and addend, and demotes a match where they differ
 REL relocation sits in the instruction, so the script reads it through `rbit.decode`. A
 file-local label is compared by symbol size only, since a script cannot read data bytes, and a
 linked reference has no relocations, so the script agrees there.
+
+### The `source` Hook
+
+```toml
+[hooks]
+source = ["mwccps2"]
+```
+
+Before a step builds, `rbit` takes the step's first `source/` input as its source and calls each
+`source` add-on's global `source(input)` with a table. A step with no `source/` input is not
+hooked.
+
+| Field | Value |
+| --- | --- |
+| `path` | the source's project-relative path |
+| `bytes` | the source's contents as a string |
+| `compiler` | the id of the step's compiler: the id before the `:` of `program`, else `toolchain.compiler` |
+| `args` | the step's arguments |
+| `env` | the step's `env` |
+
+`source` returns `nil` to leave the step as it is, or a table with any of these keys:
+
+| Key | Effect |
+| --- | --- |
+| `compiler` | a tool id in `toolchain.tools`, or `toolchain.compiler`, that runs the step; the step's command stays |
+| `args` | a list of strings that replaces the arguments |
+| `append_args` | a list of strings that follows the arguments |
+| `env` | a table of extra variables, each winning over the step's |
+
+A later add-on sees the result of the one before. A key not listed, a value of the wrong type, or a
+`compiler` outside the toolchain fails the build, naming the add-on. The result is applied before
+the step's cache key is computed, and each hook add-on's content digest is part of the key and
+of the step's receipt, so an edited source or script never hits a stale entry.
 
 ## A Worked Example
 
@@ -230,6 +263,32 @@ url = "https://example.org/my-addon/init.lua"
 sha256 = "…"
 as = "init.lua"
 ```
+
+## `mwccps2`
+
+[`catalog/addons/mwccps2/init.lua`](../catalog/addons/mwccps2/init.lua) is a `source` hook for
+projects that build PS2 code with MW CodeWarrior. It reads two comment lines within a source's
+first four lines:
+
+```cpp
+// COMPILER: mwcps2-3.0-011126
+// FLAGS: -inline off
+```
+
+`COMPILER` picks the tool `decompme/ps2/<id>`, which must be in `toolchain.tools`, and `FLAGS`
+is split on whitespace and appended to the step's arguments. A source with neither line keeps
+the step's own compiler and arguments.
+
+Every mwccps2 compile prints "Environment variable 'MWCIncludes' not found" unless the variable
+is set. For a step whose compiler id holds `mwcps2` or `mwccps2`, the add-on returns
+`env = { MWCIncludes = "." }`. The fact lives in the add-on, not in an `env` on a catalog entry:
+the `decompme` collection builds its members from one template per platform, so an `env` there
+would reach ee-gcc and iop-gcc as well.
+
+Two effects are not covered. A source's path length changes the code mwccps2 emits, so a
+candidate must be scored as if at its real tree path, which belongs to `score` and not to source
+metadata. The linker-script bits check needs the linker script's symbol addresses, which no hook
+input carries yet, so it waits on the `symbols` hook.
 
 ## `msvc-4x`
 
