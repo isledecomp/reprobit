@@ -15,6 +15,7 @@ use crate::catalog::Catalog;
 use crate::onboard;
 use crate::project::FILE;
 use crate::runner::child;
+use crate::scan::Draft;
 use crate::tools;
 
 /// Makes `dir` a project for `binary`, then, given a timeout in seconds, splits it.
@@ -31,8 +32,9 @@ pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<O
         .into_owned();
     let recon = crate::scan::identify(&bytes);
     let reference = format!("reference/{file}");
+    let catalog = Catalog::load()?;
     let draft = crate::scan::draft(
-        &Catalog::load()?,
+        &catalog,
         &reference,
         &crate::digest::bytes(&bytes),
         recon.format.as_ref().and_then(|format| format.platform),
@@ -59,7 +61,10 @@ pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<O
         "include/ctx.h",
         onboard::context(&file, &recon.symbols)?.as_bytes(),
     )?;
-    let splitter = recon.format.as_ref().and_then(onboard::splitter);
+    let splitter = recon
+        .format
+        .as_ref()
+        .and_then(|format| onboard::splitter(&catalog, format));
     match (splitter, &recon.format) {
         (Some("splat"), Some(format)) => write(
             "splat.yaml",
@@ -68,7 +73,10 @@ pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<O
                 &reference,
                 bytes.len(),
                 format,
-                draft.compiler.as_deref(),
+                draft
+                    .compiler
+                    .as_deref()
+                    .and_then(|compiler| onboard::splat_compiler(&catalog, compiler)),
             )?
             .as_bytes(),
         )?,
@@ -76,7 +84,18 @@ pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<O
         _ => {}
     }
     ignore_state(dir)?;
+    report(dir, &created, &draft, splitter, split)
+}
 
+/// The outcome of an onboard: what was created, what to do next, and, given a timeout in
+/// seconds, the split run.
+fn report(
+    dir: &Path,
+    created: &[PathBuf],
+    draft: &Draft,
+    splitter: Option<&str>,
+    split: Option<u64>,
+) -> Result<Outcome> {
     let mut next = Vec::new();
     if draft.compiler.is_none() {
         next.push(format!(
@@ -92,7 +111,7 @@ pub(super) fn onboard(binary: &Path, dir: &Path, split: Option<u64>) -> Result<O
     }
     next.push("add a [[step]] per compiler or linker run, then `rbit setup`".into());
     let mut text = String::new();
-    for path in &created {
+    for path in created {
         writeln!(text, "Created {}", path.display())?;
     }
     write!(text, "Next: {}", next.join("; "))?;

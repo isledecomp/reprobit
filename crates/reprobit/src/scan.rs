@@ -9,7 +9,7 @@ mod draft;
 mod format;
 mod names;
 
-pub(crate) use draft::draft;
+pub(crate) use draft::{Draft, draft};
 pub(crate) use format::Format;
 pub(crate) use names::{Compiler, Symbol};
 

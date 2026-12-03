@@ -276,3 +276,47 @@ fn onboard_4_split_past_timeout_is_stopped() {
     assert_ne!(run.code, 0);
     assert_eq!(run.json["split"]["timed_out"], true, "{}", run.json);
 }
+
+/// Appends `text` to the world's catalog.
+fn extend_catalog(world: &World, text: &str) {
+    let catalog = world.temp.path().join("catalog.toml");
+    let old = fs::read_to_string(&catalog).expect("catalog");
+    fs::write(&catalog, format!("{old}\n{text}")).expect("catalog");
+}
+
+/// TEMPLATE-4: a catalog's `splat-compilers` entry replaces the built-in splat option.
+#[test]
+fn template_4_catalog_names_splat_compiler() {
+    let world = World::new();
+    extend_catalog(
+        &world,
+        "[[splat-compilers]]\nmatches = \"ee-gcc\"\noption = \"MINE\"\n",
+    );
+    fs::write(world.project().join("game.elf"), ps2_elf()).expect("binary");
+
+    let found = succeeds(&world.rbit(&["onboard", "game.elf", "--dir", "out"])).clone();
+
+    assert_eq!(found["splitter"], "splat");
+    assert!(
+        read(&world, "splat.yaml")
+            .lines()
+            .any(|line| line == "  compiler: MINE")
+    );
+}
+
+/// TEMPLATE-4: a catalog's `splitters` entry replaces the built-in splitter of a platform.
+#[test]
+fn template_4_catalog_names_splitter() {
+    let world = World::new();
+    extend_catalog(
+        &world,
+        "[[splitters]]\ntool = \"dtk\"\nplatforms = [\"ps2\"]\n",
+    );
+    fs::write(world.project().join("game.elf"), ps2_elf()).expect("binary");
+
+    let found = succeeds(&world.rbit(&["onboard", "game.elf", "--dir", "out"])).clone();
+
+    assert_eq!(found["splitter"], "dtk");
+    assert!(exists(&world, "config.yml"));
+    assert!(!exists(&world, "splat.yaml"));
+}

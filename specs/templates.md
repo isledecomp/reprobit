@@ -1,0 +1,55 @@
+# Templates
+
+A template is a project skeleton for one compiler and platform, shipped in the repository as files and pinned in the catalog the way an add-on is. `rbit onboard --template <id>` starts a project from it, so no compiler or platform fact needs to live in `crates/reprobit/src`. See [docs/decisions.md](../docs/decisions.md), "Compiler and Platform Facts Already in Core".
+
+## TEMPLATE-1 A Template Is a Pinned Catalog Tool
+
+A catalog tool of `kind = "template"` ships its files at `catalog/templates/<id>/`, pins each by SHA-256 in `verify` and in its fetches, and holds a `reprobit.toml` skeleton and a `template.toml`. It has no executable.
+
+Given the built-in catalog
+When each tool of `kind = "template"` is read
+Then each file under `catalog/templates/<id>/` is pinned in `verify` and in a fetch by its SHA-256, the entry has no `bin`, and `reprobit.toml` and `template.toml` are among its files
+
+## TEMPLATE-2 Onboard Starts a Project From a Template
+
+`rbit onboard <binary> --template <id>` installs the template from the catalog and writes `reprobit.toml` as `name = "<binary stem>"`, then the template's `reprobit.toml`, then the `[[target]]` for the copied binary with its SHA-256; it copies each other template file except `template.toml` into the project; it reports `template`. The compiler the scan drafted is not used. An id that is not a template fails, and nothing is written.
+
+Given a catalog template whose `reprobit.toml` sets `compiler = "fake-cc"` and a note file `NOTES.md`, and the PS2 ELF `game.elf`
+When `rbit onboard game.elf --dir out --template fake-template` runs
+Then `out/reprobit.toml` parses with `toolchain.compiler` `fake-cc`, name `game` and a target for `reference/game.elf` with the ELF's SHA-256, `out/NOTES.md` exists, `out/template.toml` does not, and `template` is `fake-template`
+
+Given the catalog tool `fake-cc`, which is a compiler
+When `rbit onboard game.elf --dir out --template fake-cc` runs
+Then it fails, and `out` holds no `reprobit.toml`
+
+## TEMPLATE-3 A Template Names Its Splitter and Splat Compiler
+
+The `template.toml` of a template may set `splitter` (`splat` or `dtk`) and `splat-compiler`; each replaces what the catalog's `splitters` and `splat-compilers` give for the binary.
+
+Given a template whose `template.toml` sets `splat-compiler = "TPL"` and the PS2 ELF
+When `rbit onboard --template` runs
+Then `splat.yaml` sets `compiler: TPL` under `options`
+
+Given a template whose `template.toml` sets `splitter = "splat"` and a 32-bit x86 PE, which has no splitter by default
+When `rbit onboard --template` runs
+Then `splitter` is `splat` and `splat.yaml` exists
+
+## TEMPLATE-4 Onboard's Splitters and Splat Compilers Come From the Catalog
+
+Without a template, `rbit onboard` takes the splitter per platform and splat's `compiler` option per compiler from the catalog's `splitters` and `splat-compilers` tables, so a catalog from `REPROBIT_CATALOGS` changes them without a release; an entry of a later catalog wins.
+
+Given an extra catalog with `[[splat-compilers]]` `matches = "ee-gcc"`, `option = "MINE"` and `[[splitters]]` `tool = "dtk"`, `platforms = ["ps2"]`
+When `rbit onboard` runs on the PS2 ELF
+Then `splitter` is `dtk`
+
+Given an extra catalog with `[[splat-compilers]]` `matches = "ee-gcc"`, `option = "MINE"`
+When `rbit onboard` runs on the PS2 ELF
+Then `splat.yaml` sets `compiler: MINE` under `options`
+
+## TEMPLATE-5 The Shipped PS2 Templates
+
+The built-in catalog ships `ps2-mwccps2-cpp` and `ps2-prodg-eegcc`. Each names a compiler the catalog lists, a `[[step]]` pattern that compiles one C++ source to an object, `[paths]`, and `splat-compiler`; `ps2-mwccps2-cpp` sets `MWCIncludes = "."` in the step's environment, and `ps2-prodg-eegcc` passes `-O2 -G0`.
+
+Given the built-in catalog
+When the two templates' `reprobit.toml` are read
+Then each parses as a project whose `toolchain.compiler` is a catalog tool of `kind = "compiler"`, whose first step has `inputs` and `outputs`, and the first sets `env.MWCIncludes` to `.` while the second has `-O2` and `-G0` in its `args`

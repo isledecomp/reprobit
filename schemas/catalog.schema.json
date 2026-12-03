@@ -12,6 +12,22 @@
       },
       "default": {}
     },
+    "splat-compilers": {
+      "description": "splat's `compiler` option per compiler, first match wins, for `rbit onboard`.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SplatCompiler"
+      }
+    },
+    "splitters": {
+      "description": "The splitter each platform needs, first match wins, for `rbit onboard`.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Splitter"
+      }
+    },
     "tools": {
       "description": "Tools keyed by id, such as `objdiff-cli` or `msvc-4.2`.",
       "type": "object",
@@ -224,6 +240,55 @@
         "offset",
         "from",
         "to"
+      ]
+    },
+    "SplatCompiler": {
+      "description": "A compiler name that splat's `compiler` option names.",
+      "type": "object",
+      "properties": {
+        "matches": {
+          "description": "Matches a compiler id whose last path segment contains this, such as `ee-gcc`.",
+          "type": "string"
+        },
+        "option": {
+          "description": "The option, such as `EEGCC`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "matches",
+        "option"
+      ]
+    },
+    "Splitter": {
+      "description": "The splitter `rbit onboard` configures for some platforms.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Only binaries of this format kind, such as `dol`; empty means every kind.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "platforms": {
+          "description": "Platforms it splits, as `rbit scan` names them, such as `ps2`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tool": {
+          "description": "The catalog tool that splits: `splat` or `dtk`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tool",
+        "platforms"
       ]
     },
     "Tool": {

@@ -27,6 +27,35 @@ pub(crate) struct Catalog {
     /// compiler images. Each member becomes the tool `<collection>/<platform>/<name>`.
     #[serde(default)]
     pub(crate) collections: BTreeMap<String, Collection>,
+    /// The splitter each platform needs, first match wins, for `rbit onboard`.
+    #[serde(default)]
+    pub(crate) splitters: Vec<Splitter>,
+    /// splat's `compiler` option per compiler, first match wins, for `rbit onboard`.
+    #[serde(default, rename = "splat-compilers")]
+    pub(crate) splat_compilers: Vec<SplatCompiler>,
+}
+
+/// The splitter `rbit onboard` configures for some platforms.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Splitter {
+    /// The catalog tool that splits: `splat` or `dtk`.
+    pub(crate) tool: String,
+    /// Platforms it splits, as `rbit scan` names them, such as `ps2`.
+    pub(crate) platforms: Vec<String>,
+    /// Only binaries of this format kind, such as `dol`; empty means every kind.
+    #[serde(default)]
+    pub(crate) kind: Option<String>,
+}
+
+/// A compiler name that splat's `compiler` option names.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SplatCompiler {
+    /// Matches a compiler id whose last path segment contains this, such as `ee-gcc`.
+    pub(crate) matches: String,
+    /// The option, such as `EEGCC`.
+    pub(crate) option: String,
 }
 
 /// Every value a catalog entry's `kind` may take.
@@ -218,6 +247,9 @@ impl Catalog {
                 let extra = Self::parse(&text, &source)?;
                 catalog.tools.extend(extra.tools);
                 catalog.collections.extend(extra.collections);
+                // First match wins, so a later catalog's entries go in front.
+                catalog.splitters.splice(0..0, extra.splitters);
+                catalog.splat_compilers.splice(0..0, extra.splat_compilers);
             }
         }
         Ok(catalog)

@@ -5,16 +5,23 @@ use std::fmt::Write as _;
 
 use anyhow::Result;
 
+use crate::catalog::Catalog;
 use crate::scan::{Format, Symbol};
 
-/// The splitter a platform needs, if any: `splat` for the MIPS consoles it splits, `dtk`
-/// for a GC or Wii DOL.
-pub(crate) fn splitter(format: &Format) -> Option<&'static str> {
-    match format.platform {
-        Some("n64" | "ps1" | "ps2" | "psp") => Some("splat"),
-        Some("gc_wii") if format.kind == "dol" => Some("dtk"),
-        _ => None,
-    }
+/// The splitter a platform needs, if any, as the catalog's `splitters` name it.
+pub(crate) fn splitter<'a>(catalog: &'a Catalog, format: &Format) -> Option<&'a str> {
+    let platform = format.platform?;
+    catalog
+        .splitters
+        .iter()
+        .find(|splitter| {
+            splitter.platforms.iter().any(|name| name == platform)
+                && splitter
+                    .kind
+                    .as_deref()
+                    .is_none_or(|kind| kind == format.kind)
+        })
+        .map(|splitter| splitter.tool.as_str())
 }
 
 /// A name splat's `symbol_addrs.txt` can hold: one word, free of its `=` and `;`.
@@ -68,22 +75,19 @@ pub(crate) fn context(source: &str, symbols: &[Symbol]) -> Result<String> {
     Ok(text)
 }
 
-/// splat's `compiler` option for a catalog compiler, where splat names it.
-fn splat_compiler(compiler: &str) -> Option<&'static str> {
+/// splat's `compiler` option for a catalog compiler, where the catalog's `splat-compilers`
+/// name it.
+pub(crate) fn splat_compiler<'a>(catalog: &'a Catalog, compiler: &str) -> Option<&'a str> {
     let name = compiler.rsplit('/').next().unwrap_or(compiler);
-    [
-        ("ee-gcc", "EEGCC"),
-        ("kmc", "KMC"),
-        ("ido", "IDO"),
-        ("psyq", "PSYQ"),
-        ("gcc", "GCC"),
-    ]
-    .into_iter()
-    .find(|(stem, _)| name.contains(stem))
-    .map(|(_, option)| option)
+    catalog
+        .splat_compilers
+        .iter()
+        .find(|entry| name.contains(entry.matches.as_str()))
+        .map(|entry| entry.option.as_str())
 }
 
-/// splat's config for `reference`, a file of `len` bytes in `format`, built by `compiler`:
+/// splat's config for `reference`, a file of `len` bytes in `format`, with splat's `compiler`
+/// option `compiler`:
 /// one `code` segment per text section and one `data` segment per data section, by offset.
 pub(crate) fn splat(
     name: &str,
@@ -97,7 +101,7 @@ pub(crate) fn splat(
         "# Written by `rbit onboard`. Run `splat split splat.yaml`, then check each segment.\n\
          name: {name}\noptions:\n  basename: {name}\n  target_path: {reference}\n  base_path: .\n  platform: {platform}\n"
     );
-    if let Some(option) = compiler.and_then(splat_compiler) {
+    if let Some(option) = compiler {
         writeln!(text, "  compiler: {option}")?;
     }
     text.push_str(

@@ -9,6 +9,40 @@
 # compilers are fetched from the community archives that already host them;
 # their licenses stay with their owners.
 
+# --- Onboarding ---------------------------------------------------------------
+
+# The splitter `rbit onboard` configures per platform, and splat's `compiler` option per
+# compiler id, so `rbit` holds no console or compiler fact. First match wins. A template
+# (kind = "template") may name its own in its `template.toml`.
+[[splitters]]
+tool = "splat"
+platforms = ["n64", "ps1", "ps2", "psp"]
+
+[[splitters]]
+tool = "dtk"
+platforms = ["gc_wii"]
+kind = "dol"
+
+[[splat-compilers]]
+matches = "ee-gcc"
+option = "EEGCC"
+
+[[splat-compilers]]
+matches = "kmc"
+option = "KMC"
+
+[[splat-compilers]]
+matches = "ido"
+option = "IDO"
+
+[[splat-compilers]]
+matches = "psyq"
+option = "PSYQ"
+
+[[splat-compilers]]
+matches = "gcc"
+option = "GCC"
+
 # --- Compilers -------------------------------------------------------------
 
 [tools."msvc-4.2"]
