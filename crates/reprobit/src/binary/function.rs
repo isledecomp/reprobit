@@ -135,6 +135,35 @@ pub(crate) fn placement(object_bytes: &[u8], symbol: &str) -> Result<(usize, u64
     Ok((section.index().0, start))
 }
 
+/// A code section of an object: its index and name, size and alignment in bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Span {
+    pub(crate) index: usize,
+    pub(crate) name: String,
+    pub(crate) size: u64,
+    pub(crate) align: u64,
+}
+
+/// The code sections of an object in section order, for working out where a linker puts
+/// them; empty for an OMF object, whose segments carry no alignment here.
+pub(crate) fn spans(object_bytes: &[u8]) -> Vec<Span> {
+    if omf::is_omf(object_bytes) {
+        return Vec::new();
+    }
+    let Ok(file) = object::File::parse(object_bytes) else {
+        return Vec::new();
+    };
+    file.sections()
+        .filter(|section| section.kind() == object::SectionKind::Text)
+        .map(|section| Span {
+            index: section.index().0,
+            name: section.name().unwrap_or_default().to_owned(),
+            size: section.size(),
+            align: section.align().max(1),
+        })
+        .collect()
+}
+
 /// Like [`function`], with the file offset of the function's first byte.
 ///
 /// # Errors

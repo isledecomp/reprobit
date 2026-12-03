@@ -6,6 +6,11 @@ use std::fs;
 use super::score::{
     LOAD, LOAD_WORD, LOAD_WORD_LINKED, ONE, STORE_WORD, TWO, ZERO, mips_object_with, object,
 };
+use object::{
+    Architecture, BinaryFormat, Endianness, SectionKind, SymbolFlags, SymbolKind, SymbolScope,
+    write,
+};
+
 use super::{Run, World, succeeds};
 
 /// A GNU `ar` archive of `(name, bytes)` members.
@@ -327,6 +332,68 @@ fn locate_places_short_function_beside_members_other_function() {
         (&zero["status"], &zero["places"]),
         (&"ambiguous".into(), &2.into())
     );
+}
+
+/// A COFF i386 object that holds each `(name, code)` function in a `.text` section of its
+/// own, aligned to 4 bytes, as an object compiled with a section per function does.
+fn sectioned_object(functions: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut object = write::Object::new(BinaryFormat::Coff, Architecture::I386, Endianness::Little);
+    object.set_mangling(write::Mangling::None);
+    for (name, code) in functions {
+        let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
+        let value = object.append_section_data(text, code, 4);
+        object.add_symbol(write::Symbol {
+            name: name.as_bytes().to_vec(),
+            value,
+            size: code.len() as u64,
+            kind: SymbolKind::Text,
+            scope: SymbolScope::Linkage,
+            weak: false,
+            section: write::SymbolSection::Section(text),
+            flags: SymbolFlags::None,
+        });
+    }
+    object.write().expect("object")
+}
+
+/// Runs `rbit locate` on an image `code` and a member with `_one` and `_zero` in two sections.
+fn locate_sectioned(code: &[u8]) -> Run {
+    let world = World::new();
+    fs::write(
+        world.project().join("image.obj"),
+        object(&[("_image", code, None)]),
+    )
+    .expect("image");
+    let member = sectioned_object(&[("_one", ONE), ("_zero", ZERO)]);
+    fs::write(world.project().join("sdk.a"), archive(&[("m.obj", member)])).expect("library");
+    world.rbit(&["locate", "image.obj", "sdk.a"])
+}
+
+/// LOCATE-11: a function in a later same-named section is found where the aligned layout puts it.
+#[test]
+fn locate_places_short_function_in_members_next_section() {
+    // `_one` at 4..10, padding to 12, where the second section starts.
+    let aligned = [ZERO, &[0xcc], ONE, &[0xcc; 2], ZERO].concat();
+    let run = locate_sectioned(&aligned);
+    let zero = &succeeds(&run)["members"][0]["functions"][1];
+    assert_eq!(
+        (&zero["status"], &zero["address"]),
+        (&"found".into(), &12.into())
+    );
+    assert!(linked(&run, "m.obj"));
+}
+
+/// LOCATE-11: with no copy at the aligned place the function stays ambiguous.
+#[test]
+fn locate_leaves_short_function_ambiguous_off_aligned_place() {
+    let unaligned = [ZERO, &[0xcc], ONE, &[0xcc], ZERO].concat();
+    let run = locate_sectioned(&unaligned);
+    let zero = &succeeds(&run)["members"][0]["functions"][1];
+    assert_eq!(
+        (&zero["status"], &zero["places"]),
+        (&"ambiguous".into(), &2.into())
+    );
+    assert!(!linked(&run, "m.obj"));
 }
 
 /// LOCATE-9: the binary's symbol of the same name settles which place is the function's.

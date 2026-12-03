@@ -9,7 +9,7 @@ use object::{Object, ObjectSection, ObjectSymbol, SectionKind, SymbolKind};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-use crate::binary;
+use crate::binary::{self, Span};
 
 /// Where one library function was found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -151,6 +151,7 @@ pub(crate) fn locate(binary: &[u8], objects: &[(String, Vec<u8>)], all: bool) ->
         .collect::<Result<Vec<_>>>()?;
     let mut members = Vec::new();
     let mut member_traces: Vec<Vec<Trace>> = Vec::new();
+    let mut member_spans: Vec<Vec<Span>> = Vec::new();
     let mut traces = Vec::new();
     for (member, bytes) in objects {
         let Ok(names) = binary::functions(bytes) else {
@@ -173,10 +174,11 @@ pub(crate) fn locate(binary: &[u8], objects: &[(String, Vec<u8>)], all: bool) ->
             absent: 0,
         });
         member_traces.push(std::mem::take(&mut traces));
+        member_spans.push(binary::spans(bytes));
     }
     let names = symbol_names(&file);
-    for (member, traces) in members.iter_mut().zip(&member_traces) {
-        anchor(member, traces);
+    for ((member, traces), spans) in members.iter_mut().zip(&member_traces).zip(&member_spans) {
+        anchor(member, traces, spans);
         name_places(member, traces, &names);
     }
     share(&mut members, &member_traces, &names);
@@ -379,8 +381,10 @@ fn name_places(member: &mut Member, traces: &[Trace], names: &Names) {
 
 /// Settles a function with several places by a function of the same member that has one:
 /// a member's functions sit in the binary as they do in the object, so the place a found
-/// neighbour of the same section puts the function at is its place.
-fn anchor(member: &mut Member, traces: &[Trace]) {
+/// neighbour of the same section puts the function at is its place. An object with a
+/// section per function has its same-named sections laid out in order, each at its own
+/// alignment, so a neighbour in an earlier section of that name places the function too.
+fn anchor(member: &mut Member, traces: &[Trace], spans: &[Span]) {
     let anchors: Vec<(u64, &Trace)> = member
         .functions
         .iter()
@@ -394,10 +398,14 @@ fn anchor(member: &mut Member, traces: &[Trace]) {
         }
         let mut expected = anchors
             .iter()
-            .filter(|(_, near)| near.section == trace.section)
             .filter_map(|&(address, near)| {
-                let delta = i128::from(trace.offset) - i128::from(near.offset);
-                u64::try_from(i128::from(address) + delta).ok()
+                if near.section == trace.section {
+                    let delta = i128::from(trace.offset) - i128::from(near.offset);
+                    return u64::try_from(i128::from(address) + delta).ok();
+                }
+                let start = address.checked_sub(near.offset)?;
+                let section = linked_start(spans, near.section, start, trace.section)?;
+                section.checked_add(trace.offset)
             })
             .filter(|place| trace.at.contains(place))
             .collect::<Vec<u64>>();
@@ -413,6 +421,23 @@ fn anchor(member: &mut Member, traces: &[Trace]) {
         item.address = Some(place);
         item.places = None;
     }
+}
+
+/// Where section `to` starts when section `from` of the same name starts at `start`: the
+/// sections of that name between them follow in the object's order, each at its alignment.
+/// `None` when `to` does not come after `from`.
+fn linked_start(spans: &[Span], from: usize, start: u64, to: usize) -> Option<u64> {
+    let first = spans.iter().position(|span| span.index == from)?;
+    let name = &spans[first].name;
+    let mut end = start.checked_add(spans[first].size)?;
+    for span in spans[first + 1..].iter().filter(|span| span.name == *name) {
+        let at = end.checked_next_multiple_of(span.align)?;
+        if span.index == to {
+            return Some(at);
+        }
+        end = at.checked_add(span.size)?;
+    }
+    None
 }
 
 /// Every address in `code` that equals `bytes` in every bit `kept` marks. The

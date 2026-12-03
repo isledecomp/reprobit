@@ -8,6 +8,6 @@ pub(crate) mod omf;
 
 pub(crate) use diff::{Difference, differences};
 pub(crate) use function::{
-    Field, Function, code_address, defined, function, functions, locate, placement,
+    Field, Function, Span, code_address, defined, function, functions, locate, placement, spans,
 };
 pub(crate) use normalize::{normalize, stamp};

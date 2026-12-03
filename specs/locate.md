@@ -81,6 +81,18 @@ Given the same member and a binary where `_zero`'s bytes appear twice, neither r
 When `rbit locate` runs
 Then `_zero` is `ambiguous` with 2 places
 
+## LOCATE-11 Neighbours In Later Sections Place A Short Function
+
+An object may hold each function in a section of its own, all of one name; a linker lays such sections out in the object's order, each at its own alignment. So a function whose bytes appear at several places is also `found` at the one place that lies where a uniquely `found` function of the same member, in an earlier section of that name, puts it when the sections between them are laid out that way.
+
+Given a member defining `_one` in one `.text` section of alignment 4 and `_zero` in a second `.text` section of alignment 4, and a binary where `_zero`'s bytes appear twice, once at the next multiple of 4 after `_one`'s code and once elsewhere
+When `rbit locate` runs
+Then `_zero` is `found` at the first and the member is linked
+
+Given the same member and a binary where neither copy of `_zero` lies at that multiple of 4
+When `rbit locate` runs
+Then `_zero` is `ambiguous` with 2 places
+
 ## LOCATE-9 The Binary's Symbols Settle A Name
 
 When the binary names functions, a symbol equal to the library function's name at one of its places, and at no other, settles it and the function is `found` there, and the same symbol decides a place several members claim for the claimants whose function it names.
