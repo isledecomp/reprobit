@@ -52,4 +52,12 @@ The built-in catalog ships `ps2-mwccps2-cpp` and `ps2-prodg-eegcc`. Each names a
 
 Given the built-in catalog
 When the two templates' `reprobit.toml` are read
-Then each parses as a project whose `toolchain.compiler` is a catalog tool of `kind = "compiler"`, whose first step has `inputs` and `outputs`, and the first sets `env.MWCIncludes` to `.` while the second has `-O2` and `-G0` in its `args`
+Then each parses as a project whose `toolchain.compiler` is a catalog compiler (a `kind = "compiler"` tool or a member of the decomp.me collection), whose first step has `inputs` and `outputs`, and the first sets `env.MWCIncludes` to `.` while the second has `-O2` and `-G0` in its `args`
+
+## TEMPLATE-6 The mwccps2 Template Ships a Worker Brief
+
+`ps2-mwccps2-cpp` ships `BRIEF.md`, the conventions and loop a worker follows in a project built from it, and `MWCC-RULES.md`, which maps Metrowerks mwccps2 assembly patterns to the C++ that produces them. Both are pinned in the catalog, and `rbit onboard --template ps2-mwccps2-cpp` writes both into the project. The brief names the source markers `// COMPILER:`, `// FLAGS:`, `// FUNCTION:` and `// DRAFT:` and the scratch directory `src/scratch/`.
+
+Given the files of `catalog/templates/ps2-mwccps2-cpp` as a catalog template and the PS2 ELF `game.elf`
+When `rbit onboard game.elf --dir out --template <id>` runs
+Then `out/BRIEF.md` and `out/MWCC-RULES.md` exist, `out/BRIEF.md` holds each of the four markers and `src/scratch/`, and `out/MWCC-RULES.md` is not empty

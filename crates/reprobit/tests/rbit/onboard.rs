@@ -448,3 +448,51 @@ fn template_3_template_names_splitter() {
     assert_eq!(found["splitter"], "splat");
     assert!(exists(&world, "splat.yaml"));
 }
+
+/// TEMPLATE-6: the shipped `ps2-mwccps2-cpp` template puts its worker brief and mwcc rules in
+/// the project.
+#[test]
+fn template_6_onboard_writes_worker_brief() {
+    let world = World::new();
+    let shipped =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/templates/ps2-mwccps2-cpp");
+    let files: Vec<(String, String)> = fs::read_dir(&shipped)
+        .expect("catalog/templates/ps2-mwccps2-cpp")
+        .map(|entry| {
+            let path = entry.expect("entry").path();
+            let name = path
+                .file_name()
+                .expect("name")
+                .to_string_lossy()
+                .into_owned();
+            (name, fs::read_to_string(&path).expect("template file"))
+        })
+        .collect();
+    let borrowed: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(name, body)| (name.as_str(), body.as_str()))
+        .collect();
+    fake_template(&world, "shipped-mwccps2", &borrowed);
+    fs::write(world.project().join("game.elf"), ps2_elf()).expect("binary");
+
+    succeeds(&world.rbit(&[
+        "onboard",
+        "game.elf",
+        "--dir",
+        "out",
+        "--template",
+        "shipped-mwccps2",
+    ]));
+
+    let brief = read(&world, "BRIEF.md");
+    for marker in [
+        "// COMPILER:",
+        "// FLAGS:",
+        "// FUNCTION:",
+        "// DRAFT:",
+        "src/scratch/",
+    ] {
+        assert!(brief.contains(marker), "BRIEF.md lacks {marker}");
+    }
+    assert_ne!(read(&world, "MWCC-RULES.md").trim(), "");
+}

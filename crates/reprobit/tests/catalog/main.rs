@@ -225,7 +225,7 @@ fn template_1_every_template_file_is_pinned_by_sha_256() {
 /// TEMPLATE-5: the shipped PS2 templates name a catalog compiler and a step that compiles one
 /// source, with the flags and environment each compiler needs.
 #[test]
-fn template_5_shipped_ps2_templates_are_projects_with_a_catalog_compiler() {
+fn template_5_shipped_ps2_templates_are_projects_with_catalog_compiler() {
     let catalog = catalog();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/templates");
     for id in ["ps2-mwccps2-cpp", "ps2-prodg-eegcc"] {
