@@ -81,6 +81,14 @@ Given the same member and a binary where `_zero`'s bytes appear twice, neither r
 When `rbit locate` runs
 Then `_zero` is `ambiguous` with 2 places
 
+## LOCATE-12 Copies Of One Function Count Once
+
+Archives of several SDK versions hold versions of one member that differ in other functions. A function with the same name and the same bytes, relocated fields ignored, is one piece of code in each, so at a place they claim the earliest archive's function is the claimant and each later copy is `ambiguous` and lists it in `shared`, however the members around it differ.
+
+Given two archives holding `a.obj` defining `_one` and a function the binary lacks, a different one in each, and a binary holding `_one` once
+When `rbit locate` runs on the binary and both archives
+Then `_one` of the first `a.obj` is `found` at its address, and the second `a.obj`'s `_one` is `ambiguous` and lists `a.obj:_one` in `shared`
+
 ## LOCATE-11 Neighbours In Later Sections Place A Short Function
 
 An object may hold each function in a section of its own, all of one name; a linker lays such sections out in the object's order, each at its own alignment. So a function whose bytes appear at several places is also `found` at the one place that lies where a uniquely `found` function of the same member, in an earlier section of that name, puts it when the sections between them are laid out that way.

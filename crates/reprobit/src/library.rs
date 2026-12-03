@@ -222,7 +222,8 @@ pub(crate) fn locate(binary: &[u8], objects: &[(String, Vec<u8>)], all: bool) ->
 /// and variant builds of one source (`printf` and `wprintf` once relocations are masked)
 /// share bytes, so the place stays `found` only for a claimant whose member has every
 /// other function found, when exactly one has; every other claimant is `ambiguous`.
-/// Copies of one member count as one claimant, the earliest winning, and the binary's
+/// Copies of one function, in archives that differ elsewhere, count as one claimant, the
+/// earliest winning, and the binary's
 /// symbols, when they name the place after some claimants only, pick among those.
 fn share(members: &mut [Member], traces: &[Vec<Trace>], names: &Names) {
     let complete: Vec<bool> = members
@@ -255,13 +256,16 @@ fn share(members: &mut [Member], traces: &[Vec<Trace>], names: &Names) {
             })
             .collect();
         let pool = if named.is_empty() { &claimants } else { &named };
-        let mut groups: Vec<usize> = pool.iter().map(|&(member, _)| copies[member]).collect();
+        let mut groups: Vec<usize> = pool
+            .iter()
+            .map(|&(member, function)| copies[member][function])
+            .collect();
         groups.sort_unstable();
         groups.dedup();
         let mut whole = pool
             .iter()
             .filter(|&&(member, _)| complete[member])
-            .map(|&(member, _)| copies[member])
+            .map(|&(member, function)| copies[member][function])
             .collect::<Vec<_>>();
         whole.sort_unstable();
         whole.dedup();
@@ -272,7 +276,7 @@ fn share(members: &mut [Member], traces: &[Vec<Trace>], names: &Names) {
         let keep = pool
             .iter()
             .copied()
-            .find(|&(member, _)| Some(copies[member]) == winner);
+            .find(|&(member, function)| Some(copies[member][function]) == winner);
         let names: Vec<String> = claimants
             .iter()
             .map(|&(member, function)| {
@@ -300,23 +304,26 @@ fn share(members: &mut [Member], traces: &[Vec<Trace>], names: &Names) {
     }
 }
 
-/// For each member, the first member defining the same functions with the same bytes,
-/// relocated fields aside: archives of several SDK versions hold copies of one member.
-fn copies(traces: &[Vec<Trace>], members: &[Member]) -> Vec<usize> {
-    type Key<'a> = Vec<(&'a str, &'a [Option<u8>])>;
-    let mut first: BTreeMap<Key<'_>, usize> = BTreeMap::new();
+/// For each function of each member, a number shared by every function of that name with
+/// the same bytes, relocated fields aside: archives of several SDK versions hold copies of
+/// one function in versions of a member that differ elsewhere.
+fn copies(traces: &[Vec<Trace>], members: &[Member]) -> Vec<Vec<usize>> {
+    let mut first: BTreeMap<(&str, &[Option<u8>]), usize> = BTreeMap::new();
     members
         .iter()
         .zip(traces)
-        .enumerate()
-        .map(|(index, (member, traces))| {
-            let key = member
+        .map(|(member, traces)| {
+            member
                 .functions
                 .iter()
                 .zip(traces)
-                .map(|(item, trace)| (item.name.as_str(), trace.print.as_slice()))
-                .collect();
-            *first.entry(key).or_insert(index)
+                .map(|(item, trace)| {
+                    let next = first.len();
+                    *first
+                        .entry((item.name.as_str(), trace.print.as_slice()))
+                        .or_insert(next)
+                })
+                .collect()
         })
         .collect()
 }

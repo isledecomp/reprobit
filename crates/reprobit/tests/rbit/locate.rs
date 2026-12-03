@@ -312,6 +312,26 @@ fn locate_counts_copies_of_one_member_in_several_archives_once() {
     );
 }
 
+/// LOCATE-12: a function copied into versions of a member that differ elsewhere is claimed once.
+#[test]
+fn locate_counts_copies_of_one_function_in_differing_members_once() {
+    let code = [&[0xcc][..], ONE, &[0xcc]].concat();
+    let first: &Members<'_> = &[("a.obj", &[("_one", ONE, None), ("_two", TWO, None)])];
+    let second: &Members<'_> = &[("a.obj", &[("_one", ONE, None), ("_zero", ZERO, None)])];
+    let run = locate_named(&[("_image", &code, None)], &[first, second]);
+    assert_eq!(
+        entries(&run),
+        [
+            ("found".to_owned(), Some(1), false),
+            ("ambiguous".to_owned(), None, false)
+        ]
+    );
+    assert_eq!(
+        run.json["members"][1]["functions"][0]["shared"][0],
+        "a.obj:_one"
+    );
+}
+
 /// LOCATE-8: a function at several places is found where its member's other function puts it.
 #[test]
 fn locate_places_short_function_beside_members_other_function() {
