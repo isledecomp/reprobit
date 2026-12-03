@@ -4,7 +4,7 @@
 -- returns before anything is applied.
 
 -- How many rewrites a chain holds at most.
-local CHAIN = 1
+local CHAIN = 3
 -- How many steps an order search takes before it gives up, so a run of many
 -- instructions of one form cannot make it exponential.
 local ORDER_STEPS = 10000
