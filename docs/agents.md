@@ -40,6 +40,27 @@ N64 and DS images; `--draft` adds a `reprobit.toml` naming the catalog compiler 
 map, an m2ctx-style context file and the splat or dtk config the platform needs, and lists
 what is left in `next`; `--split` runs the splitter under `--timeout`.
 
+`rbit` decodes instructions on every architecture `Isa::of` selects from an object: x86 (32-
+and 64-bit, and 16-bit from MS-DOS OMF objects), MIPS with the PS1 GTE, PS2 R5900 and PSP
+Allegrex, PowerPC (Gekko, Xenon, `AltiVec`), ARM, Thumb, AArch64 and SuperH. The N64 RSP is
+MIPS microcode that no object format marks, so it is reachable only from an add-on, which names
+it in `rbit.decode("rsp", bytes)`; see [Add-ons](addons.md).
+
+`rbit --json demangle SYMBOL…` reads each name as CodeWarrior, then MSVC, then Itanium. Each
+entry has `symbol`, `mangled`, `scheme` (`codewarrior`, `msvc` or `itanium`), `demangled`,
+`class`, `method`, `params`, `const`, `static` and `virtual`; a name no scheme reads is
+`mangled` false with `null` for the rest, and a flag its scheme leaves out is `null`.
+
+`rbit --json tidy [DIR]` lists the project's mangled `extern "C"` declarations with the class and
+method each stands for, in `externs` (`symbol`, `file`, `line`, `demangled`, `class`, `method`,
+`kind`, `owners`, `calls`, and more), and writes nothing. `--accept` rewrites their calls into
+C++, rebuilds with the step cache, and keeps an edit only when every function's grade and match
+share equal the original's; otherwise it reports the edit `reverted` with the `changed` functions
+and exits 0. `edits` then lists each with `status` `kept`, `reverted` or `skipped`. It skips
+operators, nested and template classes, constructors on existing storage, `__dl__` forms,
+`extern "C" { }` blocks, uses that are not calls, and classes with no body in the project, and a
+project that does not build as it is stops the command.
+
 Only `rbit verify` certifies a match. Its `progress` counts `verified` functions and
 `verified_bytes`, and `matches.json` records each one's proof: unit, size, SHA-256 and step
 `args`, beside the report's `rbit` version, `compiler` and `tools`. Where the bytes cannot
@@ -56,7 +77,7 @@ description stays within 200 characters.
 
 | Skill | Job |
 | --- | --- |
-| `reprobit` | The loop: `scan`, `onboard`, `status`, `setup`, `build`, `diff`, `triage`, `claim`, `submit`, `grind`, `flags`, `permute`, `verify`, and the tool catalog |
+| `reprobit` | The loop: `scan`, `onboard`, `status`, `setup`, `build`, `diff`, `triage`, `claim`, `submit`, `grind`, `flags`, `permute`, `verify`, `demangle`, `tidy`, the decoders, and the tool catalog |
 | `reprobit-match` | One function to a match: score with `scripts/fnscore.py` or `rbit submit`, one change per attempt, budgets |
 | `reprobit-decompile` | First source for an unclaimed function from an m2c or Ghidra draft |
 | `reprobit-coordinate` | A lead with workers: queue, briefs, caps, hand-back checks, AI-contribution rules |

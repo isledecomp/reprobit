@@ -100,6 +100,28 @@ renaming `ebx`, `esi` and `edi`, which every calling convention preserves. Add-o
 rewrites, and grind saves one only when it makes the function match. After editing a shared
 header, `rbit --json repair` drops each saved prelude the build no longer needs.
 
+## Decoders, Demangle, and Tidy
+
+- Decoders: distance, triage, claims, and the permute gate read each object's instructions
+  through the decoder its architecture selects: x86 (16-bit from MS-DOS OMF objects, 32-bit,
+  64-bit), MIPS (plain, PS1 R3000 with the GTE, PS2 R5900, PSP Allegrex), PowerPC (Gekko, Xenon,
+  AltiVec), ARM, Thumb, AArch64, and SuperH. An object of any other architecture has no decoder.
+  The N64 RSP is MIPS microcode that no object format marks, so only an add-on reaches it, by
+  naming it: `rbit.decode("rsp", bytes)`.
+- `rbit --json demangle <symbol>...` reads each name as CodeWarrior, then MSVC, then Itanium.
+  Each JSON entry has `symbol`, `mangled`, `scheme` (`codewarrior`, `msvc`, or `itanium`),
+  `demangled`, `class`, `method`, `params`, `const`, `static`, and `virtual`. A name no scheme
+  reads has `mangled` false and `null` for the rest, and a flag the scheme leaves out is `null`.
+- `rbit --json tidy [dir]` lists the project's `extern "C"` declarations of CodeWarrior-mangled
+  names (`Add__6PArrayFPv`) in C-family files, with each one's class, method, `kind`, owners, and
+  calls; it writes nothing. `rbit tidy --accept` rewrites the calls into C++ (`new`, `delete`,
+  `->Method(...)`, `Class::Method(...)`), rebuilds with the step cache, and keeps an edit only
+  when every function's grade and match share stay as they were; otherwise the edit is
+  `reverted` and the files are put back. The exit status is 0 then. It skips and reports
+  operators, nested and template classes, constructors on existing storage, `__dl__` forms,
+  `extern "C" { }` blocks, uses that are not calls, and classes with no body in the project.
+  A project that does not build as it is stops the command.
+
 ## Start a Project
 
 - `rbit --json scan <binary>` reads its debug records, symbols, compiler names, source file
