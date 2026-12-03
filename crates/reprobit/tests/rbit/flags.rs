@@ -131,7 +131,7 @@ fn catalog_flags(world: &World, list: &str) {
 
 /// FLAGS-4: without `--flag`, the compiler's catalog `flags` are the candidates; `--flag` replaces them.
 #[test]
-fn flags_4_catalog_flags_are_the_candidates() {
+fn flags_4_catalog_flags_are_candidates() {
     let world = needs_o2();
     catalog_flags(&world, "[\"-O1\", \"-O2\"]");
 
