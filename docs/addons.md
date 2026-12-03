@@ -46,6 +46,8 @@ takes a path and no file is in reach.
 | Call | Returns |
 | --- | --- |
 | `rbit.decode(target, bytes)` | a list with one table per instruction |
+| `rbit.encode(target, instruction)` | the instruction's bytes, or `nil` and a reason |
+| `rbit.patch(handle, symbol, offset, bytes)` | a new handle, or `nil` and a reason |
 | `rbit.rewrite(handle, args)` | a new handle, or `nil` and the checker's reason |
 | `handle:symbols()` | a list of `{name, address, size, kind}` |
 | `handle:sections()` | a list of `{name, address, size, kind}` |
@@ -54,7 +56,8 @@ takes a path and no file is in reach.
 
 - **`rbit.decode(target, bytes)`**: `target` is a handle, which names the object's own
   architecture, or an instruction set's name. Each row has `offset`, `bytes` (the instruction's
-  bytes as a string), `text`, `op` (the opcode key) and `registers` (the register keys).
+  bytes as a string), `text`, `op` (the opcode key), `registers` (the register keys) and
+  `immediate` (the first immediate operand as an integer, or `nil`).
   `op` and `registers` are 16-digit hex strings, since the keys are 64-bit hashes that Lua
   numbers would round. On 32-bit x86 each row also has `mnemonic`, `form`, `regs` (the full
   32-bit register names), `displacement` (`nil` without one) and `flow`, as the checker
@@ -62,6 +65,17 @@ takes a path and no file is in reach.
   decoder, and a first argument of another type raise an error, as does an unreadable object.
   The names are `x86`, `x86_64`, `mips`, `mipsel`, `r3000`, `r5900`, `allegrex`, `rsp`, `ppc`,
   `xenon`, `altivec`, `arm`, `thumb`, `aarch64`, `sh` and `sh_be`.
+- **`rbit.encode(target, instruction)`**: `instruction` is a row `rbit.decode` returned, with
+  its `registers` or `immediate` changed. It returns bytes of the same length that decode to
+  the same `op` with exactly those registers and immediate, or `nil` and a reason when no
+  encoding does, such as an immediate too wide for the field. iced-x86's encoder writes x86;
+  for the other sets the host searches the instruction's bit fields and keeps the first word
+  its own decoder reads back as asked.
+- **`rbit.patch(handle, symbol, offset, bytes)`**: returns a new handle whose function
+  `symbol` holds `bytes` at `offset` within it. It returns `nil` and a reason when the bytes
+  run past the function's end or overlap a field a relocation patches, and never changes the
+  handle it was given. A patched handle is for the script's own trials: `rbit` applies only
+  the `rbit.rewrite` arguments a script proposes.
 - **`rbit.rewrite(handle, args)`**: `args` is a list of strings in a rewrite's syntax, such as
   `{"schedule", "--symbol", "_f", "--order", "1,0,2"}`. It runs `reprobit_check::rewrite` on a
   copy of the handle's bytes, and returns a new handle when the checker accepts. When it

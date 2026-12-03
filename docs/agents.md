@@ -44,7 +44,9 @@ what is left in `next`; `--split` runs the splitter under `--timeout`.
 and 64-bit, and 16-bit from MS-DOS OMF objects), MIPS with the PS1 GTE, PS2 R5900 and PSP
 Allegrex, PowerPC (Gekko, Xenon, `AltiVec`), ARM, Thumb, AArch64 and SuperH. The N64 RSP is
 MIPS microcode that no object format marks, so it is reachable only from an add-on, which names
-it in `rbit.decode("rsp", bytes)`; see [Add-ons](addons.md).
+it in `rbit.decode("rsp", bytes)`. An add-on re-encodes a decoded instruction on any of these
+sets through `rbit.encode`, and writes bytes into a copy of a handle through `rbit.patch`; see
+[Add-ons](addons.md).
 
 `rbit --json demangle SYMBOL…` reads each name as CodeWarrior, then MSVC, then Itanium. Each
 entry has `symbol`, `mangled`, `scheme` (`codewarrior`, `msvc` or `itanium`), `demangled`,

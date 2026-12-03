@@ -107,7 +107,9 @@ header, `rbit --json repair` drops each saved prelude the build no longer needs.
   64-bit), MIPS (plain, PS1 R3000 with the GTE, PS2 R5900, PSP Allegrex), PowerPC (Gekko, Xenon,
   AltiVec), ARM, Thumb, AArch64, and SuperH. An object of any other architecture has no decoder.
   The N64 RSP is MIPS microcode that no object format marks, so only an add-on reaches it, by
-  naming it: `rbit.decode("rsp", bytes)`.
+  naming it: `rbit.decode("rsp", bytes)`. An add-on re-encodes a decoded instruction with
+  other registers or immediate through `rbit.encode`, and tries bytes in a copy of a handle
+  through `rbit.patch`; see docs/addons.md.
 - `rbit --json demangle <symbol>...` reads each name as CodeWarrior, then MSVC, then Itanium.
   Each JSON entry has `symbol`, `mangled`, `scheme` (`codewarrior`, `msvc`, or `itanium`),
   `demangled`, `class`, `method`, `params`, `const`, `static`, and `virtual`. A name no scheme
