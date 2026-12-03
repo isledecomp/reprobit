@@ -152,11 +152,23 @@ fn addon_1_every_add_on_is_init_lua_pinned_by_sha_256() {
             .unwrap_or_else(|| panic!("{id}: no SHA-256 pin for init.lua"));
         let script = fs::read(root.join(id).join("init.lua"))
             .unwrap_or_else(|error| panic!("{id}: catalog/addons/{id}/init.lua: {error}"));
+        let digest = hex::encode(Sha256::digest(script));
         assert_eq!(
-            pin,
-            hex::encode(Sha256::digest(script)),
+            pin, digest,
             "{id}: the pin is not the shipped script's hash"
         );
+        for fetch in tool
+            .get("get")
+            .and_then(|get| get.as_array())
+            .into_iter()
+            .flatten()
+        {
+            assert_eq!(
+                fetch.get("sha256").and_then(|sha| sha.as_str()),
+                Some(digest.as_str()),
+                "{id}: a download's sha256 is not the shipped script's hash"
+            );
+        }
         assert!(
             tool.get("bin").is_none(),
             "{id}: an add-on has no executable"
