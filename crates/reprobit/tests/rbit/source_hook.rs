@@ -104,6 +104,7 @@ fn addon_20_changed_hook_script_misses_cache() {
     );
     fs::write(&catalog, text).expect("catalog");
     succeeds(&world.rbit(&["tool", "remove", "fake-addon"]));
+    fs::remove_file(world.project().join("reprobit.lock")).expect("lock");
     succeeds(&world.rbit(&["setup"]));
     let rebuilt = succeeds(&world.rbit(&["build"])).clone();
 
@@ -160,7 +161,7 @@ fn addon_20_unknown_compiler_is_refused_naming_add_on() {
 /// ADDON-20: a key the engine does not define is refused, naming the add-on and the key.
 #[test]
 fn addon_20_unknown_key_is_refused_naming_add_on() {
-    let world = hooked(r#"function source(input) return { flags = {} } end"#);
+    let world = hooked(r"function source(input) return { flags = {} } end");
 
     let run = world.rbit(&["build"]);
 

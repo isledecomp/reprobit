@@ -80,6 +80,19 @@ pub(crate) struct Hooks {
 }
 
 impl Hooks {
+    /// Refuses a hook add-on that is not in `tools`, the project's `toolchain.tools`.
+    fn check(&self, tools: &[String]) -> Result<()> {
+        for (hook, ids) in [("verdict", &self.verdict), ("source", &self.source)] {
+            for id in ids {
+                ensure!(
+                    tools.contains(id),
+                    "hooks.{hook} names {id}, which is not in toolchain.tools"
+                );
+            }
+        }
+        Ok(())
+    }
+
     fn is_empty(&self) -> bool {
         self.verdict.is_empty() && self.source.is_empty()
     }
@@ -453,18 +466,7 @@ impl Loaded {
             }
             produced.extend(step.outputs.iter().map(String::as_str));
         }
-        for id in &project.hooks.verdict {
-            ensure!(
-                project.toolchain.tools.contains(id),
-                "hooks.verdict names {id}, which is not in toolchain.tools"
-            );
-        }
-        for id in &project.hooks.source {
-            ensure!(
-                project.toolchain.tools.contains(id),
-                "hooks.source names {id}, which is not in toolchain.tools"
-            );
-        }
+        project.hooks.check(&project.toolchain.tools)?;
         for target in &project.targets {
             ensure!(
                 produced.contains(&target.artifact.as_str()),
