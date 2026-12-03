@@ -157,6 +157,16 @@ pub(crate) fn unpack(archive: &Path, into: &Path, strip: &str, save_as: &str) ->
             write_entry(&target, &mut entry, mode)?;
         }
         Ok(())
+    } else if magic.starts_with(reprobit_unpkg::deb::MAGIC) {
+        let tar = reprobit_unpkg::deb::data_tar(&fs::read(archive)?)
+            .with_context(|| format!("cannot unpack {}", archive.display()))?;
+        untar(tar.as_slice(), into, strip)
+    } else if magic.starts_with(reprobit_unpkg::pkg::MAGIC) {
+        let payloads = reprobit_unpkg::pkg::payloads(&fs::read(archive)?)
+            .with_context(|| format!("cannot unpack {}", archive.display()))?;
+        payloads
+            .iter()
+            .try_for_each(|payload| uncpio(payload, into, strip))
     } else if magic.starts_with(b"7z\xbc\xaf\x27\x1c") {
         unpack_7z(archive, into, strip)
     } else if magic.starts_with(b"Rar!\x1a\x07") {
@@ -252,6 +262,67 @@ fn untar(reader: impl Read, into: &Path, strip: &str) -> Result<()> {
             entry.unpack(&target)?;
         }
     }
+    Ok(())
+}
+
+/// Unpacks the cpio archive `bytes`, a macOS package payload, into the paths [`stripped`]
+/// allows. Symlinks stay links, but only to paths inside the install.
+fn uncpio(bytes: &[u8], into: &Path, strip: &str) -> Result<()> {
+    use reprobit_unpkg::cpio::{self, Kind};
+    for entry in cpio::entries(bytes)? {
+        let Some(relative) = stripped(Path::new(entry.path), strip) else {
+            continue;
+        };
+        let target = into.join(&relative);
+        match entry.kind() {
+            Kind::Dir => fs::create_dir_all(&target)?,
+            Kind::File => write_entry(&target, &mut &entry.data[..], entry.mode)?,
+            Kind::Symlink => symlink(&relative, entry.data, into, &target, entry.path)?,
+            Kind::Other => {}
+        }
+    }
+    Ok(())
+}
+
+/// Makes the link `relative` under `into`, pointing at `link`. A target that is absolute
+/// or climbs out of `into` fails, naming the entry `path`, since the install must not
+/// reach outside itself.
+fn symlink(relative: &Path, link: &[u8], into: &Path, target: &Path, path: &str) -> Result<()> {
+    let link = std::str::from_utf8(link)
+        .with_context(|| format!("symlink {path} has a target that is not UTF-8"))?;
+    let mut resolved: Vec<&std::ffi::OsStr> = relative
+        .parent()
+        .into_iter()
+        .flat_map(Path::components)
+        .map(Component::as_os_str)
+        .collect();
+    for part in Path::new(link).components() {
+        match part {
+            Component::Normal(name) => resolved.push(name),
+            Component::CurDir => {}
+            Component::ParentDir if resolved.pop().is_some() => {}
+            _ => bail!("symlink {path} points at {link}, outside the install"),
+        }
+    }
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    if target.symlink_metadata().is_ok() {
+        fs::remove_file(target)?;
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(link, target)
+        .with_context(|| format!("cannot link {} to {link}", target.display()))?;
+    #[cfg(not(unix))]
+    {
+        // Windows links need a privilege an install may lack, so the link becomes a copy
+        // of what it names.
+        let source = into.join(resolved.iter().collect::<PathBuf>());
+        fs::copy(&source, target)
+            .with_context(|| format!("symlink {path} names {link}, which the package lacks"))?;
+    }
+    #[cfg(unix)]
+    let _ = (into, resolved);
     Ok(())
 }
 

@@ -110,3 +110,28 @@ Given the built-in catalog
 When its entries of kind `sdk` are listed
 Then there are at least 41, each with the fields above
 And each id starts with `ps2-sdk/` and each `url` starts with `https://archive.org/download/ps2_sdks/`
+
+## TOOLS-12 A Debian Package Unpacks Its Data
+
+A `url` fetch whose download is a Debian `.deb` unpacks the `data.tar` it holds, compressed with gzip, xz or zstd or stored, with the same `strip` and path rules as a tar, and keeps its symlinks as links; a `.deb` without a `data.tar` fails the install and says so.
+
+Given a `.deb` whose `data.tar.xz` holds `usr/bin/tool` and a symlink `usr/bin/t` to `tool`
+When it is installed as a tool with `strip = "usr"`
+Then the install holds `bin/tool` with its bytes, and `bin/t` is a link to `tool`
+Given a `.deb` that holds only `debian-binary` and `control.tar.gz`
+When it is installed
+Then the install fails, naming `data.tar`
+
+## TOOLS-13 A macOS Installer Package Unpacks Its Payloads
+
+A `url` fetch whose download is a macOS flat package (`.pkg`, a xar archive) unpacks the cpio archive in each `Payload` it holds, the component packages of a product archive included, whether the payload is gzip or pbzx compressed, with the same `strip` and path rules as a tar; files keep their execute bit, symlinks stay links, and a symlink that points outside the install fails the install and names the link.
+
+Given a product `.pkg` whose component `tool.pkg/Payload` is a gzip cpio holding `./usr/local/bin/tool` with mode 0755, `./usr/local/lib/libt.dylib`, and a symlink `./usr/local/lib/libt.1.dylib` to `libt.dylib`
+When it is installed as a tool with `strip = "usr/local"`
+Then the install holds `bin/tool` with its bytes and its execute bit, `lib/libt.dylib`, and `lib/libt.1.dylib` as a link to `libt.dylib`
+Given a `.pkg` whose `Payload` is pbzx compressed and holds `./bin/tool` and `../escape.txt`
+When it is installed
+Then the install holds `bin/tool` and `escape.txt`, and no `escape.txt` exists beside the install directory
+Given a `.pkg` whose `Payload` holds a symlink `lib/evil` to `../../outside`
+When it is installed
+Then the install fails, naming `lib/evil`

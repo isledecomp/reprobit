@@ -218,3 +218,156 @@ fn tools_11_a_hard_link_to_a_missing_file_fails_the_install() {
     assert_ne!(run.code, 0, "{}", run.json);
     assert!(run.stderr.contains("bin/bad"), "{}", run.stderr);
 }
+
+/// TOOLS-12: a `.deb` unpacks its `data.tar.xz` below `strip`, symlinks included.
+#[test]
+fn tools_12_a_debian_package_unpacks_its_data() {
+    let world = World::new();
+    let deb = mirror(&world, "tool.deb");
+    // Windows makes a tar symlink only with a privilege the test runner may lack.
+    let links: &[(&str, &str)] = if cfg!(unix) {
+        &[("usr/bin/t", "tool")]
+    } else {
+        &[]
+    };
+    let data = archives::tar_bytes(&[("usr/bin/tool", b"program")], links);
+    archives::deb(
+        &deb,
+        &[
+            (
+                "control.tar.gz",
+                &archives::gzip(&archives::tar_bytes(&[], &[])),
+            ),
+            ("data.tar.xz", &archives::xz(&data)),
+        ],
+    );
+    add_archive(&world, "deb-tool", "kind = \"sdk\"\n", &deb);
+    strip_last(&world, "usr");
+
+    let json = succeeds(&world.rbit(&["tool", "install", "deb-tool"])).clone();
+
+    let root = Path::new(json[0]["path"].as_str().expect("root"));
+    assert_eq!(fs::read(root.join("bin/tool")).expect("tool"), b"program");
+    #[cfg(unix)]
+    assert_eq!(
+        fs::read_link(root.join("bin/t")).expect("link"),
+        Path::new("tool")
+    );
+}
+
+/// TOOLS-12: a `.deb` without a `data.tar` fails the install and says so.
+#[test]
+fn tools_12_a_debian_package_without_data_fails() {
+    let world = World::new();
+    let deb = mirror(&world, "tool.deb");
+    archives::deb(
+        &deb,
+        &[(
+            "control.tar.gz",
+            &archives::gzip(&archives::tar_bytes(&[], &[])),
+        )],
+    );
+    add_archive(&world, "deb-tool", "kind = \"sdk\"\n", &deb);
+
+    let run = world.rbit(&["tool", "install", "deb-tool"]);
+
+    assert_ne!(run.code, 0, "{}", run.json);
+    assert!(run.stderr.contains("data.tar"), "{}", run.stderr);
+}
+
+/// Adds `strip` to the last fetch of the test catalog.
+fn strip_last(world: &World, strip: &str) {
+    let catalog = world.temp.path().join("catalog.toml");
+    let text = fs::read_to_string(&catalog).expect("catalog");
+    fs::write(&catalog, text + &format!("strip = {strip:?}\n")).expect("catalog");
+}
+
+/// TOOLS-13: a product `.pkg` unpacks its component's gzip cpio payload below `strip`.
+#[test]
+fn tools_13_a_macos_package_unpacks_its_payloads() {
+    use archives::CpioEntry::{File, Symlink};
+    let world = World::new();
+    let pkg = mirror(&world, "tool.pkg");
+    let cpio = archives::cpio_odc(&[
+        File("./usr/local/bin/tool", 0o755, b"program"),
+        File("./usr/local/lib/libt.dylib", 0o644, b"library"),
+        Symlink("./usr/local/lib/libt.1.dylib", "libt.dylib"),
+    ]);
+    archives::xar(
+        &pkg,
+        &[
+            ("Distribution", b"<installer-gui-script/>"),
+            ("tool.pkg/PackageInfo", b"<pkg-info/>"),
+            ("tool.pkg/Payload", &archives::gzip(&cpio)),
+        ],
+    );
+    add_archive(&world, "pkg-tool", "kind = \"sdk\"\n", &pkg);
+    strip_last(&world, "usr/local");
+
+    let json = succeeds(&world.rbit(&["tool", "install", "pkg-tool"])).clone();
+
+    let root = Path::new(json[0]["path"].as_str().expect("root"));
+    assert_eq!(fs::read(root.join("bin/tool")).expect("tool"), b"program");
+    assert_eq!(
+        fs::read(root.join("lib/libt.dylib")).expect("lib"),
+        b"library"
+    );
+    #[cfg(not(unix))]
+    assert_eq!(
+        fs::read(root.join("lib/libt.1.dylib")).expect("copy"),
+        b"library"
+    );
+    #[cfg(unix)]
+    {
+        assert_eq!(
+            fs::read_link(root.join("lib/libt.1.dylib")).expect("link"),
+            Path::new("libt.dylib")
+        );
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = fs::metadata(root.join("bin/tool"))
+            .expect("tool")
+            .permissions()
+            .mode();
+        assert_ne!(mode & 0o111, 0, "bin/tool mode {mode:o}");
+    }
+}
+
+/// TOOLS-13: a pbzx payload unpacks, and a climbing entry stays inside the install.
+#[test]
+fn tools_13_a_pbzx_payload_unpacks_inside_the_install() {
+    use archives::CpioEntry::File;
+    let world = World::new();
+    let pkg = mirror(&world, "tool.pkg");
+    let cpio = archives::cpio_odc(&[
+        File("./bin/tool", 0o755, b"program"),
+        File("../escape.txt", 0o644, b"x"),
+    ]);
+    archives::xar(&pkg, &[("Payload", &archives::pbzx(&cpio))]);
+    add_archive(&world, "pkg-tool", "kind = \"sdk\"\n", &pkg);
+
+    let json = succeeds(&world.rbit(&["tool", "install", "pkg-tool"])).clone();
+
+    let root = Path::new(json[0]["path"].as_str().expect("root"));
+    assert_eq!(fs::read(root.join("bin/tool")).expect("tool"), b"program");
+    assert!(root.join("escape.txt").is_file());
+    assert!(!root.parent().expect("parent").join("escape.txt").exists());
+}
+
+/// TOOLS-13: a payload symlink that points outside the install fails the install.
+#[test]
+fn tools_13_a_symlink_out_of_the_install_fails() {
+    use archives::CpioEntry::{File, Symlink};
+    let world = World::new();
+    let pkg = mirror(&world, "tool.pkg");
+    let cpio = archives::cpio_odc(&[
+        File("./lib/ok", 0o644, b"y"),
+        Symlink("./lib/evil", "../../outside"),
+    ]);
+    archives::xar(&pkg, &[("Payload", &archives::gzip(&cpio))]);
+    add_archive(&world, "pkg-tool", "kind = \"sdk\"\n", &pkg);
+
+    let run = world.rbit(&["tool", "install", "pkg-tool"]);
+
+    assert_ne!(run.code, 0, "{}", run.json);
+    assert!(run.stderr.contains("lib/evil"), "{}", run.stderr);
+}

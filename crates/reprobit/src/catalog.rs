@@ -106,7 +106,8 @@ pub(crate) struct Get {
     /// Host platforms this fetch applies to, such as `macos-aarch64`; empty means all.
     #[serde(default)]
     pub(crate) host: Vec<String>,
-    /// A zip, a RAR, a 7z, a plain, gzip, or xz tar, or a single file, recognized by content.
+    /// A zip, a RAR, a 7z, a plain, gzip, or xz tar, a Debian `.deb`, a macOS `.pkg`, or a
+    /// single file, recognized by content.
     pub(crate) url: Option<String>,
     /// SHA-256 of the downloaded `url`.
     pub(crate) sha256: Option<String>,
