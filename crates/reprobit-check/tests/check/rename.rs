@@ -8,7 +8,7 @@ use object::{
     RelocationFlags, SymbolFlags, SymbolKind, SymbolScope,
 };
 
-use super::{addon, entered, function, object};
+use super::{command, entered, function, object};
 
 /// `mov edx, [esp+4]`
 const LOAD_EDX: [u8; 4] = [0x8b, 0x54, 0x24, 0x04];
@@ -39,7 +39,7 @@ const READ_EBP: [u8; 3] = [0x8b, 0x45, 0x00];
 const CLEAR_BOTH: [u8; 4] = [0x33, 0xdb, 0x33, 0xed];
 
 fn rename(path: &Path, map: &str) -> crate::Output {
-    addon(&[
+    command(&[
         "rewrite",
         path.to_str().unwrap(),
         "rename",

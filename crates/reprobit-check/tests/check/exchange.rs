@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::{addon, function, object};
+use super::{command, function, object};
 
 const LOAD_EAX: [u8; 4] = [0x8b, 0x44, 0x24, 0x04];
 const LOAD_ECX: [u8; 4] = [0x8b, 0x4c, 0x24, 0x08];
@@ -14,7 +14,7 @@ const MOVE: [u8; 2] = [0x8b, 0xc1];
 const RET: [u8; 1] = [0xc3];
 
 fn exchange(path: &Path, sites: &str) -> crate::Output {
-    addon(&[
+    command(&[
         "rewrite",
         path.to_str().unwrap(),
         "exchange",
@@ -222,7 +222,7 @@ fn chain_writes_nothing_when_later_rewrite_fails() {
     let dir = tempfile::tempdir().unwrap();
     let path = minimum(dir.path(), "f.obj");
     let before = std::fs::read(&path).unwrap();
-    let output = addon(&[
+    let output = command(&[
         "rewrite",
         path.to_str().unwrap(),
         "exchange",

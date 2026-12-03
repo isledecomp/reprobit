@@ -1,5 +1,5 @@
 #![cfg(test)]
-//! Behaviour of the checker's rewrites, proposals and equivalence, through the command
+//! Behaviour of the checker's rewrites and equivalence, through the command
 //! lines the `msvc-4x` binary took before it was removed, so each case it tested still runs.
 
 mod equivalent;
@@ -149,7 +149,7 @@ impl Status {
 /// Runs one command line of the removed binary against the checker:
 /// `rewrite <object> <rewrite>...` (five words each, written back only when all succeed),
 /// and `equivalent <built> <reference> <symbol>`.
-pub(crate) fn addon(args: &[&str]) -> Output {
+pub(crate) fn command(args: &[&str]) -> Output {
     match run(args) {
         Ok(stdout) => Output {
             status: Status(true),
