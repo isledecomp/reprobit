@@ -76,15 +76,15 @@ local function format_map(map)
   return table.concat(items, ",")
 end
 
--- The rename of `our`'s operand registers that gives `their`'s, when both are the
+-- The rename of `built_row`'s operand registers that gives `reference_row`'s, when both are the
 -- same operation.
-local function between(our, their)
-  if our.mnemonic ~= their.mnemonic then
+local function between(built_row, reference_row)
+  if built_row.mnemonic ~= reference_row.mnemonic then
     return nil
   end
   local renames = {}
-  for index = 1, math.min(#our.regs, #their.regs) do
-    local from, to = our.regs[index], their.regs[index]
+  for index = 1, math.min(#built_row.regs, #reference_row.regs) do
+    local from, to = built_row.regs[index], reference_row.regs[index]
     if from ~= to then
       if renames[from] ~= nil and renames[from] ~= to then
         return nil
@@ -174,13 +174,13 @@ end
 -- The rename that turns `ours` into `theirs` when they differ only in the registers
 -- their operands name, checked by applying it.
 local function rename(ours, theirs, symbol)
-  local our_rows, their_rows = body(ours.rows), body(theirs.rows)
-  if #our_rows ~= #their_rows then
+  local built_rows, reference_rows = body(ours.rows), body(theirs.rows)
+  if #built_rows ~= #reference_rows then
     return nil
   end
   local map = {}
-  for index, our in ipairs(our_rows) do
-    local renames = between(our, their_rows[index])
+  for index, built_row in ipairs(built_rows) do
+    local renames = between(built_row, reference_rows[index])
     if renames == nil then
       return nil
     end
@@ -225,9 +225,9 @@ local function exchange(ours, theirs, symbol, loose)
           local ran, wanted = code:sub(start + 1, finish), theirs.code:sub(start + 1, finish)
           local matches
           if loose then
-            local their_forms = forms(theirs.handle, wanted)
-            matches = forms(ours.handle, ran) == their_forms
-              and forms(ours.handle, ours.code:sub(start + 1, finish)) ~= their_forms
+            local wanted_forms = forms(theirs.handle, wanted)
+            matches = forms(ours.handle, ran) == wanted_forms
+              and forms(ours.handle, ours.code:sub(start + 1, finish)) ~= wanted_forms
           else
             matches = ran == wanted
           end
@@ -256,13 +256,13 @@ end
 -- displacement, grown over the straight instructions after it until the checker
 -- accepts it and it rebuilds the reference.
 local function region(ours, theirs, symbol)
-  local our_rows, their_rows = ours.rows, theirs.rows
-  if #our_rows ~= #their_rows or #ours.code ~= #theirs.code then
+  local built_rows, reference_rows = ours.rows, theirs.rows
+  if #built_rows ~= #reference_rows or #ours.code ~= #theirs.code then
     return nil
   end
   local first, last
-  for index, row in ipairs(our_rows) do
-    if row.bytes ~= their_rows[index].bytes then
+  for index, row in ipairs(built_rows) do
+    if row.bytes ~= reference_rows[index].bytes then
       first = first or index
       last = index
     end
@@ -275,9 +275,9 @@ local function region(ours, theirs, symbol)
   end
   local used, order, map = {}, {}, {}
   for at = first, last do
-    local their, chosen = their_rows[at], nil
+    local reference_row, chosen = reference_rows[at], nil
     for index = first, last do
-      if chosen == nil and not used[index] and key(our_rows[index]) == key(their) then
+      if chosen == nil and not used[index] and key(built_rows[index]) == key(reference_row) then
         chosen = index
       end
     end
@@ -286,7 +286,7 @@ local function region(ours, theirs, symbol)
     end
     used[chosen] = true
     order[#order + 1] = chosen - 1
-    local renames = between(our_rows[chosen], their)
+    local renames = between(built_rows[chosen], reference_row)
     if renames == nil then
       return nil
     end
@@ -295,8 +295,8 @@ local function region(ours, theirs, symbol)
     end
   end
   local renamed = empty(map) and "" or "/" .. format_map(map)
-  for finish = last, #our_rows do
-    if finish > last and our_rows[finish].flow ~= "next" then
+  for finish = last, #built_rows do
+    if finish > last and built_rows[finish].flow ~= "next" then
       return nil
     end
     if finish > last then

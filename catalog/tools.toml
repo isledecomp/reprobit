@@ -871,11 +871,11 @@ license = "LGPL-3.0-only"
 tags = ["x86", "win32", "pc", "msvc"]
 entry = "init.lua"
 equivalent = true
-verify = { "init.lua" = "bbc1068aa690edd342c28673567ea4807b5099f971205d09f43b45e0d72b2922" }
+verify = { "init.lua" = "ef427b040ada29d2b79d953697d299bb72170648ad3a035ed8a320e216fb82dc" }
 
 [[tools."msvc-4x".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/addons/msvc-4x/init.lua"
-sha256 = "bbc1068aa690edd342c28673567ea4807b5099f971205d09f43b45e0d72b2922"
+sha256 = "ef427b040ada29d2b79d953697d299bb72170648ad3a035ed8a320e216fb82dc"
 as = "init.lua"
 
 # PS2 SDK archives from https://archive.org/details/ps2_sdks, one `sdk` entry per file.
