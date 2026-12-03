@@ -49,6 +49,7 @@ mod tidy;
 mod tools;
 mod triage;
 mod twins;
+mod variants;
 mod work;
 
 /// A scratch world: tool home, test catalog, and one project directory.
