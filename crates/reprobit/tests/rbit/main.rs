@@ -44,6 +44,7 @@ mod score;
 mod sdk;
 mod source_hook;
 mod sweep;
+mod symbols;
 mod tidy;
 mod tools;
 mod triage;

@@ -80,6 +80,10 @@ pub(crate) struct Hooks {
     /// The add-on whose `score(input)` ranks the functions that do not match.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) score: Option<String>,
+    /// The add-on whose `symbols(input)` reads the symbol map of a step's `reference-symbols`
+    /// in place of the built-in splat reader.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) symbols: Option<String>,
 }
 
 impl Hooks {
@@ -87,7 +91,8 @@ impl Hooks {
     fn check(&self, tools: &[String]) -> Result<()> {
         let named = (self.verdict.iter().map(|id| ("verdict", id)))
             .chain(self.source.iter().map(|id| ("source", id)))
-            .chain(self.score.iter().map(|id| ("score", id)));
+            .chain(self.score.iter().map(|id| ("score", id)))
+            .chain(self.symbols.iter().map(|id| ("symbols", id)));
         for (hook, id) in named {
             ensure!(
                 tools.contains(id),
@@ -98,7 +103,10 @@ impl Hooks {
     }
 
     fn is_empty(&self) -> bool {
-        self.verdict.is_empty() && self.source.is_empty() && self.score.is_none()
+        self.verdict.is_empty()
+            && self.source.is_empty()
+            && self.score.is_none()
+            && self.symbols.is_none()
     }
 }
 

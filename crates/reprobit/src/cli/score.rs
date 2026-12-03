@@ -12,7 +12,7 @@ use super::Outcome;
 use super::objdiff::units;
 use super::progress;
 use super::project::newest_build;
-use crate::addon::{Judge, Reference};
+use crate::addon::{Judge, Reference, read_map};
 use crate::project::{Loaded, MATCHED, Step};
 use crate::score::{self, Grade, Summary};
 
@@ -256,9 +256,14 @@ pub(super) fn unit_graded(
     Ok(graded)
 }
 
-/// The symbol map at `map`, relative to the project.
+/// The symbol map at `map`, relative to the project, read by the add-on of `hooks.symbols`
+/// when the project names one and by the built-in reader otherwise.
 pub(super) fn symbol_map(loaded: &Loaded, map: &str) -> Result<score::carve::SymbolMap> {
     let path = loaded.root.join(map);
+    if let Some(id) = &loaded.project.hooks.symbols {
+        return read_map(loaded, id, map, read(&path)?)
+            .with_context(|| format!("in {}", path.display()));
+    }
     score::carve::parse(
         &fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?,
     )

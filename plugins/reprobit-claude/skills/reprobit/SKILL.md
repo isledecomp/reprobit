@@ -114,6 +114,10 @@ header, `rbit --json repair` drops each saved prelude the build no longer needs.
   `isa = "rsp"`, and an add-on names it in `rbit.decode("rsp", bytes)`. An add-on re-encodes a decoded instruction with
   other registers or immediate through `rbit.encode`, and tries bytes in a copy of a handle
   through `rbit.patch`; see docs/addons.md.
+- A project reads a symbol map in a format other than splat's by naming an add-on in
+  `[hooks] symbols`; its `symbols(input)` gets the map's path and bytes and returns
+  `{name, address, size?, kind?}` entries, which `rbit` validates and uses in place of the
+  built-in reader. See docs/addons.md.
 - `rbit --json demangle <symbol>...` reads each name as CodeWarrior, then MSVC, then Itanium.
   Each JSON entry has `symbol`, `mangled`, `scheme` (`codewarrior`, `msvc`, or `itanium`),
   `demangled`, `class`, `method`, `params`, `const`, `static`, and `virtual`. A name no scheme

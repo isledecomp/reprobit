@@ -148,8 +148,7 @@ verdict = ["mips-elf-verdict"]
 score = "my-scorer"
 ```
 
-`verdict` and `source` are lists of add-ons and `score` names one; `symbols` is refused as
-unknown. After the
+`verdict` and `source` are lists of add-ons, and `score` and `symbols` each name one. After the
 engine grades a function `exact` or `reloc`, each verdict add-on global `verdict(input)` is
 called with a table:
 
@@ -228,6 +227,29 @@ A later add-on sees the result of the one before. A key not listed, a value of t
 `compiler` outside the toolchain fails the build, naming the add-on. The result is applied before
 the step's cache key is computed, and each hook add-on's content digest is part of the key and
 of the step's receipt, so an edited source or script never hits a stale entry.
+
+### The `symbols` Hook
+
+`symbols` names one add-on, as a string, that reads the symbol map of a step's
+`reference-symbols` in place of the built-in reader. The built-in reader stays the default: it
+reads splat's `name = 0xADDR; // size:0xNN` and `ADDR SIZE NAME` in hex.
+
+```toml
+[hooks]
+symbols = "splat-symbols"
+```
+
+The add-on's global `symbols(input)` gets `{path, bytes}`: the map's path as the step names it,
+and the file content as a string. It returns a list of `{name, address, size, kind}`. `size` and
+`kind` may be absent, and an absent `size` takes the length of the built function. `rbit score`,
+`tidy` and the work queue all read the map this way.
+
+The engine checks the list before it uses any of it, and a refusal names the add-on and the
+entry. A refused list is one that is not a list of tables, an entry with no `name` or an empty
+one, an `address` that is absent, not an integer or negative, a `size` that is present and not a
+non-negative integer, a `kind` that is present and not a string, or two entries with one name at
+different addresses. Two entries with one name at one address are one symbol. Under Lua 5.4 a
+float such as `16.0` is not an integer, so use `tonumber` on a string and `//` for a division.
 
 ## A Worked Example
 

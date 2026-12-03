@@ -161,6 +161,13 @@
             "type": "string"
           }
         },
+        "symbols": {
+          "description": "The add-on whose `symbols(input)` reads the symbol map of a step's `reference-symbols`\nin place of the built-in splat reader.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "verdict": {
           "description": "Add-ons whose `verdict(input)` may demote a function graded `exact` or `reloc`.",
           "type": "array",

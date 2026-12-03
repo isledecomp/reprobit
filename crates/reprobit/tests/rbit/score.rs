@@ -75,7 +75,7 @@ fn score(world: &World, reference: &[u8], built: &[u8], extra: &[&str]) -> Run {
     world.rbit(&args)
 }
 
-fn grades(run: &Run) -> Vec<(String, String)> {
+pub(crate) fn grades(run: &Run) -> Vec<(String, String)> {
     run.json["symbols"]
         .as_array()
         .expect("symbols")
@@ -628,7 +628,7 @@ pub(crate) fn linked_world(map: &str, built: &[u8]) -> World {
     world
 }
 
-fn linked_built() -> Vec<u8> {
+pub(crate) fn linked_built() -> Vec<u8> {
     mips_object(&[
         ("_exact", RETURN, None),
         ("_linked", CALL_OBJECT, Some("_callee")),
@@ -637,7 +637,7 @@ fn linked_built() -> Vec<u8> {
     ])
 }
 
-fn grade_of(run: &Run, name: &str) -> Option<String> {
+pub(crate) fn grade_of(run: &Run, name: &str) -> Option<String> {
     grades(run)
         .into_iter()
         .find(|(function, _)| function == name)

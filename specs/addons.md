@@ -181,7 +181,7 @@ Then the function is reported in `equivalent`, and one the checker does not prov
 
 ## ADDON-15 A Project Names the Add-ons That Judge Its Matches in a `[hooks]` Table
 
-`reprobit.toml` may hold a `[hooks]` table, with no key `rbit` does not know. Its `verdict` is a list of add-on ids. Each id must be in `toolchain.tools` and of kind `addon`, and a project that lists one that is not is refused before anything is graded, naming the id. The engine holds the hook point and each add-on holds the compiler or platform fact; no compiler or platform name is in the engine. The key `symbols` is not defined yet, so `rbit` refuses it as an unknown key until a requirement defines it.
+`reprobit.toml` may hold a `[hooks]` table, with no key `rbit` does not know. Its `verdict` is a list of add-on ids. Each id must be in `toolchain.tools` and of kind `addon`, and a project that lists one that is not is refused before anything is graded, naming the id. The engine holds the hook point and each add-on holds the compiler or platform fact; no compiler or platform name is in the engine.
 
 Given a project whose `[hooks]` lists `verdict = ["nope"]` and whose `toolchain.tools` lacks `nope`
 When `rbit score` runs
@@ -327,3 +327,35 @@ Then it gets the 4 bytes, `size` 4 and the relocation at its offset within the s
 Given an object where the symbol is a function, or does not exist
 When a script reads `data` of it
 Then it gets `nil` and a reason
+
+## ADDON-30 A `symbols` Hook Replaces the Built-in Symbol-Map Reader
+
+`[hooks]` may hold `symbols`, one add-on id (a string, not a list, as one reader reads a map). The id must be in `toolchain.tools` and of kind `addon`, and a project that names one that is not is refused before anything is graded, naming the id. Where the project names none, the built-in reader stays the default: `name = 0xADDR; // size:0xNN` (splat's `symbol_addrs.txt`) and `ADDR SIZE NAME` in hex. Where it names one, `rbit` passes the add-on's global `symbols(input)` a table `{path, bytes}`, the path of the map file as the step's `reference-symbols` names it and the file's bytes as a string, and the add-on returns a list of `{name, address, size, kind}` where `size` and `kind` may be absent. The engine uses that list in place of the built-in reader everywhere it reads a symbol map, so `rbit score`, `rbit tidy` and the work queue agree. A function the list gives no `size` takes the length of the built function, as with the built-in reader.
+
+Given a linked project whose map is in a format the built-in reader refuses, and a `symbols` add-on that reads that format
+When `rbit score --json` runs
+Then each function is graded as it is with the same functions in a built-in map, and the run does not fail on the map
+
+Given the same project without the `symbols` key
+When `rbit score` runs
+Then it fails on the map, naming the file
+
+Given a `symbols` add-on that fails unless its input `path` is the step's `reference-symbols` and its `bytes` are the file's content
+When `rbit score` runs
+Then the add-on does not fail
+
+Given `[hooks]` lists `symbols = "nope"` and `toolchain.tools` lacks `nope`
+When `rbit score` runs
+Then it fails, naming `nope`, and grades nothing
+
+## ADDON-31 The Engine Refuses a Symbol List That Is Malformed
+
+`rbit` validates what a `symbols` add-on returns before it uses any of it. It refuses a result that is not a list of tables; an entry with no `name` or one that is not a non-empty string; an `address` that is absent, not an integer or negative; a `size` that is present and not a non-negative integer; a `kind` that is present and not a string; and two entries with the same `name` at different addresses. Two entries with the same name at one address are one symbol. A refusal fails the run, names the add-on and the entry, and grades nothing. An add-on that errors or stops at a limit fails the run the same way.
+
+Given a `symbols` add-on that returns an entry with no `name`, one whose `address` is `"0x10"` or `1.5`, or two entries named `_f` at addresses 16 and 32
+When `rbit score` runs
+Then it fails, naming the add-on and what is wrong, and grades nothing
+
+Given a `symbols` add-on that returns two entries named `_exact` at one address
+When `rbit score` runs
+Then `_exact` is graded once, and the run does not fail on the map
