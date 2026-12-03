@@ -97,6 +97,10 @@ impl Isa {
 
     /// The instruction set of the object `object_bytes` holds.
     pub(crate) fn of_object(object_bytes: &[u8]) -> Result<Option<Self>> {
+        // OMF is the MS-DOS format, and its code is 16-bit x86; `object` reads no such object.
+        if crate::binary::omf::is_omf(object_bytes) {
+            return Ok(Some(Self::X86 { bitness: 16 }));
+        }
         Ok(Self::of(
             &object::File::parse(object_bytes).context("in the object")?,
         ))
