@@ -161,9 +161,13 @@ called with a table:
 | `reference` | a handle of the reference object; `nil` for a step graded against a linked binary |
 | `reference_bytes` | the reference function bytes as a string |
 | `address` | the function address in the linked binary, or `nil` for a reference object |
+| `symbol_address` | `symbol_address(name)`: the address the step symbol map gives `name`, or `nil` where it lists none; the field itself is `nil` for a reference object |
 
 A linked reference binary holds no per-function symbols, so the host carves the function out by
-the step symbol map and passes its bytes and address instead of a handle.
+the step symbol map and passes its bytes and address instead of a handle. The same map answers
+`symbol_address`, so a project lists a linker-script symbol there, in the built-in reader's
+format or through the `symbols` hook. The host hands over addresses only; what a relocation
+resolves to is the add-on's arithmetic.
 
 `verdict` returns `nil` to agree, or a string reason. A reason demotes the function to
 `different` and is recorded in the `hook` field of its score row, which appears only then. The
@@ -193,7 +197,11 @@ REL relocation sits in the instruction, so the script reads it through `rbit.dec
 file-local label that both objects define as a data symbol is compared by its bytes and the
 relocations inside it, read through `handle:data`; any other file-local label is compared by
 symbol size. A relocation against a section symbol has no label to read, so its data is not
-compared, and a linked reference has no relocations, so the script agrees there.
+compared. A linked reference has no relocations, so against one the script checks address bits
+instead: for a built `R_MIPS_HI16` or `R_MIPS_LO16` against a symbol the map places at `S`, the
+linked word's immediate must equal the field, `(S + 0x8000) >> 16` for HI16 and `S` plus the
+built immediate for LO16, in 16 bits, as AoZ's `fncmp.py` does. A target the map does not list is
+not checked.
 
 ### The `source` Hook
 
@@ -381,8 +389,7 @@ would reach ee-gcc and iop-gcc as well.
 
 Two effects are not covered. A source's path length changes the code mwccps2 emits, so a
 candidate must be scored as if at its real tree path, which belongs to `score` and not to source
-metadata. The linker-script bits check needs the linker script's symbol addresses, which no hook
-input carries yet, so it waits on the `symbols` hook.
+metadata. The linker-script bits check is `mips-elf-verdict`'s, through `symbol_address`.
 
 ## `msvc-4x`
 

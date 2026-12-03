@@ -7,6 +7,9 @@
 //! proposal's strings are read, and whether `built` is equivalent to
 //! `reference` is decided by `reprobit_check::equivalent` alone.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use anyhow::Result;
 use mlua::{FromLua, IntoLua, Lua, Value};
 
@@ -88,6 +91,8 @@ pub(crate) struct HookInput {
     pub(crate) reference_bytes: Vec<u8>,
     /// Where the reference bytes were carved, for a `reference-binary` step.
     pub(crate) address: Option<u64>,
+    /// The step's symbol map as name to address, for a `reference-binary` step.
+    pub(crate) addresses: Option<Arc<BTreeMap<String, u64>>>,
 }
 
 impl IntoLua for HookInput {
@@ -100,6 +105,11 @@ impl IntoLua for HookInput {
         input.set("reference", self.reference)?;
         input.set("reference_bytes", lua.create_string(self.reference_bytes)?)?;
         input.set("address", self.address)?;
+        if let Some(addresses) = self.addresses {
+            let lookup =
+                lua.create_function(move |_, name: String| Ok(addresses.get(&name).copied()))?;
+            input.set("symbol_address", lookup)?;
+        }
         Ok(Value::Table(input))
     }
 }

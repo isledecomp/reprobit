@@ -391,3 +391,25 @@ Then it fails, naming the map file
 Given the catalog entry of `nm-symbols`
 When its pin is compared with the SHA-256 of `catalog/addons/nm-symbols/init.lua`
 Then they are equal
+
+## ADDON-40 A Hook Reads the Linked Reference's Symbol Addresses and Checks Relocated Address Bits
+
+For a step graded against a `reference-binary`, the table a verdict or score hook gets also holds `symbol_address(name)`, a function that returns the address the step's symbol map gives `name` as an integer, or `nil` where the map does not list it. The map is the one `rbit` already reads for the step, the built-in reader's or the `[hooks] symbols` add-on's, so a project lists a linker-script symbol there. `symbol_address` is `nil` for a step graded against a `reference-object`. The engine only hands over the map's addresses; the relocation arithmetic is the add-on's.
+
+The `mips-elf-verdict` add-on uses it. A linked reference holds no relocations, so for each built relocation of type `R_MIPS_HI16` or `R_MIPS_LO16` whose target the map places at `S`, it compares the original linked word with the built word whose low 16 bits are replaced by the resolved field: `(S + 0x8000) >> 16` for HI16, and `S` plus the sign-extended low half of the built word for LO16, both taken in 16 bits. A word whose upper 16 bits differ from the built word's, or whose low 16 bits differ from the field, demotes the function, with a reason that names the target. A target the map does not list is not checked.
+
+Given a MIPS ELF object whose `_f` holds a `R_MIPS_HI16` and a `R_MIPS_LO16` against `_sym`, a linked image whose `_f` holds the bits of `S`, and a map that places `_sym` at `S`
+When `rbit score --json` runs with `mips-elf-verdict` hooked as the project's verdict
+Then `_f` stays `reloc`
+
+Given the same objects and a linked image whose `_f` holds the LO16 bits of `S + 0x10`
+When `rbit score --json` runs with the hook
+Then `_f` is `different` with a `hook` reason naming `_sym`, and without the hook it grades `reloc`
+
+Given a linked image whose `_f` holds the HI16 bits of a different address than `S`
+When `rbit score --json` runs with the hook
+Then `_f` is `different` with a `hook` reason naming `_sym`
+
+Given the same project with a reference object in place of the linked image
+When a hook reads `input.symbol_address`
+Then it is `nil`

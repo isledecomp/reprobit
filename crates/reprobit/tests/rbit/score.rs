@@ -555,7 +555,7 @@ fn mips_object_full(
 const IMAGE_BASE: u32 = 0x0010_0000;
 
 /// A little-endian MIPS ELF executable: no section headers, one `PT_LOAD` at `IMAGE_BASE`.
-fn linked_image(code: &[u8]) -> Vec<u8> {
+pub(crate) fn linked_image(code: &[u8]) -> Vec<u8> {
     let length = u32::try_from(code.len()).expect("small code");
     let mut image = Vec::new();
     image.extend([0x7f, b'E', b'L', b'F', 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -588,7 +588,7 @@ pub(crate) const SET_ONE: &[u8] = &[1, 0, 2, 0x24, 0, 0, 0, 0];
 /// `addiu v0, zero, 2; nop`
 pub(crate) const SET_TWO: &[u8] = &[2, 0, 2, 0x24, 0, 0, 0, 0];
 
-const LINKED_PROJECT: &str = r#"
+pub(crate) const LINKED_PROJECT: &str = r#"
 name = "linked"
 
 [toolchain]

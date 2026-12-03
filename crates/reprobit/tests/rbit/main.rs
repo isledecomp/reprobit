@@ -27,6 +27,7 @@ mod evidence;
 #[cfg(unix)]
 mod flags;
 mod hooks;
+mod linked_fields;
 mod locate;
 mod mcp;
 mod mwcc_search;

@@ -4,8 +4,10 @@
 -- script reads both objects' relocations and demotes the match where an addend or a
 -- file-local data reference differs, by the data's bytes and the relocations inside it
 -- where both objects define it as a data symbol, else by its size. It checks only a
--- reference object: a function carved from a linked binary has no relocations to compare,
--- so it agrees there.
+-- reference object. A function carved from a linked binary has no relocations to compare, so
+-- there it checks only the address bits: a HI16 or LO16 relocation against a symbol the
+-- step's symbol map places at an address (a linker-script symbol, say) must resolve to the
+-- field the linked word holds.
 
 -- R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_GPREL16, the types whose
 -- field the engine masks.
@@ -108,9 +110,45 @@ local function rows(handle, symbol)
   return code, byOffset, found
 end
 
+-- Why a HI16 or LO16 field of the linked reference differs from what the built relocation
+-- resolves to against the map's address, or nil. The linked word's immediate is compared
+-- with the field: (S + 0x8000) >> 16 for HI16, S plus the sign-extended built immediate for
+-- LO16, both in 16 bits. The engine has already matched every other bit of the word.
+local function linkedFieldDiffers(input)
+  local code, _, built = rows(input.built, input.symbol)
+  if code == nil then
+    return nil
+  end
+  for _, relocation in ipairs(built) do
+    local kind = relocation.raw
+    local address = input.symbol_address(relocation.target)
+    if (kind == HI16 or kind == LO16) and address ~= nil then
+      local offset = relocation.offset
+      local have = rbit.decode(input.built, code:sub(offset + 1, offset + 4))[1]
+      local want = rbit.decode(input.built, input.reference_bytes:sub(offset + 1, offset + 4))[1]
+      if have ~= nil and want ~= nil and have.immediate ~= nil and want.immediate ~= nil then
+        local field
+        if kind == HI16 then
+          field = math.floor((address + 0x8000) / 0x10000) % 0x10000
+        else
+          field = (address + have.immediate) % 0x10000
+        end
+        if want.immediate % 0x10000 ~= field then
+          return string.format("%s bits at +0x%x are 0x%04x, but %s at 0x%x resolves to 0x%04x",
+            relocation.target, offset, want.immediate % 0x10000, relocation.target, address, field)
+        end
+      end
+    end
+  end
+  return nil
+end
+
 function verdict(input)
   if input.reference == nil then
-    return nil
+    if input.symbol_address == nil then
+      return nil
+    end
+    return linkedFieldDiffers(input)
   end
   local builtCode, built, builtList = rows(input.built, input.symbol)
   local referenceCode, reference, referenceList = rows(input.reference, input.symbol)

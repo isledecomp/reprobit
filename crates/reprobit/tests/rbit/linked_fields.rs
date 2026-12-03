@@ -1,0 +1,206 @@
+//! The linker-script bits check: a verdict hook reads the linked reference's symbol
+//! addresses, and `mips-elf-verdict` compares relocated HI16/LO16 fields with them.
+
+#![cfg(test)]
+
+use std::fs;
+
+use object::{
+    Architecture, BinaryFormat, Endianness, RelocationFlags, SectionKind, SymbolFlags, SymbolKind,
+    SymbolScope, write,
+};
+
+use super::hooks::hook_key;
+use super::score::{LINKED_PROJECT, linked_image, unit_world};
+use super::{Run, World, succeeds};
+
+/// The catalog add-on `mips-elf-verdict`, as the repository ships it.
+const MIPS_ELF_VERDICT: &[u8] =
+    include_bytes!("../../../../catalog/addons/mips-elf-verdict/init.lua");
+
+/// Where the map places `_sym`.
+const SYM: u32 = 0x8012_3456;
+
+/// `lui a0, hi; addiu a0, a0, lo`, little-endian, as a linker leaves them.
+fn pair(hi: u16, lo: u16) -> Vec<u8> {
+    let lui = 0x3c04_0000 | u32::from(hi);
+    let addiu = 0x2484_0000 | u32::from(lo);
+    [lui.to_le_bytes(), addiu.to_le_bytes()].concat()
+}
+
+/// The HI16 field a linker writes for `address`.
+fn hi16(address: u32) -> u16 {
+    u16::try_from((address.wrapping_add(0x8000)) >> 16).expect("16 bits")
+}
+
+/// A MIPS ELF object whose `_f` is `lui; addiu` with an HI16 and an LO16 relocation against
+/// the undefined `_sym`.
+fn built() -> Vec<u8> {
+    let mut object = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
+    let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
+    let code = pair(0, 0);
+    let value = object.append_section_data(text, &code, 4);
+    object.add_symbol(write::Symbol {
+        name: b"_f".to_vec(),
+        value,
+        size: 8,
+        kind: SymbolKind::Text,
+        scope: SymbolScope::Linkage,
+        weak: false,
+        section: write::SymbolSection::Section(text),
+        flags: SymbolFlags::None,
+    });
+    let target = object.add_symbol(write::Symbol {
+        name: b"_sym".to_vec(),
+        value: 0,
+        size: 0,
+        kind: SymbolKind::Data,
+        scope: SymbolScope::Linkage,
+        weak: false,
+        section: write::SymbolSection::Undefined,
+        flags: SymbolFlags::None,
+    });
+    for (offset, r_type) in [(0, object::elf::R_MIPS_HI16), (4, object::elf::R_MIPS_LO16)] {
+        object
+            .add_relocation(
+                text,
+                write::Relocation {
+                    offset: value + offset,
+                    symbol: target,
+                    addend: 0,
+                    flags: RelocationFlags::Elf { r_type },
+                },
+            )
+            .expect("relocation");
+    }
+    object.write().expect("object")
+}
+
+/// A linked world whose image holds `code` for `_f`, with the verdict add-on `script` hooked
+/// when given.
+fn world(code: &[u8], script: Option<&[u8]>) -> World {
+    let world = World::new();
+    world.edit("reprobit.toml", LINKED_PROJECT);
+    fs::write(world.project().join("main.c"), built()).expect("source");
+    fs::write(
+        world.project().join("reference/game.elf"),
+        linked_image(code),
+    )
+    .expect("image");
+    world.edit(
+        "reference/symbols.txt",
+        &format!("_f = 0x100000; // size:0x8\n_sym = {SYM:#x};\n"),
+    );
+    if let Some(script) = script {
+        world.addon(script, "");
+        hook_key(&world, "verdict", "[\"fake-addon\"]");
+    }
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+    world
+}
+
+fn row<'a>(run: &'a Run, name: &str) -> &'a serde_json::Value {
+    run.json["symbols"]
+        .as_array()
+        .expect("symbols")
+        .iter()
+        .find(|item| item["name"] == name)
+        .expect("the symbol is graded")
+}
+
+/// ADDON-40: the bits of the mapped address are kept, and without the hook any bits grade `reloc`.
+#[test]
+fn addon_40_matching_address_bits_are_kept() {
+    let code = pair(hi16(SYM), (SYM & 0xffff) as u16);
+
+    let run = world(&code, Some(MIPS_ELF_VERDICT)).rbit(&["score"]);
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "reloc",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
+    assert!(row(&run, "_f").get("hook").is_none(), "{}", run.json);
+}
+
+/// ADDON-40: LO16 bits of another address demote the function, which grades `reloc` without the hook.
+#[test]
+fn addon_40_lo16_bits_of_another_address_are_demoted() {
+    let code = pair(hi16(SYM), ((SYM + 0x10) & 0xffff) as u16);
+
+    let plain = world(&code, None).rbit(&["score"]);
+    assert_eq!(row(&plain, "_f")["grade"], "reloc", "{}", plain.json);
+
+    let run = world(&code, Some(MIPS_ELF_VERDICT)).rbit(&["score"]);
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "different",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
+    let reason = row(&run, "_f")["hook"].as_str().expect("a reason");
+    assert!(reason.contains("_sym"), "{reason}");
+}
+
+/// ADDON-40: HI16 bits of another address demote the function.
+#[test]
+fn addon_40_hi16_bits_of_another_address_are_demoted() {
+    let code = pair(hi16(SYM) + 1, (SYM & 0xffff) as u16);
+
+    let run = world(&code, Some(MIPS_ELF_VERDICT)).rbit(&["score"]);
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "different",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
+    let reason = row(&run, "_f")["hook"].as_str().expect("a reason");
+    assert!(reason.contains("_sym"), "{reason}");
+}
+
+/// ADDON-40: a hook reads the map's addresses through `symbol_address`, and `nil` for a name it lacks.
+#[test]
+fn addon_40_hook_reads_symbol_address() {
+    let script = br#"function verdict(input)
+  return string.format("%d %s", input.symbol_address("_sym"), tostring(input.symbol_address("_nope")))
+end"#;
+    let code = pair(0, 0);
+
+    let run = world(&code, Some(script)).rbit(&["score"]);
+
+    let reason = row(&run, "_f")["hook"].as_str().expect("a reason");
+    assert_eq!(reason, format!("{SYM} nil"), "{}", run.json);
+}
+
+/// ADDON-40: a step graded against a reference object has no `symbol_address`.
+#[test]
+fn addon_40_reference_object_has_no_symbol_address() {
+    let script = br#"function verdict(input)
+  if input.symbol_address ~= nil then return "has symbol_address" end
+  return nil
+end"#;
+    let object = built();
+    let world = unit_world(&object, &object);
+    world.addon(script, "");
+    hook_key(&world, "verdict", "[\"fake-addon\"]");
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+
+    let run = world.rbit(&["score"]);
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "exact",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
+    assert!(row(&run, "_f").get("hook").is_none(), "{}", run.json);
+}

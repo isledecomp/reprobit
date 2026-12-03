@@ -5,6 +5,9 @@
 //! The add-on under `hooks.score` gives each function graded `different` a distance that
 //! ranks it, and never changes a grade.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use anyhow::{Context, Result};
 
 use super::Addon;
@@ -29,7 +32,11 @@ pub(crate) enum Reference<'a> {
 /// A reference opened once for all the functions of a unit.
 enum Source<'a> {
     Object(Handle, &'a [u8]),
-    Linked(Box<object::File<'a>>, &'a SymbolMap),
+    Linked(
+        Box<object::File<'a>>,
+        &'a SymbolMap,
+        Arc<BTreeMap<String, u64>>,
+    ),
 }
 
 /// The built object and the reference a unit's functions are asked about.
@@ -46,6 +53,11 @@ impl<'a> Unit<'a> {
             Reference::Linked { image, map } => Source::Linked(
                 Box::new(object::File::parse(*image).context("in the reference binary")?),
                 map,
+                Arc::new(
+                    map.iter()
+                        .map(|(name, place)| (name.clone(), place.address))
+                        .collect(),
+                ),
             ),
         };
         Ok(Self {
@@ -57,18 +69,24 @@ impl<'a> Unit<'a> {
 
     /// What a hook is asked about `item`.
     fn input(&self, item: &Scored) -> Result<HookInput> {
-        let (reference, reference_bytes, address) = match &self.source {
+        let (reference, reference_bytes, address, addresses) = match &self.source {
             Source::Object(handle, bytes) => (
                 Some(handle.clone()),
                 binary::function(bytes, &item.name)?.bytes,
                 None,
+                None,
             ),
-            Source::Linked(image, map) => {
+            Source::Linked(image, map, addresses) => {
                 let place = map.get(&item.name).context("the map places no function")?;
                 let got = binary::function(self.built, &item.name)?;
                 let wanted = score::carved(image, place, &got)
                     .with_context(|| format!("carving {} from the reference binary", item.name))?;
-                (None, wanted.bytes, Some(place.address))
+                (
+                    None,
+                    wanted.bytes,
+                    Some(place.address),
+                    Some(Arc::clone(addresses)),
+                )
             }
         };
         Ok(HookInput {
@@ -84,6 +102,7 @@ impl<'a> Unit<'a> {
             reference,
             reference_bytes,
             address,
+            addresses,
         })
     }
 }
