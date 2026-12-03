@@ -251,6 +251,13 @@ non-negative integer, a `kind` that is present and not a string, or two entries 
 different addresses. Two entries with one name at one address are one symbol. Under Lua 5.4 a
 float such as `16.0` is not an integer, so use `tonumber` on a string and `//` for a division.
 
+[`catalog/addons/splat-symbols/init.lua`](../catalog/addons/splat-symbols/init.lua) is a
+`symbols` hook for splat's syntax. It reads `name = 0xADDR; // type:func size:0x40`, with a `0x`
+hex or decimal address and the `size` and `type` attributes of the comment, ignores any other
+attribute, skips blank lines and lines that start with `#` or `//`, and returns the symbols the
+built-in reader reads from the same file. A line outside that syntax fails the add-on, naming the
+line number. It is a worked example of the hook and the base to copy for a format of your own.
+
 ## A Worked Example
 
 [`examples/addons/swap-moves/init.lua`](../examples/addons/swap-moves/init.lua) is a short

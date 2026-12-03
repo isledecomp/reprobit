@@ -4,6 +4,8 @@
 
 use std::fs;
 
+use sha2::{Digest, Sha256};
+
 use super::score::{SPLAT_MAP, grade_of, grades, linked_built, linked_world};
 use super::{Run, World, succeeds};
 
@@ -216,4 +218,71 @@ fn addon_31_failing_add_on_fails_run_naming_it() {
         "{}",
         error(&run)
     );
+}
+
+/// The catalog add-on `splat-symbols`, as the repository ships it.
+const SPLAT_SYMBOLS: &str = include_str!("../../../../catalog/addons/splat-symbols/init.lua");
+
+/// The functions of `linked_world`, in splat's syntax with every feature the reader skips or
+/// reads: attributes of other names, a decimal address, comment lines and blank lines.
+const RICH_MAP: &str = "# symbols\n\
+    _exact = 0x100000; // type:func size:0x8 rom:0x1000 segment:main\n\
+    \n\
+    // a comment\n\
+    _linked = 1048584; // size:8 defined:True\n\
+    _off = 0x100010; // type:func size:0x8\n";
+
+/// ADDON-32: the add-on gives the symbols the built-in reader gives for the same file.
+#[test]
+fn addon_32_splat_symbols_grades_as_built_in_reader() {
+    let built_in = linked_world(RICH_MAP, &linked_built()).rbit(&["score"]);
+    let hooked = symbols_world(RICH_MAP, SPLAT_SYMBOLS).rbit(&["score"]);
+
+    assert_eq!(built_in.code, 1, "{} {}", built_in.json, built_in.stderr);
+    assert_eq!(hooked.code, 1, "{} {}", hooked.json, hooked.stderr);
+    assert_eq!(built_in.json["functions"], 3, "{}", built_in.json);
+    assert_eq!(built_in.json["symbols"], hooked.json["symbols"]);
+    assert_eq!(grade_of(&hooked, "_linked").as_deref(), Some("reloc"));
+}
+
+/// ADDON-32: the score fixture's own map reads the same way.
+#[test]
+fn addon_32_splat_symbols_reads_score_fixture_map() {
+    let built_in = linked_world(SPLAT_MAP, &linked_built()).rbit(&["score"]);
+    let hooked = symbols_world(SPLAT_MAP, SPLAT_SYMBOLS).rbit(&["score"]);
+
+    assert_eq!(built_in.json["symbols"], hooked.json["symbols"]);
+    assert_eq!(hooked.json["functions"], 3, "{}", hooked.json);
+}
+
+/// ADDON-32: a line outside splat's syntax fails the add-on, naming the line.
+#[test]
+fn addon_32_splat_symbols_refuses_line_without_equals() {
+    let world = symbols_world(
+        "_exact = 0x100000; // size:0x8\n_oops 0x100008\n",
+        SPLAT_SYMBOLS,
+    );
+
+    let run = world.rbit(&["score"]);
+
+    assert_ne!(run.code, 0, "{} {}", run.json, run.stderr);
+    assert!(
+        error(&run).contains("fake-addon") && error(&run).contains("line 2"),
+        "{}",
+        error(&run)
+    );
+}
+
+/// ADDON-32: the catalog pins the add-on's script.
+#[test]
+fn addon_32_catalog_pins_splat_symbols_script() {
+    let catalog = include_str!("../../../../catalog/tools.toml");
+    let sha = hex::encode(Sha256::digest(SPLAT_SYMBOLS.as_bytes()));
+
+    let entry = catalog
+        .split("[tools.\"splat-symbols\"]")
+        .nth(1)
+        .expect("catalog entry");
+
+    assert!(entry.contains(&format!("\"init.lua\" = \"{sha}\"")));
 }

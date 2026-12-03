@@ -359,3 +359,19 @@ Then it fails, naming the add-on and what is wrong, and grades nothing
 Given a `symbols` add-on that returns two entries named `_exact` at one address
 When `rbit score` runs
 Then `_exact` is graded once, and the run does not fail on the map
+
+## ADDON-32 The `splat-symbols` Catalog Add-on Reads a Splat Symbol Map as the Built-in Reader Does
+
+The catalog add-on `splat-symbols` is a `symbols` hook for splat's `symbol_addrs.txt`: `name = 0xADDR; // type:func size:0x40`. Its address is `0x` hex or decimal, its comment holds `key:value` attributes, of which `size` is the size (`0x` hex or decimal) and `type` is the kind, and it ignores any other attribute. Blank lines and lines that start with `#` or `//` are skipped. It returns the same names, addresses and sizes the built-in reader reads from the same file, so a project that names it grades as it does without it. A line that is not in this syntax fails the add-on, naming the line.
+
+Given a splat map with `type`, `size`, `rom` and `defined` attributes, a decimal address, comment lines and blank lines, and two projects over it, one with `splat-symbols` hooked as `symbols`
+When `rbit score --json` runs in each
+Then the two reports have the same functions, grades and `reference_size`
+
+Given a map with a line that has no `=`
+When `rbit score` runs with `splat-symbols` hooked
+Then it fails, naming the add-on and the line number
+
+Given the catalog entry of `splat-symbols`
+When its pin is compared with the SHA-256 of `catalog/addons/splat-symbols/init.lua`
+Then they are equal

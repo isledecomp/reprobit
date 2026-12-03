@@ -953,6 +953,20 @@ url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/a
 sha256 = "33f9ff8d7e1304b55979aaa8b6d8472b767d71df640e0a0d4c67c9d584c9cd51"
 as = "init.lua"
 
+[tools."splat-symbols"]
+kind = "addon"
+summary = "Symbols hook for splat's symbol_addrs.txt: reads `name = 0xADDR; // size:0x40` lines as the built-in reader does"
+version = "0.1.0"
+homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/addons/splat-symbols"
+license = "LGPL-3.0-only"
+tags = ["splat", "symbols"]
+entry = "init.lua"
+verify = { "init.lua" = "e329826b5caa411abe3925d2786ab01169bfaaa011890050fe39181108dd314e" }
+
+[[tools."splat-symbols".get]]
+url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/addons/splat-symbols/init.lua"
+sha256 = "e329826b5caa411abe3925d2786ab01169bfaaa011890050fe39181108dd314e"
+as = "init.lua"
 # --- Templates ---------------------------------------------------------------
 
 [tools."ps2-mwccps2-cpp"]
