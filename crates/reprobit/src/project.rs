@@ -73,11 +73,15 @@ pub(crate) struct Hooks {
     /// Add-ons whose `verdict(input)` may demote a function graded `exact` or `reloc`.
     #[serde(default)]
     pub(crate) verdict: Vec<String>,
+    /// Add-ons whose `source(input)` overrides a compile step's compiler, arguments and
+    /// environment from its source, before the step runs.
+    #[serde(default)]
+    pub(crate) source: Vec<String>,
 }
 
 impl Hooks {
     fn is_empty(&self) -> bool {
-        self.verdict.is_empty()
+        self.verdict.is_empty() && self.source.is_empty()
     }
 }
 
@@ -453,6 +457,12 @@ impl Loaded {
             ensure!(
                 project.toolchain.tools.contains(id),
                 "hooks.verdict names {id}, which is not in toolchain.tools"
+            );
+        }
+        for id in &project.hooks.source {
+            ensure!(
+                project.toolchain.tools.contains(id),
+                "hooks.source names {id}, which is not in toolchain.tools"
             );
         }
         for target in &project.targets {

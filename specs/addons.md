@@ -181,7 +181,7 @@ Then the function is reported in `equivalent`, and one the checker does not prov
 
 ## ADDON-15 A Project Names the Add-ons That Judge Its Matches in a `[hooks]` Table
 
-`reprobit.toml` may hold a `[hooks]` table, with no key `rbit` does not know. Its `verdict` is a list of add-on ids. Each id must be in `toolchain.tools` and of kind `addon`, and a project that lists one that is not is refused before anything is graded, naming the id. The engine holds the hook point and each add-on holds the compiler or platform fact; no compiler or platform name is in the engine. The keys `score`, `source` and `symbols` are not defined yet, so `rbit` refuses them as unknown keys until a requirement defines each.
+`reprobit.toml` may hold a `[hooks]` table, with no key `rbit` does not know. Its `verdict` is a list of add-on ids. Each id must be in `toolchain.tools` and of kind `addon`, and a project that lists one that is not is refused before anything is graded, naming the id. The engine holds the hook point and each add-on holds the compiler or platform fact; no compiler or platform name is in the engine. The keys `score` and `symbols` are not defined yet, so `rbit` refuses them as unknown keys until a requirement defines each.
 
 Given a project whose `[hooks]` lists `verdict = ["nope"]` and whose `toolchain.tools` lacks `nope`
 When `rbit score` runs
@@ -231,3 +231,51 @@ Then `_f` is `different` with a `hook` reason naming the addend, where without t
 Given a built object whose `_f` and `_g` equal their references, relocation addends included
 When `rbit score --json` runs
 Then neither function is demoted and neither row has a `hook` field
+
+## ADDON-20 A Source Hook Overrides a Compile Step Before It Runs
+
+A `[hooks]` `source` is a list of add-on ids, each in `toolchain.tools` and of kind `addon`. Before a step builds, `rbit` takes the step's first `source/` input as its source and calls each listed add-on's `source(input)` with `{path, bytes, compiler, args, env}`: `path` is the project-relative path, `bytes` the file's contents as a string, `compiler` the id of the step's compiler (the id before the `:` of `program`, else `toolchain.compiler`), and `args` and `env` the step's own, before the prelude. A step with no `source/` input is not hooked. The add-on returns `nil` or a table with any of `compiler` (an id in `toolchain.tools` or `toolchain.compiler`), `args` (replaces the arguments), `append_args` (follow them) and `env` (extra variables, each winning over the step's). A later add-on sees the earlier one's result. A key not named here, a value of the wrong type, or a `compiler` outside the toolchain is refused, naming the add-on. A new `compiler` replaces the id of `program`, keeping its command. The engine reads no compiler or platform fact from the result. The overrides are part of the step's cache key, so a changed source or a changed result never hits a stale entry.
+
+Given a source add-on that appends `-DX` to `args` when the source holds `// FLAGS: -DX`, and a fake compiler that records its arguments
+When `rbit build` runs
+Then the compiler's arguments end with `-DX`
+
+Given the same project after the `// FLAGS:` line is edited to `-DY`
+When `rbit build` runs again with the cache on
+Then the step runs again, and the compiler's arguments end with `-DY`
+
+Given a source add-on that returns `compiler = "nope"`
+When `rbit build` runs
+Then it fails, naming the add-on and `nope`, and runs no compiler
+
+Given a source add-on that returns a key the engine does not define
+When `rbit build` runs
+Then it fails, naming the add-on and the key
+
+Given a source add-on that returns `compiler` naming a second tool of the project
+When `rbit build` runs
+Then that tool's command runs the step instead of the project's compiler
+
+## ADDON-21 The `mwccps2` Add-on Reads a Source's Own Compiler and Flags
+
+The catalog add-on `mwccps2` is a source hook. It reads `// COMPILER: <id>` and `// FLAGS: <options>` from the first four lines of a source, and returns `compiler` as `decompme/ps2/<id>` and the flags split on whitespace as `append_args`. A source with neither line gets `nil` for both, so the step's own compiler and arguments stay.
+
+Given a source whose first line is `// COMPILER: mwcps2-3.0-011126` and whose second is `// FLAGS: -inline off`
+When the add-on's `source` runs for it
+Then it returns `compiler = "decompme/ps2/mwcps2-3.0-011126"` and `append_args = {"-inline", "off"}`
+
+Given a source with `// FLAGS:` on its fifth line
+When the add-on's `source` runs for it
+Then the line is not read
+
+## ADDON-22 The `mwccps2` Add-on Sets `MWCIncludes`
+
+Every mwccps2 compile without `MWCIncludes` set prints "Environment variable 'MWCIncludes' not found". The add-on returns `env = { MWCIncludes = "." }` for a step whose compiler id holds `mwcps2` or `mwccps2`, and no `env` for another compiler. The fact lives in the add-on, not in a catalog `env` field: the `decompme` collection makes its members from one template per platform, so a `ps2` `env` would reach ee-gcc and iop-gcc too.
+
+Given the add-on and a step whose compiler id is `decompme/ps2/mwcps2-3.0.3-020716`
+When its `source` runs
+Then it returns `env.MWCIncludes`
+
+Given a step whose compiler id is `ee-gcc2.95.3-136`
+When its `source` runs
+Then it returns no `env`

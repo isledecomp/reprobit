@@ -923,6 +923,21 @@ url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/a
 sha256 = "ef427b040ada29d2b79d953697d299bb72170648ad3a035ed8a320e216fb82dc"
 as = "init.lua"
 
+[tools.mwccps2]
+kind = "addon"
+summary = "Source hook for MW CodeWarrior PS2: reads a source's // COMPILER: and // FLAGS: lines and sets MWCIncludes"
+version = "0.1.0"
+homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/addons/mwccps2"
+license = "LGPL-3.0-only"
+tags = ["ps2", "mips", "mwcc"]
+entry = "init.lua"
+verify = { "init.lua" = "d080a0c7f0c890b4cc483d5b8d4f0da3b56fb8b92435c187d50e47168f804183" }
+
+[[tools.mwccps2.get]]
+url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/addons/mwccps2/init.lua"
+sha256 = "d080a0c7f0c890b4cc483d5b8d4f0da3b56fb8b92435c187d50e47168f804183"
+as = "init.lua"
+
 [tools."mips-elf-verdict"]
 kind = "addon"
 summary = "Verdict hook for MIPS ELF objects: demotes a match whose relocation addend differs from the original"

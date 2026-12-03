@@ -20,9 +20,11 @@ use crate::script::{Limits, Script};
 use crate::{digest, tools};
 
 mod lua;
+mod source;
 mod verdict;
 
 pub(crate) use lua::Report;
+pub(crate) use source::Hooks as SourceHooks;
 pub(crate) use verdict::{Judge, Reference};
 
 /// The file an add-on's script must be.

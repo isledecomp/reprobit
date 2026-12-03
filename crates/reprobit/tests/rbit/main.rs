@@ -42,6 +42,7 @@ mod runners;
 mod scan;
 mod score;
 mod sdk;
+mod source_hook;
 mod sweep;
 mod tidy;
 mod tools;

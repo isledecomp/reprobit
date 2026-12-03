@@ -146,6 +146,14 @@
       "description": "The add-ons a project lists at the engine's hook points. Each id must be in\n`toolchain.tools`. The engine knows no compiler or platform; an add-on holds those facts.",
       "type": "object",
       "properties": {
+        "source": {
+          "description": "Add-ons whose `source(input)` overrides a compile step's compiler, arguments and\nenvironment from its source, before the step runs.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
         "verdict": {
           "description": "Add-ons whose `verdict(input)` may demote a function graded `exact` or `reloc`.",
           "type": "array",

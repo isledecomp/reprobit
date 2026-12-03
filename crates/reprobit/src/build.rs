@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
 use serde_json::json;
 
-use crate::addon::Addon;
+use crate::addon::{Addon, SourceHooks};
 use crate::catalog::Catalog;
 use crate::project::{LOCK, Loaded, Prelude, Step};
 use crate::rewrite;
@@ -194,10 +194,12 @@ pub(crate) fn run_step(
             digest::file(&path).with_context(|| format!("step {} input {input}", step.id))?,
         );
     }
+    let hooks = SourceHooks::open(catalog, loaded)?;
+    let overridden = hooks.apply(loaded, step)?;
     let (program, place, tool_tree) = resolve(
         catalog,
         compiler,
-        &step.program,
+        &overridden.program,
         &loaded.project.toolchain.runner,
     )?;
     // A tool that needs a runner runs through its own, not the compiler's.
@@ -205,7 +207,7 @@ pub(crate) fn run_step(
         Place::Tool(_, mode) => mode,
         _ => stage.mode(),
     };
-    let args = with_prelude(compiler, stage, step)?;
+    let args = with_prelude(compiler, stage, step, overridden.args)?;
     let addons = step
         .rewrite
         .iter()
@@ -215,11 +217,13 @@ pub(crate) fn run_step(
         Place::Tool(tool, _) => tool.tool.env.clone(),
         _ => compiler.tool.env.clone(),
     };
-    env.extend(step.env.clone());
-    // `args` carry only the prelude's path, so its text joins the key.
+    env.extend(overridden.env);
+    // `args` carry only the prelude's path, so its text joins the key. The source hooks'
+    // result is already in `program`, `args` and `env`, so a changed `// FLAGS:` line misses.
+    let source_hooks: Vec<&String> = overridden.hooks.iter().map(|(_, tree)| tree).collect();
     let key = digest::bytes(
         json!({
-            "program": step.program, "tool": tool_tree, "args": args, "env": env,
+            "program": overridden.program, "source_hooks": source_hooks, "tool": tool_tree, "args": args, "env": env,
             "prelude": step.prelude.as_ref().map(Prelude::render), "registers": step.registers, "rbit": env!("CARGO_PKG_VERSION"),
             "rewrite": step.rewrite, "addons": addons.iter().map(|addon| &addon.tree).collect::<Vec<_>>(),
             "inputs": inputs, "headers": headers, "runner": mode.name(), "outputs": step.outputs,
@@ -279,14 +283,18 @@ pub(crate) fn run_step(
         cached,
         inputs,
         outputs,
-        adjustments: adjustments(step, &addons),
+        adjustments: adjustments(step, &addons, &overridden.hooks),
     })
 }
 
 /// The step's arguments, after the force-include flags that load its
 /// prelude, which this writes into the build tree.
-fn with_prelude(compiler: &Installed, stage: &Stage, step: &Step) -> Result<Vec<String>> {
-    let mut args = step.args.clone();
+fn with_prelude(
+    compiler: &Installed,
+    stage: &Stage,
+    step: &Step,
+    mut args: Vec<String>,
+) -> Result<Vec<String>> {
     let build = stage.build();
     if let Some(prelude) = &step.prelude {
         ensure!(
@@ -318,7 +326,7 @@ fn with_prelude(compiler: &Installed, stage: &Stage, step: &Step) -> Result<Vec<
 }
 
 /// What besides the compiler shaped the step's outputs, for its receipt.
-fn adjustments(step: &Step, addons: &[Addon]) -> Vec<String> {
+fn adjustments(step: &Step, addons: &[Addon], hooks: &[(String, String)]) -> Vec<String> {
     let prelude = step
         .prelude
         .iter()
@@ -338,7 +346,14 @@ fn adjustments(step: &Step, addons: &[Addon]) -> Vec<String> {
             addon.tree
         )
     });
-    prelude.chain(registers).chain(rewrites).collect()
+    let sources = hooks
+        .iter()
+        .map(|(id, tree)| format!("source hook {id} (sha256 {tree})"));
+    prelude
+        .chain(registers)
+        .chain(rewrites)
+        .chain(sources)
+        .collect()
 }
 
 /// Where a step's program runs.
