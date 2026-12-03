@@ -7,7 +7,7 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 
 use super::child;
 use super::prefix::best_effort;
@@ -28,9 +28,12 @@ RUN wineboot --init >/dev/null 2>&1 && wineserver -w && test -f /wine/system.reg
 const LINUX_IMAGE: &str =
     "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e";
 
-/// The exit status Docker documents for an error in the daemon itself, such as
-/// a container it could not keep.
-const DAEMON_ERROR: i32 = 125;
+/// The client exit statuses behind a container that may have vanished: 125,
+/// which Docker documents as an error in the daemon itself, and 137, the
+/// status of a client whose container was killed or removed. Whether the
+/// container is gone is told by `docker inspect`, since an out-of-memory kill
+/// also exits 137 and leaves the container behind.
+const MAYBE_VANISHED: [i32; 2] = [125, 137];
 
 /// One container run: the CLI, what it emulates, and the name it runs under.
 pub(super) struct Container<'a> {
@@ -49,14 +52,15 @@ impl Stage {
     /// container named `name` is then killed too, since killing the client
     /// alone leaves it running.
     ///
-    /// A client that exits [`DAEMON_ERROR`] lost its container to the daemon,
-    /// so `again` builds the same run under a new name and it runs once more
-    /// within what is left of `limit`.
+    /// The container runs without `--rm` and is removed here on every path.
+    /// When the client exits one of [`MAYBE_VANISHED`] and `inspect` of the
+    /// container then fails, it vanished: `again` builds the same run under a
+    /// new name and it runs once more within what is left of `limit`.
     ///
     /// # Errors
     ///
     /// Fails when the stage cannot be archived or unpacked, or when the
-    /// client exits [`DAEMON_ERROR`] on both runs of step `id`.
+    /// container of step `id` vanishes on both runs.
     pub(super) fn contained(
         &self,
         id: &str,
@@ -69,25 +73,25 @@ impl Stage {
         let mut stage = tar::Builder::new(Vec::new());
         stage.append_dir_all(".", &self.root)?;
         let stage = stage.into_inner()?;
-        let Some(mut output) = attempt(container, command, &stage, limit)? else {
-            return Ok(None);
+        let mut output = match attempt(container, command, &stage, limit)? {
+            Attempt::TimedOut => return Ok(None),
+            Attempt::Finished(output) => output,
+            Attempt::Vanished => {
+                let retry = Container {
+                    name: name(),
+                    ..*container
+                };
+                let left = limit.saturating_sub(started.elapsed());
+                match attempt(&retry, again(&retry), &stage, left)? {
+                    Attempt::TimedOut => return Ok(None),
+                    Attempt::Finished(output) => output,
+                    Attempt::Vanished => bail!(
+                        "step {id}: container {} vanished, and so did the retry's; its client exited 125 or 137 and the container no longer exists",
+                        retry.name
+                    ),
+                }
+            }
         };
-        if output.status.code() == Some(DAEMON_ERROR) {
-            let retry = Container {
-                name: name(),
-                ..*container
-            };
-            let left = limit.saturating_sub(started.elapsed());
-            let Some(second) = attempt(&retry, again(&retry), &stage, left)? else {
-                return Ok(None);
-            };
-            output = second;
-            ensure!(
-                output.status.code() != Some(DAEMON_ERROR),
-                "step {id}: container {} vanished, and so did the retry; the container client exited {DAEMON_ERROR}, a Docker daemon error",
-                retry.name
-            );
-        }
         if !output.stdout.is_empty() {
             tar::Archive::new(output.stdout.as_slice()).unpack(&self.root)?;
         }
@@ -119,14 +123,7 @@ impl Stage {
         let mount = |host: &Path, inside: String, mode: &str| {
             format!("{}:{base}/{inside}:{mode}", host.display())
         };
-        command.args([
-            "run",
-            "--rm",
-            "--name",
-            name.as_str(),
-            "--platform",
-            platform,
-        ]);
+        command.args(["run", "--name", name.as_str(), "--platform", platform]);
         command.arg("-i");
         command.arg("-v").arg(mount(
             &self.toolchain,
@@ -179,19 +176,54 @@ impl Stage {
     }
 }
 
-/// One run of the container client; `None` when it ran past `limit`, with
-/// the container killed.
+/// How one run of the container client ended.
+enum Attempt {
+    /// It ran past the limit and was killed.
+    TimedOut,
+    /// Its container no longer exists after it exited one of [`MAYBE_VANISHED`].
+    Vanished,
+    Finished(Output),
+}
+
+/// One run of the container client. The container is removed on every path
+/// but a vanished one, where nothing is left to remove.
 fn attempt(
     container: &Container<'_>,
     command: Command,
     stage: &[u8],
     limit: Duration,
-) -> Result<Option<Output>> {
-    let output = child::run(command, Some(stage.to_vec()), limit)?;
-    if output.is_none() {
+) -> Result<Attempt> {
+    let Some(output) = child::run(command, Some(stage.to_vec()), limit)? else {
         best_effort(Command::new(container.cli).args(["kill", &container.name]));
+        remove(container);
+        return Ok(Attempt::TimedOut);
+    };
+    let uncertain = output
+        .status
+        .code()
+        .is_some_and(|code| MAYBE_VANISHED.contains(&code));
+    if uncertain && !exists(container)? {
+        return Ok(Attempt::Vanished);
     }
-    Ok(output)
+    remove(container);
+    Ok(Attempt::Finished(output))
+}
+
+/// Whether the container client still knows the container, by the exit status
+/// of `inspect`.
+fn exists(container: &Container<'_>) -> Result<bool> {
+    let inspected = Command::new(container.cli)
+        .args(["inspect", &container.name])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .with_context(|| format!("cannot start {}", container.cli.display()))?;
+    Ok(inspected.success())
+}
+
+fn remove(container: &Container<'_>) {
+    best_effort(Command::new(container.cli).args(["rm", "-f", &container.name]));
 }
 
 /// A container name no other run on this machine uses: this process and a

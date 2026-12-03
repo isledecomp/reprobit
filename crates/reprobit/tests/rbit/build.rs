@@ -139,10 +139,10 @@ fn build_8_the_deadline_covers_what_the_step_holds_open() {
     assert!(error.contains("compile.main"), "{error}");
 }
 
-/// A world with a docker project and a fake `docker` running `script`,
-/// which logs each call to `$DOCKER_LOG`; returns it with the build's result
-/// and the calls the client got.
-fn docker_build(script: &str) -> (super::Run, Vec<String>) {
+/// Builds a docker project whose steps have `timeout` seconds, with a fake
+/// `docker` running `script` after it logs each call to `$DOCKER_LOG`;
+/// returns the build's result and the calls the client got.
+fn docker_build(timeout: u32, script: &str) -> (super::Run, Vec<String>) {
     let world = installed(World::new());
     let bin = world.temp.path().join("bin");
     fs::create_dir_all(&bin).expect("bin dir");
@@ -155,7 +155,7 @@ fn docker_build(script: &str) -> (super::Run, Vec<String>) {
         "reprobit.toml",
         &project(
             "runner = \"docker\"\nruns = \"linux-x86_64\"",
-            &format!("{COPY}\ntimeout = 20"),
+            &format!("{COPY}\ntimeout = {timeout}"),
             "",
         ),
     );
@@ -185,11 +185,16 @@ fn run_names(calls: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// BUILD-9: a client that exits 125 on both runs fails the step after exactly
-/// two runs, under two names.
+/// A client whose `run` exits `status` and whose `inspect` exits `inspect`.
+fn client(status: u32, inspect: u32) -> String {
+    format!("case \"$1\" in run) exit {status};; inspect) exit {inspect};; esac\nexit 0\n")
+}
+
+/// BUILD-9: a client that exits 137 on both runs, with its container gone,
+/// fails the step after exactly two runs, under two names.
 #[test]
 fn build_9_a_container_that_vanishes_twice_fails_the_step() {
-    let (run, calls) = docker_build("case \"$1\" in run) exit 125;; esac\nexit 0\n");
+    let (run, calls) = docker_build(20, &client(137, 1));
     let names = run_names(&calls);
     assert_eq!(names.len(), 2, "{calls:?}");
     assert_ne!(names[0], names[1]);
@@ -199,26 +204,69 @@ fn build_9_a_container_that_vanishes_twice_fails_the_step() {
     assert!(error.contains(&names[1]), "{error}");
 }
 
-/// BUILD-9: a client that exits 125 once is run again, and that run's
-/// success is the step's.
+/// BUILD-9: a client that exits 137 or 125 once, with its container gone, is
+/// run again, and that run's success is the step's.
 #[test]
 fn build_9_a_container_that_vanishes_once_is_retried() {
-    let (run, calls) = docker_build(
-        "case \"$1\" in run) if [ ! -e \"$DOCKER_LOG.seen\" ]; then : > \"$DOCKER_LOG.seen\"; exit 125; fi;; esac\nexit 0\n",
-    );
-    assert_eq!(run_names(&calls).len(), 2, "{calls:?}");
-    let error = run.json["error"].as_str().unwrap_or_default();
-    assert!(!error.contains("vanished"), "{error}");
+    for status in [137, 125] {
+        let (run, calls) = docker_build(
+            20,
+            &format!(
+                "case \"$1\" in run) if [ ! -e \"$DOCKER_LOG.seen\" ]; then : > \"$DOCKER_LOG.seen\"; exit {status}; fi;; inspect) exit 1;; esac\nexit 0\n"
+            ),
+        );
+        assert_eq!(run_names(&calls).len(), 2, "status {status}: {calls:?}");
+        let error = run.json["error"].as_str().unwrap_or_default();
+        assert!(!error.contains("vanished"), "{error}");
+    }
 }
 
-/// BUILD-9: only status 125 means a vanished container; any other failure
-/// of the client is the step's own and is not retried.
+/// BUILD-9: a client that exits 137 or 125 with its container still present
+/// is not retried, and the container is removed.
+#[test]
+fn build_9_a_container_that_is_present_is_not_retried() {
+    for status in [137, 125] {
+        let (run, calls) = docker_build(20, &client(status, 0));
+        let names = run_names(&calls);
+        assert_eq!(names.len(), 1, "status {status}: {calls:?}");
+        assert_eq!(run.code, 2, "{}\n{}", run.json, run.stderr);
+        assert!(
+            calls.contains(&format!("rm -f {}", names[0])),
+            "status {status}: {calls:?}"
+        );
+    }
+}
+
+/// BUILD-10: the container is removed after a timeout kill, a failed step and
+/// a successful one.
+#[test]
+fn build_10_no_container_outlives_its_step() {
+    let cases = [
+        (
+            1,
+            "case \"$1\" in run) exec sleep 30;; esac\nexit 0\n".to_owned(),
+        ),
+        (20, client(1, 1)),
+        (20, client(0, 1)),
+    ];
+    for (timeout, script) in cases {
+        let (_, calls) = docker_build(timeout, &script);
+        let names = run_names(&calls);
+        assert_eq!(names.len(), 1, "{script}: {calls:?}");
+        assert!(
+            calls.contains(&format!("rm -f {}", names[0])),
+            "{script}: {calls:?}"
+        );
+    }
+}
+
+/// BUILD-9: only 125 and 137 can mean a vanished container; any other
+/// failure of the client is the step's own and is not retried, even if
+/// `inspect` would fail.
 #[test]
 fn build_9_other_client_failures_are_not_retried() {
-    for status in [1, 126, 137] {
-        let (run, calls) = docker_build(&format!(
-            "case \"$1\" in run) exit {status};; esac\nexit 0\n"
-        ));
+    for status in [1, 126] {
+        let (run, calls) = docker_build(20, &client(status, 1));
         assert_eq!(run_names(&calls).len(), 1, "status {status}: {calls:?}");
         assert_eq!(run.code, 2, "{}\n{}", run.json, run.stderr);
     }
