@@ -51,6 +51,10 @@ pub(crate) struct Member {
     pub(crate) name: String,
     /// Every function the object defines is `found`.
     pub(crate) linked: bool,
+    /// Some functions `found`, none `ambiguous`, every other one absent from the binary:
+    /// a linker dropped the unused ones. Never with `linked`.
+    #[serde(skip_serializing_if = "is_false")]
+    pub(crate) stripped: bool,
     pub(crate) functions: Vec<Placed>,
     /// Absent functions left out of `functions`, without `--all`.
     #[serde(skip_serializing_if = "is_zero")]
@@ -65,11 +69,21 @@ const fn is_zero(count: &usize) -> bool {
     *count == 0
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+const fn is_false(flag: &bool) -> bool {
+    !*flag
+}
+
 /// Every object's results and the totals.
 #[derive(Debug, Serialize)]
 pub(crate) struct Summary {
     pub(crate) members: Vec<Member>,
     pub(crate) linked: usize,
+    /// Members that are `stripped`.
+    pub(crate) stripped: usize,
     pub(crate) found: usize,
     pub(crate) found_bytes: usize,
     /// Members left out of `members` because none of their functions was placed.
@@ -170,6 +184,7 @@ pub(crate) fn locate(binary: &[u8], objects: &[(String, Vec<u8>)], all: bool) ->
         members.push(Member {
             name: member.clone(),
             linked: false,
+            stripped: false,
             functions,
             absent: 0,
         });
@@ -187,6 +202,8 @@ pub(crate) fn locate(binary: &[u8], objects: &[(String, Vec<u8>)], all: bool) ->
             .functions
             .iter()
             .all(|item| item.status == Status::Found);
+        let has = |status| member.functions.iter().any(|item| item.status == status);
+        member.stripped = !member.linked && has(Status::Found) && !has(Status::Ambiguous);
     }
     let before = members.len();
     if !all {
@@ -211,6 +228,7 @@ pub(crate) fn locate(binary: &[u8], objects: &[(String, Vec<u8>)], all: bool) ->
         .filter(|item| item.status == Status::Found);
     Ok(Summary {
         linked: members.iter().filter(|member| member.linked).count(),
+        stripped: members.iter().filter(|member| member.stripped).count(),
         found: found.clone().count(),
         found_bytes: found.map(|item| item.size).sum(),
         unplaced,

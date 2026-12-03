@@ -312,6 +312,24 @@ fn locate_counts_copies_of_one_member_in_several_archives_once() {
     );
 }
 
+/// LOCATE-13: a member with some functions found and the rest absent is stripped, not linked.
+#[test]
+fn locate_counts_stripped_members_beside_linked() {
+    let code = [&[0xcc][..], ONE, &[0xcc], ONE, &[0xcc], TWO, &[0xcc]].concat();
+    let run = locate_in(
+        &code,
+        &[
+            ("q.obj", &[("_q", TWO, None), ("_z", ZERO, None)]),
+            ("d.obj", &[("_d", ONE, None)]),
+        ],
+    );
+    let json = succeeds(&run);
+    assert_eq!(json["members"][0]["stripped"], true);
+    assert_eq!(json["members"][0]["linked"], false);
+    assert_eq!(json["members"][1].get("stripped"), None);
+    assert_eq!((&json["linked"], &json["stripped"]), (&0.into(), &1.into()));
+}
+
 /// LOCATE-12: a function copied into versions of a member that differ elsewhere is claimed once.
 #[test]
 fn locate_counts_copies_of_one_function_in_differing_members_once() {

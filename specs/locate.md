@@ -81,6 +81,14 @@ Given the same member and a binary where `_zero`'s bytes appear twice, neither r
 When `rbit locate` runs
 Then `_zero` is `ambiguous` with 2 places
 
+## LOCATE-13 Stripped Members Count Beside Linked
+
+A linker that drops unused functions leaves a member with some functions found and the rest absent from the binary, so it is never `linked`, which means every function found. Such a member is `stripped`: at least one function `found`, none `ambiguous`, every other function absent. `linked` keeps its meaning; a member is never both. The summary counts `stripped` members beside `linked`, and a member lists `stripped` in the JSON only when it is.
+
+Given a member defining `_q` and `_z`, a binary holding `_q` once and not `_z`, and a member defining `_one` that the binary holds twice
+When `rbit locate` runs
+Then the first member is `stripped` and not `linked`, the second is neither, and the summary counts 1 stripped and 0 linked
+
 ## LOCATE-12 Copies Of One Function Count Once
 
 Archives of several SDK versions hold versions of one member that differ in other functions. A function with the same name and the same bytes, relocated fields ignored, is one piece of code in each, so at a place they claim the earliest archive's function is the claimant and each later copy is `ambiguous` and lists it in `shared`, however the members around it differ.

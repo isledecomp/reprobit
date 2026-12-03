@@ -28,6 +28,10 @@ pub(super) fn locate(binary: &Path, libraries: &[PathBuf], all: bool) -> Result<
             writeln!(text, "linked     {}", member.name)?;
             continue;
         }
+        if member.stripped {
+            writeln!(text, "stripped   {}", member.name)?;
+            continue;
+        }
         let count = |status: Status| {
             member
                 .functions
@@ -76,6 +80,13 @@ pub(super) fn locate(binary: &Path, libraries: &[PathBuf], all: bool) -> Result<
         summary.found,
         summary.found_bytes
     )?;
+    if summary.stripped > 0 {
+        writeln!(
+            text,
+            "{} more members stripped: every function not dropped is found",
+            summary.stripped
+        )?;
+    }
     Ok(Outcome {
         ok: true,
         json: serde_json::to_value(&summary)?,
