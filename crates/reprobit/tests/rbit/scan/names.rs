@@ -4,7 +4,7 @@ use object::{Architecture, BinaryFormat, Endianness, SectionKind, SymbolFlags, S
 use object::{SymbolScope, write};
 use serde_json::{Value, json};
 
-use super::scan::{put, scan};
+use super::{put, scan};
 
 /// An ELF defining `main` and `helper` in `.text` and `table` in `.data`.
 fn elf_with_symbols() -> Vec<u8> {

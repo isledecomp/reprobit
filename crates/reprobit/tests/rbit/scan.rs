@@ -6,6 +6,10 @@ use serde_json::{Value, json};
 
 use super::{World, succeeds};
 
+mod draft;
+mod format;
+mod names;
+
 /// Runs `rbit scan <file> <extra>` on `bytes`.
 pub(crate) fn scan(bytes: &[u8], extra: &[&str]) -> Value {
     let world = World::new();

@@ -6,8 +6,8 @@ use object::{Architecture, BinaryFormat, Endianness, SectionKind, elf, write};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use super::scan::pe_importing;
-use super::{World, succeeds};
+use super::super::{World, succeeds};
+use super::pe_importing;
 
 /// Runs `rbit scan <name> <extra>` on `bytes` saved as `name`.
 fn scan_as(name: &str, bytes: &[u8], extra: &[&str]) -> Value {

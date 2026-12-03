@@ -4,7 +4,7 @@
 use object::{Architecture, BinaryFormat, Endianness, SectionKind, elf, write};
 use serde_json::{Value, json};
 
-use super::scan::{pe_importing, put, scan};
+use super::{pe_importing, put, scan};
 
 fn be32(file: &mut [u8], at: usize, value: u32) {
     put(file, at, &value.to_be_bytes());
