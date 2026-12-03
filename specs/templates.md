@@ -48,11 +48,11 @@ Then `splat.yaml` sets `compiler: MINE` under `options`
 
 ## TEMPLATE-5 The Shipped PS2 Templates
 
-The built-in catalog ships `ps2-mwccps2-cpp` and `ps2-prodg-eegcc`. Each names a compiler the catalog lists, a `[[step]]` pattern that compiles one C++ source to an object, `[paths]`, and `splat-compiler`; `ps2-mwccps2-cpp` sets `MWCIncludes = "."` in the step's environment, and `ps2-prodg-eegcc` passes `-O2 -G0`.
+The built-in catalog ships `ps2-mwccps2-cpp` and `ps2-prodg-eegcc`. Each names a compiler the catalog lists, a `[[step]]` pattern that compiles one C++ source to an object, `[paths]`, and `splat-compiler`; `ps2-mwccps2-cpp` gets `MWCIncludes` from the `mwccps2` add-on (TEMPLATE-8), and `ps2-prodg-eegcc` passes `-O2 -G0`.
 
 Given the built-in catalog
 When the two templates' `reprobit.toml` are read
-Then each parses as a project whose `toolchain.compiler` is a catalog compiler (a `kind = "compiler"` tool or a member of the decomp.me collection), whose first step has `inputs` and `outputs`, and the first sets `env.MWCIncludes` to `.` while the second has `-O2` and `-G0` in its `args`
+Then each parses as a project whose `toolchain.compiler` is a catalog compiler (a `kind = "compiler"` tool or a member of the decomp.me collection), whose first step has `inputs` and `outputs`, and the second has `-O2` and `-G0` in its `args`
 
 ## TEMPLATE-6 The `mwccps2` Template Ships a Worker Brief
 
@@ -61,3 +61,27 @@ Then each parses as a project whose `toolchain.compiler` is a catalog compiler (
 Given the files of `catalog/templates/ps2-mwccps2-cpp` as a catalog template and the PS2 ELF `game.elf`
 When `rbit onboard game.elf --dir out --template <id>` runs
 Then `out/BRIEF.md` and `out/MWCC-RULES.md` exist, `out/BRIEF.md` holds each of the four markers and `src/scratch/`, and `out/MWCC-RULES.md` is not empty
+
+## TEMPLATE-7 The PS2 Templates Give the PS2 Type Sizes
+
+Each shipped PS2 template holds a `[tidy.sizes]` table (TIDY-7) for the PS2 EE ABI: `char` 1, `bool` 1, `short` 2, `int` 4, `long` 4, `float` 4, `double` 8, `long long` 8 and `pointer` 4. The sizes are the ones `rbit tidy` held in core before TIDY-7.
+
+Given the two shipped PS2 templates
+When their `reprobit.toml` are read
+Then each `[tidy.sizes]` holds exactly those nine keys with those values
+
+## TEMPLATE-8 The mwccps2 Template Hooks Sources
+
+`ps2-mwccps2-cpp` lists the `mwccps2` add-on (ADDON-21, ADDON-22) in `toolchain.tools` and in `[hooks] source`, so a new project reads each source's `// COMPILER:` and `// FLAGS:` and gets `MWCIncludes` without setup. Its step sets no `MWCIncludes` of its own.
+
+Given the shipped `ps2-mwccps2-cpp` skeleton
+When it is read
+Then `hooks.source` is `["mwccps2"]`, `toolchain.tools` holds `mwccps2`, the catalog lists `mwccps2` as an add-on, and no step has `env.MWCIncludes`
+
+## TEMPLATE-9 The ps2-prodg-eegcc Template Builds Game Code With ee-gcc 2.95.3-136
+
+`ps2-prodg-eegcc` names `decompme/ps2/ee-gcc2.95.3-136`, the compiler OpenGodHand builds its game code with (`DEFAULT` in its `tools/eecc.py`); only its SCE library units name `ee-gcc2.9-991111`. The template's `NOTES.md` says so, so a project that holds library units knows to give their steps that compiler.
+
+Given the shipped `ps2-prodg-eegcc` template
+When its files are read
+Then `toolchain.compiler` is `decompme/ps2/ee-gcc2.95.3-136` and `NOTES.md` names `ee-gcc2.9-991111`

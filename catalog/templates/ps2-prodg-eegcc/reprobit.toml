@@ -14,6 +14,19 @@ build = 'R:\build'
 toolchain = 'R:\toolchain'
 temp = 'R:\Users\reprobit\AppData\Local\Temp'
 
+# Type sizes of the PS2 EE ABI, which `rbit tidy` needs to turn `__nwa__FUi(n * size)` into
+# `new T[n]`.
+[tidy.sizes]
+char = 1
+bool = 1
+short = 2
+int = 4
+long = 4
+float = 4
+double = 8
+"long long" = 8
+pointer = 4
+
 # One [[step]] per source; copy it and change the file names. rbit hands the compiler only
 # the files a step lists in `inputs`, so list each header the source reaches.
 [[step]]

@@ -6,6 +6,12 @@
 [toolchain]
 compiler = "decompme/ps2/mwcps2-3.0.3-020716"
 runner = "auto"
+# The `mwccps2` add-on reads a source's `// COMPILER:` and `// FLAGS:` lines and sets
+# `MWCIncludes`, so the step below needs no environment of its own.
+tools = ["mwccps2"]
+
+[hooks]
+source = ["mwccps2"]
 
 # mwccps2 is a Win32 program, so it sees DOS paths.
 [paths]
@@ -13,6 +19,19 @@ source = 'R:\source'
 build = 'R:\build'
 toolchain = 'R:\toolchain'
 temp = 'R:\Users\reprobit\AppData\Local\Temp'
+
+# Type sizes of the PS2 EE ABI, which `rbit tidy` needs to turn `__nwa__FUi(n * size)` into
+# `new T[n]`.
+[tidy.sizes]
+char = 1
+bool = 1
+short = 2
+int = 4
+long = 4
+float = 4
+double = 8
+"long long" = 8
+pointer = 4
 
 # One [[step]] per source; copy it and change the file names. rbit hands the compiler only
 # the files a step lists in `inputs`, so list each header the source reaches.
@@ -22,6 +41,3 @@ program = "mwccps2.exe"
 args = ["-O4,p", "-Cpp_exceptions", "off", "-I${SOURCE}/include", "-c", "-o", '${BUILD}\obj\main.o', '${SOURCE}\src\main.cpp']
 inputs = ["source/src/main.cpp"]
 outputs = ["obj/main.o"]
-# mwccps2 warns "MWCIncludes not found" on each compile unless the variable is set; a
-# source that includes with quotes only needs no search path from it.
-env = { MWCIncludes = "." }

@@ -264,15 +264,87 @@ fn template_5_shipped_ps2_templates_are_projects_with_catalog_compiler() {
             .iter()
             .filter_map(|arg| arg.as_str())
             .collect();
-        if id == "ps2-mwccps2-cpp" {
-            assert_eq!(step["env"]["MWCIncludes"].as_str(), Some("."), "{id}: env");
-        } else {
+        if id == "ps2-prodg-eegcc" {
             assert!(
                 args.contains(&"-O2") && args.contains(&"-G0"),
                 "{id}: {args:?}"
             );
         }
     }
+}
+
+/// The `reprobit.toml` skeleton of the shipped template `id`.
+fn skeleton(id: &str) -> Table {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/templates");
+    fs::read_to_string(root.join(id).join("reprobit.toml"))
+        .unwrap_or_else(|error| panic!("{id}: {error}"))
+        .parse()
+        .unwrap_or_else(|error| panic!("{id}: reprobit.toml: {error}"))
+}
+
+/// TEMPLATE-7: both PS2 templates give the PS2 type sizes for `rbit tidy`.
+#[test]
+fn template_7_ps2_templates_give_ps2_type_sizes() {
+    let want = [
+        ("char", 1),
+        ("bool", 1),
+        ("short", 2),
+        ("int", 4),
+        ("long", 4),
+        ("float", 4),
+        ("double", 8),
+        ("long long", 8),
+        ("pointer", 4),
+    ];
+    for id in ["ps2-mwccps2-cpp", "ps2-prodg-eegcc"] {
+        let skeleton = skeleton(id);
+        let sizes = skeleton["tidy"]["sizes"]
+            .as_table()
+            .unwrap_or_else(|| panic!("{id}: no [tidy.sizes]"));
+        assert_eq!(sizes.len(), want.len(), "{id}: {sizes:?}");
+        for (key, size) in want {
+            assert_eq!(sizes[key].as_integer(), Some(size), "{id}: {key}");
+        }
+    }
+}
+
+/// TEMPLATE-8: the mwccps2 template hooks sources through the `mwccps2` add-on and sets no
+/// `MWCIncludes` of its own.
+#[test]
+fn template_8_mwccps2_template_hooks_sources() {
+    let catalog = catalog();
+    let skeleton = skeleton("ps2-mwccps2-cpp");
+    let named = |value: &toml::Value| {
+        value
+            .as_array()
+            .is_some_and(|list| list.iter().any(|id| id.as_str() == Some("mwccps2")))
+    };
+    assert!(named(&skeleton["hooks"]["source"]), "hooks.source");
+    assert!(named(&skeleton["toolchain"]["tools"]), "toolchain.tools");
+    assert_eq!(tools(&catalog)["mwccps2"]["kind"].as_str(), Some("addon"));
+    for step in skeleton["step"].as_array().expect("steps") {
+        assert!(
+            step.get("env")
+                .and_then(|env| env.get("MWCIncludes"))
+                .is_none(),
+            "step sets MWCIncludes"
+        );
+    }
+}
+
+/// TEMPLATE-9: the `ProDG` template names the compiler its game code builds with, and its notes
+/// name the one its library units use.
+#[test]
+fn template_9_prodg_template_names_game_compiler_and_notes_library_compiler() {
+    let skeleton = skeleton("ps2-prodg-eegcc");
+    assert_eq!(
+        skeleton["toolchain"]["compiler"].as_str(),
+        Some("decompme/ps2/ee-gcc2.95.3-136")
+    );
+    let notes = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../catalog/templates/ps2-prodg-eegcc/NOTES.md");
+    let notes = fs::read_to_string(notes).expect("NOTES.md");
+    assert!(notes.contains("ee-gcc2.9-991111"), "NOTES.md");
 }
 
 /// TOOLS-10: every `sdk` entry is a pinned, proprietary archive from the archive.org item

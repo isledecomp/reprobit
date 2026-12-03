@@ -1019,7 +1019,7 @@ version = "0.1.0"
 homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/templates/ps2-mwccps2-cpp"
 license = "LGPL-3.0-only"
 tags = ["mips", "ps2", "mwccps2", "template"]
-verify = { "BRIEF.md" = "fa9fd000e39f2352765eaca4c0df87481de7c31a94b96281ee837fc860df54b7", "MWCC-RULES.md" = "d553b7272546d1df11865ce9b727f55f4762d036c9b010a97df89caebb058824", "reprobit.toml" = "20083ec7b8a1b625b60c0133909999a2b9c41611ab44e093000b34ecd83170ee", "template.toml" = "5b425fb6ff5024c98632e78a548a88a4453a2e58addc3bee136ac33a568ecd30" }
+verify = { "BRIEF.md" = "fa9fd000e39f2352765eaca4c0df87481de7c31a94b96281ee837fc860df54b7", "MWCC-RULES.md" = "d553b7272546d1df11865ce9b727f55f4762d036c9b010a97df89caebb058824", "reprobit.toml" = "724e0d065f6668e58483648425501577e413bd94cb4f5faff3c9a1e67937ca01", "template.toml" = "5b425fb6ff5024c98632e78a548a88a4453a2e58addc3bee136ac33a568ecd30" }
 
 [[tools."ps2-mwccps2-cpp".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-mwccps2-cpp/BRIEF.md"
@@ -1033,7 +1033,7 @@ as = "MWCC-RULES.md"
 
 [[tools."ps2-mwccps2-cpp".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-mwccps2-cpp/reprobit.toml"
-sha256 = "20083ec7b8a1b625b60c0133909999a2b9c41611ab44e093000b34ecd83170ee"
+sha256 = "724e0d065f6668e58483648425501577e413bd94cb4f5faff3c9a1e67937ca01"
 as = "reprobit.toml"
 
 [[tools."ps2-mwccps2-cpp".get]]
@@ -1048,16 +1048,16 @@ version = "0.1.0"
 homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/templates/ps2-prodg-eegcc"
 license = "LGPL-3.0-only"
 tags = ["mips", "ps2", "ee-gcc", "template"]
-verify = { "NOTES.md" = "0bdce4facf99d5c20ac3bdf2b20ac735f909dc43b2ad96d4e8b58c447fa901e2", "reprobit.toml" = "cd4c43357c6e8f7c6b54bfe5671858f6697dd23021fa1496dd80f99a6457c8b9", "template.toml" = "df204b710d3d024916d73e5f2c099cc37bc28b0514f0661553b98fd4fe824998" }
+verify = { "NOTES.md" = "05caccf52d038697f0453d6242bd63fed290b921575d2fbd66cc3a4168944d74", "reprobit.toml" = "f7a0c94f59eca49de67c80d4e17d7308433ff3bd26fa3761854f6fab33082309", "template.toml" = "df204b710d3d024916d73e5f2c099cc37bc28b0514f0661553b98fd4fe824998" }
 
 [[tools."ps2-prodg-eegcc".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-prodg-eegcc/NOTES.md"
-sha256 = "0bdce4facf99d5c20ac3bdf2b20ac735f909dc43b2ad96d4e8b58c447fa901e2"
+sha256 = "05caccf52d038697f0453d6242bd63fed290b921575d2fbd66cc3a4168944d74"
 as = "NOTES.md"
 
 [[tools."ps2-prodg-eegcc".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-prodg-eegcc/reprobit.toml"
-sha256 = "cd4c43357c6e8f7c6b54bfe5671858f6697dd23021fa1496dd80f99a6457c8b9"
+sha256 = "f7a0c94f59eca49de67c80d4e17d7308433ff3bd26fa3761854f6fab33082309"
 as = "reprobit.toml"
 
 [[tools."ps2-prodg-eegcc".get]]
