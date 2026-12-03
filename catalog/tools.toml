@@ -950,16 +950,16 @@ as = "init.lua"
 [tools."mips-elf-verdict"]
 kind = "addon"
 summary = "Verdict hook for MIPS ELF objects: demotes a match whose relocation addend differs from the original"
-version = "0.1.0"
+version = "0.2.0"
 homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/addons/mips-elf-verdict"
 license = "LGPL-3.0-only"
 tags = ["mips", "elf"]
 entry = "init.lua"
-verify = { "init.lua" = "25442ca28feda39c85daa0b4f4acf54c494740647477b085ab947595a576213a" }
+verify = { "init.lua" = "abe41aa84453cc60437c83095b405ab47ecee961ebc6f906308f6c4d286a8216" }
 
 [[tools."mips-elf-verdict".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/addons/mips-elf-verdict/init.lua"
-sha256 = "25442ca28feda39c85daa0b4f4acf54c494740647477b085ab947595a576213a"
+sha256 = "abe41aa84453cc60437c83095b405ab47ecee961ebc6f906308f6c4d286a8216"
 as = "init.lua"
 
 [tools."splat-symbols"]

@@ -5,9 +5,9 @@
 -- file-local data reference differs, by the data's bytes and the relocations inside it
 -- where both objects define it as a data symbol, else by its size. It checks only a
 -- reference object. A function carved from a linked binary has no relocations to compare, so
--- there it checks only the address bits: a HI16 or LO16 relocation against a symbol the
--- step's symbol map places at an address (a linker-script symbol, say) must resolve to the
--- field the linked word holds.
+-- there it checks only the address bits: a HI16, LO16 or R_MIPS_26 (jal, j) relocation
+-- against a symbol the step's symbol map places at an address must resolve to the field the
+-- linked word holds.
 --
 -- It is also a score hook, so one add-on listed under both hooks ranks by what the verdict
 -- uses: the count of differing words, a mismatch the verdict reports counting at its word.
@@ -113,11 +113,53 @@ local function rows(handle, symbol)
   return code, byOffset, found
 end
 
--- Records why the linked reference differs from what each HI16 or LO16 relocation against a
--- symbol of the step's map resolves to, by the relocation's offset. The linked word's
--- immediate is compared with the field: (S + 0x8000) >> 16 for HI16, S plus the sign-extended
--- built immediate for LO16, both in 16 bits. The engine has already matched every other bit
--- of the word.
+-- Whether the object's instruction words are little-endian: its decoder reads `jal 0` from
+-- the bytes 00 00 00 0c in that order only.
+local function littleEndian(handle)
+  local row = rbit.decode(handle, "\0\0\0\12")[1]
+  return row ~= nil and row.text:sub(1, 3) == "jal"
+end
+
+-- The 32-bit value of a 4-byte instruction word.
+local function wordValue(bytes, little)
+  local a, b, c, d = bytes:byte(1, 4)
+  if little then
+    return ((d * 256 + c) * 256 + b) * 256 + a
+  end
+  return ((a * 256 + b) * 256 + c) * 256 + d
+end
+
+-- Why the linked word of an R_MIPS_26 relocation at `offset` does not jump to `target`, or nil.
+-- The built word's field shifted by 2 is the addend A of the REL relocation, so the linked
+-- word's low 26 bits must be ((S + A) >> 2) & 0x3ffffff and its upper 6 bits the built word's.
+local function jumpProblem(input, code, relocation, address)
+  local offset = relocation.offset
+  local have = code:sub(offset + 1, offset + 4)
+  local want = input.reference_bytes:sub(offset + 1, offset + 4)
+  if #have < 4 or #want < 4 then
+    return nil
+  end
+  local little = littleEndian(input.built)
+  local builtWord, linkedWord = wordValue(have, little), wordValue(want, little)
+  local expected = (address + (builtWord % 0x4000000) * 4) % 0x10000000
+  local field = math.floor(expected / 4)
+  if linkedWord % 0x4000000 ~= field then
+    return string.format("jump bits at +0x%x go to 0x%x, but %s at 0x%x resolves to 0x%x", offset,
+      (linkedWord % 0x4000000) * 4, relocation.target, address, expected)
+  end
+  if math.floor(linkedWord / 0x4000000) ~= math.floor(builtWord / 0x4000000) then
+    return string.format("jump opcode at +0x%x is 0x%02x, but the built word's is 0x%02x", offset,
+      math.floor(linkedWord / 0x4000000), math.floor(builtWord / 0x4000000))
+  end
+  return nil
+end
+
+-- Records why the linked reference differs from what each HI16, LO16 or R_MIPS_26 relocation
+-- against a symbol of the step's map resolves to, by the relocation's offset. The linked
+-- word's immediate is compared with the field: (S + 0x8000) >> 16 for HI16, S plus the
+-- sign-extended built immediate for LO16, both in 16 bits. The engine has already matched
+-- every other bit of those words. A relocation against a section symbol (`.text`) names no
+-- function, so the map has no address for it and it is left unchecked.
 local function linkedFieldProblems(input, add)
   local code, _, built = rows(input.built, input.symbol)
   if code == nil then
@@ -126,7 +168,12 @@ local function linkedFieldProblems(input, add)
   for _, relocation in ipairs(built) do
     local kind = relocation.raw
     local address = input.symbol_address(relocation.target)
-    if (kind == HI16 or kind == LO16) and address ~= nil then
+    if kind == JUMP and address ~= nil and relocation.target:sub(1, 1) ~= "." then
+      local problem = jumpProblem(input, code, relocation, address)
+      if problem ~= nil then
+        add(relocation.offset, problem)
+      end
+    elseif (kind == HI16 or kind == LO16) and address ~= nil then
       local offset = relocation.offset
       local have = rbit.decode(input.built, code:sub(offset + 1, offset + 4))[1]
       local want = rbit.decode(input.built, input.reference_bytes:sub(offset + 1, offset + 4))[1]

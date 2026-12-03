@@ -425,3 +425,31 @@ Then it lists `_p` before `_q`, and without the hook it lists `_q` before `_p`
 Given a function whose only difference from its reference is the addend of a LO16 relocation
 When `mips-elf-verdict` scores it as a score hook
 Then the score is 1
+
+## ADDON-42 The `mips-elf-verdict` Add-on Checks Relocated Jump Targets Against the Map
+
+For a step graded against a linked `reference-binary`, the add-on also checks each built relocation of type `R_MIPS_26` (`jal`, `j`) whose target the map places at `S`. The built word's own field, shifted left by 2, is the addend `A` of the REL relocation. The linked word's low 26 bits must equal `((S + A) >> 2) & 0x3ffffff`, and its upper 6 bits must equal the built word's. A word that breaks either demotes the function, with a reason that names the target. A target the map does not list is not checked, and neither is a relocation against a section symbol such as `.text`, which names no function: the symbol table does not say which function the addend lands in, so the add-on leaves such a word as the engine graded it instead of demoting it on a guess. The engine adds nothing to ADDON-40's input.
+
+Given a MIPS ELF object whose `_f` holds a `jal` with an `R_MIPS_26` against `_sym`, a linked image whose `_f` holds the `jal` to `S`, and a map that places `_sym` at `S`
+When `rbit score --json` runs with `mips-elf-verdict` hooked as the project's verdict
+Then `_f` stays `reloc`
+
+Given the same objects, where the built `jal` field is 2, so the addend is 8, and a linked image that jumps to `S + 8`
+When `rbit score --json` runs with the hook
+Then `_f` stays `reloc`
+
+Given a linked image whose `_f` jumps to `S + 4` where the map says `S`
+When `rbit score --json` runs with the hook
+Then `_f` is `different` with a `hook` reason naming `_sym`, and without the hook it grades `reloc`
+
+Given a linked image whose `_f` holds a `j` to `S` where the built word is a `jal`
+When `rbit score --json` runs with the hook
+Then `_f` is `different`
+
+Given the relocation targets the section symbol `.text`, and a linked image that jumps anywhere
+When `rbit score --json` runs with the hook
+Then `_f` stays `reloc`
+
+Given the map does not list `_sym`, and a linked image that jumps anywhere
+When `rbit score --json` runs with the hook
+Then `_f` stays `reloc`

@@ -198,7 +198,10 @@ file-local label that both objects define as a data symbol is compared by its by
 relocations inside it, read through `handle:data`; any other file-local label is compared by
 symbol size. A relocation against a section symbol has no label to read, so its data is not
 compared. A linked reference has no relocations, so against one the script checks address bits
-instead: for a built `R_MIPS_HI16` or `R_MIPS_LO16` against a symbol the map places at `S`, the
+instead: for a built `R_MIPS_26` against a symbol the map places at `S`, the linked word's low 26
+bits must be `((S + A) >> 2) & 0x3ffffff` for the addend `A` the built field holds shifted left by
+2, and its upper 6 bits the built word's; a section symbol or a target the map lacks is left
+unchecked. For a built `R_MIPS_HI16` or `R_MIPS_LO16` against a symbol the map places at `S`, the
 linked word's immediate must equal the field, `(S + 0x8000) >> 16` for HI16 and `S` plus the
 built immediate for LO16, in 16 bits, as AoZ's `fncmp.py` does. A target the map does not list is
 not checked.

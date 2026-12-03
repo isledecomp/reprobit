@@ -79,18 +79,22 @@ fn built() -> Vec<u8> {
 /// A linked world whose image holds `code` for `_f`, with the verdict add-on `script` hooked
 /// when given.
 fn world(code: &[u8], script: Option<&[u8]>) -> World {
+    let map = format!("_f = 0x100000; // size:0x8\n_sym = {SYM:#x};\n");
+    world_of(&built(), code, &map, script)
+}
+
+/// A linked world whose image holds `code` for `_f`, built from `object` and graded against
+/// `map`, with `script` hooked when given.
+fn world_of(object: &[u8], code: &[u8], map: &str, script: Option<&[u8]>) -> World {
     let world = World::new();
     world.edit("reprobit.toml", LINKED_PROJECT);
-    fs::write(world.project().join("main.c"), built()).expect("source");
+    fs::write(world.project().join("main.c"), object).expect("source");
     fs::write(
         world.project().join("reference/game.elf"),
         linked_image(code),
     )
     .expect("image");
-    world.edit(
-        "reference/symbols.txt",
-        &format!("_f = 0x100000; // size:0x8\n_sym = {SYM:#x};\n"),
-    );
+    world.edit("reference/symbols.txt", map);
     if let Some(script) = script {
         world.addon(script, "");
         hook_key(&world, "verdict", "[\"fake-addon\"]");
@@ -203,6 +207,178 @@ end"#;
         run.stderr
     );
     assert!(row(&run, "_f").get("hook").is_none(), "{}", run.json);
+}
+
+/// Where the map places `_sym` in the jump tests, inside the 256 MiB region of `_f`.
+const JUMP_SYM: u32 = 0x0010_0100;
+
+/// `jal`'s opcode and `j`'s, in the word's upper 6 bits.
+const JAL: u32 = 0x0c00_0000;
+const J: u32 = 0x0800_0000;
+
+/// The map of the jump tests.
+const JUMP_MAP: &str = "_f = 0x100000; // size:0x8\n_sym = 0x100100;\n";
+
+/// `opcode` with the jump `target`'s field, then `nop`, little-endian.
+fn jump(opcode: u32, target: u32) -> Vec<u8> {
+    let word = opcode | ((target >> 2) & 0x03ff_ffff);
+    [word.to_le_bytes(), [0; 4]].concat()
+}
+
+/// A MIPS ELF object whose `_f` is `jal` with `field` in its target bits and `nop`, with an
+/// `R_MIPS_26` against `_sym`, or against the section symbol of `.text` when `section`.
+fn jump_built(field: u32, section: bool) -> Vec<u8> {
+    let mut object = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
+    let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
+    let code = [(JAL | field).to_le_bytes(), [0; 4]].concat();
+    let value = object.append_section_data(text, &code, 4);
+    object.add_symbol(write::Symbol {
+        name: b"_f".to_vec(),
+        value,
+        size: 8,
+        kind: SymbolKind::Text,
+        scope: SymbolScope::Linkage,
+        weak: false,
+        section: write::SymbolSection::Section(text),
+        flags: SymbolFlags::None,
+    });
+    let target = if section {
+        object.section_symbol(text)
+    } else {
+        object.add_symbol(write::Symbol {
+            name: b"_sym".to_vec(),
+            value: 0,
+            size: 0,
+            kind: SymbolKind::Text,
+            scope: SymbolScope::Linkage,
+            weak: false,
+            section: write::SymbolSection::Undefined,
+            flags: SymbolFlags::None,
+        })
+    };
+    object
+        .add_relocation(
+            text,
+            write::Relocation {
+                offset: value,
+                symbol: target,
+                addend: 0,
+                flags: RelocationFlags::Elf {
+                    r_type: object::elf::R_MIPS_26,
+                },
+            },
+        )
+        .expect("relocation");
+    object.write().expect("object")
+}
+
+/// The score of `_f` for a linked `code`, built from `jump_built(field, section)` and graded
+/// against `map`, with `hook` as the verdict or without it.
+fn jump_run(code: &[u8], field: u32, section: bool, map: &str, hook: bool) -> Run {
+    let script = hook.then_some(MIPS_ELF_VERDICT);
+    world_of(&jump_built(field, section), code, map, script).rbit(&["score"])
+}
+
+/// ADDON-42: a `jal` to the mapped address is kept.
+#[test]
+fn addon_42_matching_jump_target_is_kept() {
+    let run = jump_run(&jump(JAL, JUMP_SYM), 0, false, JUMP_MAP, true);
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "reloc",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
+    assert!(row(&run, "_f").get("hook").is_none(), "{}", run.json);
+}
+
+/// ADDON-42: the built field is an addend, so the target is `S` plus its value shifted by 2.
+#[test]
+fn addon_42_addend_moves_jump_target() {
+    let run = jump_run(&jump(JAL, JUMP_SYM + 8), 2, false, JUMP_MAP, true);
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "reloc",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
+
+    let wrong = jump_run(&jump(JAL, JUMP_SYM), 2, false, JUMP_MAP, true);
+
+    assert_eq!(row(&wrong, "_f")["grade"], "different", "{}", wrong.json);
+}
+
+/// ADDON-42: a jump to another address demotes the function, which grades `reloc` without the hook.
+#[test]
+fn addon_42_other_jump_target_is_demoted() {
+    let code = jump(JAL, JUMP_SYM + 4);
+
+    let plain = jump_run(&code, 0, false, JUMP_MAP, false);
+    assert_eq!(row(&plain, "_f")["grade"], "reloc", "{}", plain.json);
+
+    let run = jump_run(&code, 0, false, JUMP_MAP, true);
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "different",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
+    let reason = row(&run, "_f")["hook"].as_str().expect("a reason");
+    assert!(reason.contains("_sym"), "{reason}");
+}
+
+/// ADDON-42: a `j` where the built word is a `jal` demotes the function.
+#[test]
+fn addon_42_other_opcode_is_demoted() {
+    let run = jump_run(&jump(J, JUMP_SYM), 0, false, JUMP_MAP, true);
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "different",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
+}
+
+/// ADDON-42: a relocation against a section symbol is left as the engine graded it.
+#[test]
+fn addon_42_section_symbol_jump_is_unchecked() {
+    let run = jump_run(&jump(JAL, JUMP_SYM + 0x40), 0, true, JUMP_MAP, true);
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "reloc",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
+}
+
+/// ADDON-42: a target the map lacks is left as the engine graded it.
+#[test]
+fn addon_42_unmapped_jump_target_is_unchecked() {
+    let run = jump_run(
+        &jump(JAL, 0x0020_0000),
+        0,
+        false,
+        "_f = 0x100000; // size:0x8\n",
+        true,
+    );
+
+    assert_eq!(
+        row(&run, "_f")["grade"],
+        "reloc",
+        "{} {}",
+        run.json,
+        run.stderr
+    );
 }
 
 /// `addiu a1, a0, 4`: the same word as `ADDIU_4` with another destination register.
