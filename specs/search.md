@@ -1,6 +1,6 @@
 # Search
 
-`rbit variants` searches source spellings of one function: an add-on listed under `[hooks] variants` proposes whole-source rewrites, the engine compiles each through the step's own compiler, scores it against the reference object and reports the first that matches. The engine knows no compiler; which spellings and declaration orders win for a compiler is the add-on's knowledge, so a compiler community ships its own list as a catalog add-on, such as `mwcc-search` (see [docs/search.md](../docs/search.md)). Past gap: `docs/kernel-gaps.md` item 13.
+`rbit variants` searches source spellings of one function: an add-on listed under `[hooks] variants` proposes whole-source rewrites, the engine compiles each through the step's own compiler, scores it against the reference object and reports the first that matches. The engine knows no compiler; which spellings and declaration orders win for a compiler is the add-on's knowledge, so a compiler community ships its own list as a catalog add-on, such as `mwcc-search` (see [docs/addons.md](../docs/addons.md)). Past gap: `docs/kernel-gaps.md` item 13.
 
 ## SEARCH-1 A Variants Hook Names Add-ons the Project Lists
 

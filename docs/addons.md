@@ -148,7 +148,7 @@ verdict = ["mips-elf-verdict"]
 score = "my-scorer"
 ```
 
-`verdict` and `source` are lists of add-ons, and `score` and `symbols` each name one. After the
+`verdict`, `source` and `variants` are lists of add-ons, and `score` and `symbols` each name one. After the
 engine grades a function `exact` or `reloc`, each verdict add-on global `verdict(input)` is
 called with a table:
 
@@ -262,6 +262,45 @@ line number. It is a worked example of the hook and the base to copy for a forma
 takes a second format. It reads `nm` output, `ADDR T name` with a hex address, and returns the
 code symbols (types `T`, `t`, `W` and `w`) with no size, so each takes the length of the built
 function. Data and undefined symbols are skipped. The built-in reader refuses this listing.
+
+## Variants
+
+`[hooks] variants` lists add-ons that propose rewritten sources, for `rbit variants`. Each id must
+also be in `toolchain.tools`.
+
+```toml
+[hooks]
+variants = ["mwcc-search"]
+```
+
+`rbit variants --step STEP --symbol SYMBOL` compiles the step's source as trial 1, then asks each variants add-on
+for rewrites. A script defines the global `variants(source, symbol)`, taking the source text and
+the symbol being matched, and returns a list of `{ name = "...", source = "..." }`. The engine
+drops a source it has already compiled, writes each new one to `<state>/variants/<stem>/`,
+compiles it through the step's own compiler, and scores it. A variant whose function bytes equal
+the reference's is the match and ends the search. The nearest variant seeds the next round, up to
+`--rounds` (default 3). The usual limits stop a run: `--limit` (most compiles), `--stall` and `--timeout`, or
+the list ending. The engine knows no compiler; every spelling rule lives in the add-on, and a
+script cannot certify anything, since only the compile and the byte comparison decide a match.
+
+[`catalog/addons/mwcc-search/init.lua`](../catalog/addons/mwcc-search/init.lua) is the add-on for
+CodeWarrior sources. Its rules are tried in list order, seeded ones first, as each spelling
+matched in earlier decompilation work:
+
+| Rule | Rewrite |
+| --- | --- |
+| `truthy-for-ne-zero`, `explicit-ne-zero` | `x != 0` and `x` in a condition, both ways |
+| `not-for-eq-zero`, `eq-zero-for-not` | `x == 0` and `!x` in a condition, both ways |
+| `swap-declarations` | swap two adjacent local declarations, which sets register order |
+| `for-to-while`, `while-to-for` | loop form |
+| `pre-increment`, `post-increment`, `increment-for-plus-one` | `++i`, `i++`, `i += 1` |
+| `flip-compare` | operand order of `<`, `>`, `<=`, `>=` |
+| `hoist-int`, `hoist-unsigned` | read a member used twice once into a local declared first |
+| `drop-cast` | remove one cast |
+| `local-signedness` | generic, tried last: flip a local between `int` and `unsigned int` |
+
+A rewrite changes one site, inside the body of the function the symbol names, so other functions
+in the file are left alone.
 
 ## A Worked Example
 
