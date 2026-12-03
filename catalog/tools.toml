@@ -632,7 +632,7 @@ summary = "The NSA reverse-engineering suite with a multi-architecture decompile
 version = "12.2"
 homepage = "https://github.com/NationalSecurityAgency/ghidra"
 license = "Apache-2.0"
-tags = ["decompile", "disasm", "x86", "mips", "ppc", "arm"]
+tags = ["decompile", "disasm", "x86", "mips", "ppc", "arm", "sh"]
 needs = ["java"]
 bin = { ghidra = "ghidraRun", headless = "support/analyzeHeadless" }
 
@@ -641,13 +641,20 @@ url = "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra
 sha256 = "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67"
 strip = "ghidra_12.2_PUBLIC"
 
+# The PS2 Emotion Engine processor (MMI, VU0 macro mode, 128-bit lq/sq), built for
+# this exact Ghidra; Ghidra refuses an extension built for another version.
+[[tools."ghidra".get]]
+url = "https://github.com/chaoticgd/ghidra-emotionengine-reloaded/releases/download/v2.1.39/ghidra_12.2_PUBLIC_20261029_ghidra-emotionengine-reloaded.zip"
+sha256 = "68a5657c54252ebd6075ebeb26d7bdec1881d18da4d053f62d9a040cb1de70c6"
+pick = { "ghidra-emotionengine-reloaded" = "Ghidra/Extensions/ghidra-emotionengine-reloaded" }
+
 [tools."ghidra-ghydra"]
 kind = "tool"
 summary = "Ghidra 12.1.2 with the GhydraMCP plugin installed; an open CodeBrowser serves its program to the ghydra CLI"
 version = "12.1.2+ghydra.3.0.0-rc.1"
 homepage = "https://github.com/starsong-consulting/GhydraMCP"
 license = "Apache-2.0"
-tags = ["decompile", "disasm", "mcp", "x86", "mips", "ppc", "arm"]
+tags = ["decompile", "disasm", "mcp", "x86", "mips", "ppc", "arm", "sh"]
 needs = ["java"]
 bin = { ghidra = "ghidraRun", headless = "support/analyzeHeadless" }
 
@@ -662,6 +669,11 @@ strip = "ghidra_12.1.2_PUBLIC"
 url = "https://github.com/starsong-consulting/GhydraMCP/releases/download/v3.0.0-rc.1/Ghydra-v3.0.0-rc.1-20260618-063536-ghidra12.1.2.zip"
 sha256 = "02cb82209e20e2fa19528f15fface3ca9cf5663e1c6931f38cba595d4b081875"
 pick = { "Ghydra" = "Ghidra/Extensions/Ghydra" }
+
+[[tools."ghidra-ghydra".get]]
+url = "https://github.com/chaoticgd/ghidra-emotionengine-reloaded/releases/download/v2.1.39/ghidra_12.1.2_PUBLIC_20261029_ghidra-emotionengine-reloaded.zip"
+sha256 = "3b5ebb67395b660bc757d9746be0b239691efabe5b859782b534e79fd2ff4558"
+pick = { "ghidra-emotionengine-reloaded" = "Ghidra/Extensions/ghidra-emotionengine-reloaded" }
 
 [tools."ghydra"]
 kind = "tool"
@@ -682,6 +694,15 @@ homepage = "https://github.com/rizinorg/rizin"
 license = "LGPL-3.0-only"
 tags = ["disasm", "x86", "mips", "ppc", "arm"]
 bin = { rizin = "bin/rizin" }
+# The macOS package's binaries link /usr/local/lib by absolute path; the static
+# builds ignore this.
+env = { DYLD_LIBRARY_PATH = "${TOOLCHAIN}/lib" }
+
+[[tools."rizin".get]]
+host = ["macos-aarch64"]
+url = "https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-macos-v0.9.1.pkg"
+sha256 = "949f56d56698bdad2f39996badc10d0ada13033fad5fc7ef4fe5eaa89d945e94"
+strip = "usr/local"
 
 [[tools."rizin".get]]
 host = ["linux-x86_64"]
@@ -692,6 +713,48 @@ sha256 = "9102249a9f0b6319c5334a2e5cf8d9cc3f2035e1d3def027c41f6a90f647e8cf"
 host = ["windows-x86_64"]
 url = "https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-windows-static-v0.9.1.zip"
 sha256 = "2d14e0a6ecba1196dcd742d63de83bbaffed2a7a78ef5a0a9b4e92a0f73d1d28"
+
+[tools."radare2"]
+kind = "tool"
+summary = "Reverse-engineering framework with a scriptable command line (r2, rasm2, rabin2)"
+version = "6.2.6"
+homepage = "https://github.com/radareorg/radare2"
+license = "LGPL-3.0-only"
+tags = ["disasm", "x86", "mips", "ppc", "arm", "sh"]
+bin = { radare2 = "bin/radare2", rasm2 = "bin/rasm2", rabin2 = "bin/rabin2" }
+# The packaged binaries link their libr_* libraries by absolute path (macOS) or by name
+# with no runpath (Linux), so the install's lib directory goes on the loader's path.
+env = { DYLD_LIBRARY_PATH = "${TOOLCHAIN}/lib", LD_LIBRARY_PATH = "${TOOLCHAIN}/lib" }
+
+[[tools."radare2".get]]
+host = ["macos-aarch64"]
+url = "https://github.com/radareorg/radare2/releases/download/6.2.6/radare2-arm64-6.2.6.pkg"
+sha256 = "422308973bc1eebe51e1f078e9907dd8c6fdd0858f3f995eacb2f25fdf7d0070"
+strip = "usr/local"
+
+[[tools."radare2".get]]
+host = ["macos-x86_64"]
+url = "https://github.com/radareorg/radare2/releases/download/6.2.6/radare2-x64-6.2.6.pkg"
+sha256 = "3552c95c3f0408588ca4711045044c26f380832e54d20f60db863a9ed6d4f6fd"
+strip = "usr/local"
+
+[[tools."radare2".get]]
+host = ["linux-x86_64"]
+url = "https://github.com/radareorg/radare2/releases/download/6.2.6/radare2_6.2.6_amd64.deb"
+sha256 = "0dddf90e217e38a6a658881b9ec7e217198487c75b7f82a332b3cbd30834636f"
+strip = "usr"
+
+[[tools."radare2".get]]
+host = ["linux-aarch64"]
+url = "https://github.com/radareorg/radare2/releases/download/6.2.6/radare2_6.2.6_arm64.deb"
+sha256 = "527a8c8a970d5d5013d46ba20d50ef884e33650285c9b3ced64f225b87b7573d"
+strip = "usr"
+
+[[tools."radare2".get]]
+host = ["windows-x86_64"]
+url = "https://github.com/radareorg/radare2/releases/download/6.2.6/radare2-6.2.6-w64.zip"
+sha256 = "c648e354dd584b14ba31d0244feb338c7506eb5b55b8cb4f09b06ee0507de54f"
+strip = "radare2-6.2.6-w64"
 
 [tools."apktool"]
 kind = "tool"

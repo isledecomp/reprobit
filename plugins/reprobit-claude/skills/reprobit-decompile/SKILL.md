@@ -26,7 +26,10 @@ compatibility: Needs rbit. m2c covers MIPS, PS2 EE, PowerPC, ARM and SH-2; Ghidr
      -scriptPath <this skill>/scripts -postScript ReprobitDecompile.java <symbol> -deleteProject`.
      The draft follows the `DRAFT <symbol> <address>` line; `DRAFT-NONE` means the symbol
      name differs, so list names by running it without a symbol. Or read the disassembly from
-     `rbit tool run rizin`.
+     `rbit tool run rizin` or `rbit tool run radare2`.
+   - PS2 EE code in Ghidra: both `ghidra` and `ghidra-ghydra` install the Emotion Engine
+     extension (MMI, VU0 macro mode, 128-bit `lq`/`sq`); import with
+     `-processor r5900:LE:32:default`.
    - Interactive Ghidra, where names and types should persist between drafts:
      - Import once headless, with no `-deleteProject`:
        `rbit tool run ghidra-ghydra:headless -- <project dir> <name> -import <binary>`.
