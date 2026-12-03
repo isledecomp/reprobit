@@ -118,6 +118,7 @@ fn step(entry: Entry, root: &Path) -> Result<Step> {
         reference_object: None,
         reference_binary: None,
         reference_symbols: None,
+        isa: None,
     })
 }
 

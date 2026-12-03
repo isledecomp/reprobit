@@ -26,7 +26,7 @@ pub(crate) fn regressions(
     let matched = |step: &Step| -> Result<BTreeSet<String>> {
         build::run_step(loaded, &catalog, &compiler, &stage, step, &headers, true)?;
         let built = fs::read(stage.build().join(step.object()?))?;
-        Ok(score::score(reference, &built, &[])?
+        Ok(score::score(reference, &built, &[], step.isa())?
             .symbols
             .into_iter()
             .filter(|scored| matches!(scored.grade, Grade::Exact | Grade::Reloc))

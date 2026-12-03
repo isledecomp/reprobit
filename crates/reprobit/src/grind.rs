@@ -185,7 +185,7 @@ pub(crate) fn grind(
             outcome.stop = None;
             break;
         }
-        if let Some(stop) = meter.record(score::distance(&reference, &built, symbol)) {
+        if let Some(stop) = meter.record(score::distance(&reference, &built, symbol, step.isa())) {
             outcome.stop = Some(stop);
             break;
         }

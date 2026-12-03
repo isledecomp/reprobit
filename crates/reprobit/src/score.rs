@@ -115,8 +115,14 @@ pub(crate) struct Summary {
     pub(crate) symbols: Vec<Scored>,
 }
 
-/// Grades `symbols`, or every function the reference defines when empty.
-pub(crate) fn score(reference: &[u8], built: &[u8], symbols: &[String]) -> Result<Summary> {
+/// Grades `symbols`, or every function the reference defines when empty, decoding as `isa`
+/// where the step names one.
+pub(crate) fn score(
+    reference: &[u8],
+    built: &[u8],
+    symbols: &[String],
+    isa: Option<Isa>,
+) -> Result<Summary> {
     let names = if symbols.is_empty() {
         binary::functions(reference).context("in the reference object")?
     } else {
@@ -126,7 +132,7 @@ pub(crate) fn score(reference: &[u8], built: &[u8], symbols: &[String]) -> Resul
         !names.is_empty(),
         "the reference object defines no functions"
     );
-    let isa = Isa::of_object(reference)?;
+    let isa = Isa::of_unit(isa, reference)?;
     let mut scored = Vec::with_capacity(names.len());
     for name in names {
         let wanted = binary::function(reference, &name).context("in the reference object")?;
@@ -139,8 +145,13 @@ pub(crate) fn score(reference: &[u8], built: &[u8], symbols: &[String]) -> Resul
 /// How far `symbol` in `built` is from `reference`: the instruction distance where `decode`
 /// reads the architecture, else the
 /// share of bytes that differ, in hundredths of a percent.
-pub(crate) fn distance(reference: &[u8], built: &[u8], symbol: &str) -> Option<u64> {
-    let summary = score(reference, built, &[symbol.to_owned()]).ok()?;
+pub(crate) fn distance(
+    reference: &[u8],
+    built: &[u8],
+    symbol: &str,
+    isa: Option<Isa>,
+) -> Option<u64> {
+    let summary = score(reference, built, &[symbol.to_owned()], isa).ok()?;
     let scored = summary.symbols.first()?;
     scored.distance.or_else(|| {
         let differing = (100.0 - scored.matching_percent) * 100.0;
@@ -162,9 +173,10 @@ pub(crate) fn score_linked(
     map: &carve::SymbolMap,
     built: &[u8],
     symbols: &[String],
+    isa: Option<Isa>,
 ) -> Result<Summary> {
     let image = object::File::parse(image).context("in the reference binary")?;
-    let isa = Isa::of_object(built)?;
+    let isa = Isa::of_unit(isa, built)?;
     let mut scored = Vec::new();
     for name in binary::functions(built).context("in the built object")? {
         let Some(place) = map.get(&name) else {
@@ -218,8 +230,8 @@ fn compared(
 }
 
 /// Grades every function of `reference` as missing, for a unit not built yet.
-pub(crate) fn unbuilt(reference: &[u8]) -> Result<Vec<Scored>> {
-    let isa = Isa::of_object(reference)?;
+pub(crate) fn unbuilt(reference: &[u8], isa: Option<Isa>) -> Result<Vec<Scored>> {
+    let isa = Isa::of_unit(isa, reference)?;
     binary::functions(reference)?
         .into_iter()
         .map(|name| {

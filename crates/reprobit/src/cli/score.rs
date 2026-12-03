@@ -34,7 +34,9 @@ pub(super) fn score(request: &Request) -> Result<Outcome> {
         [_, ..] if request.regressions || request.forget => {
             bail!("--regressions and --forget read the project's record; give no objects")
         }
-        [reference, built] => score::score(&read(reference)?, &read(built)?, &request.symbols)?,
+        [reference, built] => {
+            score::score(&read(reference)?, &read(built)?, &request.symbols, None)?
+        }
         [] => project(&Loaded::open(&request.dir)?, request)?,
         _ => bail!("give a reference object and a built object, or neither to score the project"),
     };
@@ -125,6 +127,7 @@ pub(super) fn graded(
     }
     for unit in units {
         let reference = read(&loaded.root.join(&unit.reference))?;
+        let isa = loaded.step(&unit.step)?.isa();
         let built = build_of(loaded, build, &unit.object).map(|build| build.join(&unit.object));
         let mut graded = if let Some(built) = built {
             let names: Vec<String> = if symbols.is_empty() {
@@ -140,9 +143,9 @@ pub(super) fn graded(
             if !symbols.is_empty() && names.is_empty() {
                 continue;
             }
-            score::score(&reference, &read(&built)?, &names)?.symbols
+            score::score(&reference, &read(&built)?, &names, isa)?.symbols
         } else {
-            score::unbuilt(&reference)?
+            score::unbuilt(&reference, isa)?
                 .into_iter()
                 .filter(|item| symbols.is_empty() || symbols.contains(&item.name))
                 .collect()
@@ -182,6 +185,7 @@ fn linked_unit(
         &map,
         &read(&build.join(&object))?,
         symbols,
+        step.isa(),
     )
     .with_context(|| format!("step {}", step.id))?
     .symbols;
@@ -206,13 +210,19 @@ pub(super) fn one(loaded: &Loaded, step: &Step, built: &Path, name: &str) -> Res
     let built = read(built)?;
     let symbols = [name.to_owned()];
     let graded = if let Some(reference) = &step.reference_object {
-        score::score(&read(&loaded.root.join(reference))?, &built, &symbols)?
+        score::score(
+            &read(&loaded.root.join(reference))?,
+            &built,
+            &symbols,
+            step.isa(),
+        )?
     } else if let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) {
         score::score_linked(
             &read(&loaded.root.join(binary))?,
             &symbol_map(loaded, map)?,
             &built,
             &symbols,
+            step.isa(),
         )?
     } else {
         bail!("step {} names no reference to grade against", step.id);

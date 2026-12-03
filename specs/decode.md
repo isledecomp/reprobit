@@ -61,3 +61,19 @@ An OMF object with a record cut short, a name index past its list, or a fixup be
 Given a file that starts as an OMF object and ends inside a record
 When it is scored
 Then `rbit score` exits with an error that names the OMF object, and no symbol is graded
+
+## DECODE-8 A Step's `isa` Names the Set Its Objects Hold
+
+A compile step's `isa`, one of the names `rbit.decode` takes, such as `rsp`, picks the decoder for that step's objects in score, claim, triage and the permute gate in place of the one the object's header selects, and a project naming no such set is refused.
+
+Given a big-endian MIPS object holding N64 RSP `vadd $v2,$v3,$v4` and a step with `isa = "rsp"`
+When the project is scored against a build holding `vadd $v5,$v6,$v4`, and the function is claimed
+Then its distance is 5, one instruction with changed registers, and `assembly` shows `vadd` at offset 0004
+
+Given the same step and a build that changes the immediate of three `addiu` before the `vadd`
+When the project is triaged and `rbit permute` runs on the function
+Then its reason is `near`, and the gate lets it through
+
+Given a step with `isa = "z80"`
+When the project is scored
+Then `rbit score` fails with an error that names `z80`

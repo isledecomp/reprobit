@@ -15,28 +15,28 @@ use super::score::unit_world;
 use super::{World, succeeds};
 
 /// One target: its object header and four encodings of the same shape.
-struct Target {
-    name: &'static str,
-    architecture: Architecture,
-    endian: Endianness,
-    e_flags: u32,
+pub(crate) struct Target {
+    pub(crate) name: &'static str,
+    pub(crate) architecture: Architecture,
+    pub(crate) endian: Endianness,
+    pub(crate) e_flags: u32,
     /// A Thumb function: its symbol's value has bit 0 set.
-    thumb: bool,
+    pub(crate) thumb: bool,
     /// An MS-DOS OMF object rather than an ELF one.
-    omf: bool,
+    pub(crate) omf: bool,
     /// The container, which picks the PowerPC set: ELF, or Mach-O for `AltiVec`.
-    format: BinaryFormat,
+    pub(crate) format: BinaryFormat,
     /// Adds 1 to a register.
-    base: &'static [u8],
+    pub(crate) base: &'static [u8],
     /// `base` adding 2.
-    immediate: &'static [u8],
+    pub(crate) immediate: &'static [u8],
     /// `base` writing another register.
-    register: &'static [u8],
+    pub(crate) register: &'static [u8],
     /// The last instruction: a return, or for a MIPS core one only that core decodes.
-    ret: &'static [u8],
+    pub(crate) ret: &'static [u8],
     /// The words of `base` and `ret` as the decoder spells them; SH has no text API, so its
     /// lines are the variant names.
-    mnemonics: [&'static str; 2],
+    pub(crate) mnemonics: [&'static str; 2],
 }
 
 const TARGETS: [Target; 16] = [
@@ -284,7 +284,7 @@ const TARGETS: [Target; 16] = [
 
 /// An object for `target` of `(name, instructions)` functions: ELF, or OMF where `target`
 /// is MS-DOS.
-fn object_of(target: &Target, functions: &[(&str, &[&[u8]])]) -> Vec<u8> {
+pub(crate) fn object_of(target: &Target, functions: &[(&str, &[&[u8]])]) -> Vec<u8> {
     if target.omf {
         let functions: Vec<(&str, Vec<u8>)> = functions
             .iter()
@@ -391,7 +391,7 @@ fn score(world: &World, reference: &[u8], built: &[u8]) -> Value {
 }
 
 /// The `field` of the scored symbol `name`.
-fn field<'a>(run: &'a Value, name: &str, field: &str) -> &'a Value {
+pub(crate) fn field<'a>(run: &'a Value, name: &str, field: &str) -> &'a Value {
     run["symbols"]
         .as_array()
         .and_then(|symbols| symbols.iter().find(|item| item["name"] == name))

@@ -313,6 +313,13 @@
             "type": "string"
           }
         },
+        "isa": {
+          "description": "The instruction set of the step's objects, by a name `rbit.decode` takes, such as\n`rsp` for N64 RSP microcode, which no object header marks. Score, claim, triage and\nthe permute gate decode with it; the object's header picks the set when it is unset.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "outputs": {
           "description": "Files written, relative to the build root.",
           "type": "array",

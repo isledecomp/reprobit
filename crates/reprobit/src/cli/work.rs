@@ -373,14 +373,14 @@ fn reference(
             }
         }
         let function = binary::function(&bytes, name).ok();
-        return Ok((function, callers, Isa::of_object(&bytes)?));
+        return Ok((function, callers, Isa::of_unit(step.isa(), &bytes)?));
     }
     let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) else {
         return Ok((None, Vec::new(), None));
     };
     let map = symbol_map(loaded, map)?;
     let image = read(&loaded.root.join(binary))?;
-    let isa = Isa::of_object(&image)?;
+    let isa = Isa::of_unit(step.isa(), &image)?;
     let function = match map.get(name) {
         Some(place) => match place.size {
             Some(size) => Some(score::carve::carve(

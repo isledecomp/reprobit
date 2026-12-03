@@ -106,6 +106,14 @@ impl Isa {
         ))
     }
 
+    /// `named`, the set a step names, else the one the object's header selects.
+    pub(crate) fn of_unit(named: Option<Self>, object_bytes: &[u8]) -> Result<Option<Self>> {
+        match named {
+            Some(isa) => Ok(Some(isa)),
+            None => Self::of_object(object_bytes),
+        }
+    }
+
     /// The set a script names: `x86`, `x86_64`, `mips`, `mipsel`, `r3000`, `r5900`,
     /// `allegrex`, `rsp`, `ppc`, `xenon`, `altivec`, `arm`, `thumb`, `aarch64`, `sh` or `sh_be`.
     pub(crate) fn named(name: &str) -> Option<Self> {

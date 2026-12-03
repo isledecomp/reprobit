@@ -68,7 +68,7 @@ pub(crate) fn permute(loaded: &Loaded, request: &Request<'_>) -> Result<Outcome>
     let wanted = binary::function(&reference, request.symbol).context("in the reference object")?;
     let root = loaded.state().join("permute");
     let built = compile(loaded, request.step, None, &root.join("check"))?;
-    let scored = score::score(&reference, &built, &[request.symbol.to_owned()])?
+    let scored = score::score(&reference, &built, &[request.symbol.to_owned()], step.isa())?
         .symbols
         .into_iter()
         .next()

@@ -189,7 +189,7 @@ pub(crate) fn sweep(loaded: &Loaded, wanted: &Sweep<'_>) -> Result<Outcome> {
             .and_then(|_| Ok(fs::read(stage.build().join(&object))?));
         let (distance, error, matched) = match built {
             Ok(built) => (
-                score::distance(&reference, &built, wanted.symbol),
+                score::distance(&reference, &built, wanted.symbol, step.isa()),
                 None,
                 binary::function(&built, wanted.symbol).is_ok_and(|got| got == function),
             ),

@@ -9,6 +9,7 @@ use anyhow::{Context, Result, bail, ensure};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::decode::Isa;
 use crate::rewrite::Registers;
 
 mod edit;
@@ -246,6 +247,11 @@ pub(crate) struct Step {
     /// `ADDR SIZE NAME` in hex.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) reference_symbols: Option<String>,
+    /// The instruction set of the step's objects, by a name `rbit.decode` takes, such as
+    /// `rsp` for N64 RSP microcode, which no object header marks. Score, claim, triage and
+    /// the permute gate decode with it; the object's header picks the set when it is unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) isa: Option<String>,
 }
 
 pub(crate) const fn default_step_timeout() -> u64 {
@@ -264,6 +270,11 @@ pub(crate) struct Rewrite {
 }
 
 impl Step {
+    /// The instruction set `isa` names; load refuses a name `Isa::named` does not know.
+    pub(crate) fn isa(&self) -> Option<Isa> {
+        self.isa.as_deref().and_then(Isa::named)
+    }
+
     /// The `.obj` or `.o` file the step writes.
     /// The logical root (`SOURCE` or `BUILD`) the program starts below, and
     /// the `/`-separated path under it.
@@ -380,6 +391,13 @@ impl Loaded {
                 "step {} names both reference-object and reference-binary; pick one",
                 step.id
             );
+            if let Some(isa) = &step.isa {
+                ensure!(
+                    Isa::named(isa).is_some(),
+                    "step {} names isa {isa:?}, which no decoder reads",
+                    step.id
+                );
+            }
             for input in &step.inputs {
                 if let Some(built) = input.strip_prefix("build/") {
                     ensure!(

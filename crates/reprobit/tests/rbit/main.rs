@@ -35,6 +35,7 @@ mod paths;
 mod permute;
 mod reliability;
 mod rewrite;
+mod rsp;
 #[cfg(unix)]
 mod runners;
 mod scan;
