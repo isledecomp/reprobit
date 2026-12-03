@@ -91,7 +91,18 @@ pre-commit:
     #!/usr/bin/env bash
     set -euo pipefail
     just={{ quote(replace(just_executable(), '\', '/')) }}
-    staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+    # Git exports GIT_DIR, GIT_WORK_TREE, and GIT_INDEX_FILE to a hook, which pin every git
+    # run to this repository: a package manager's clone, such as SwiftPM's, fails with
+    # "unable to read tree". No tool the hook starts sees them; the staged listings read the
+    # commit's index from BEDROCK_INDEX instead, which `bedrock files` and `bedrock languages`
+    # also read.
+    if [[ -n "${GIT_INDEX_FILE:-}" ]]; then
+        if [[ "${GIT_INDEX_FILE}" != /* ]]; then GIT_INDEX_FILE="${PWD}/${GIT_INDEX_FILE}"; fi
+        export BEDROCK_INDEX="${GIT_INDEX_FILE}"
+    fi
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+    index() { if [[ -n "${BEDROCK_INDEX:-}" ]]; then GIT_INDEX_FILE="${BEDROCK_INDEX}" git "$@"; else git "$@"; fi; }
+    staged="$(index diff --cached --name-only --diff-filter=ACMR)"
     # Lint the Markdown the commit holds: the staged copies and the staged configs, checked
     # out into a scratch tree, so neither an untracked draft nor an unstaged edit decides
     # the result. The leading ":" makes each a literal path, and --no-globs drops the
@@ -102,8 +113,8 @@ pre-commit:
         scratch="$(mktemp -d)"
         trap 'rm -rf "${scratch}"' EXIT
         configs=()
-        while IFS= read -r path; do configs+=("${path}"); done < <(git ls-files -- ':(glob)**/.markdownlint*' || true)
-        git checkout-index --prefix="${scratch}/" -- ${configs[@]+"${configs[@]}"} "${markdown[@]}"
+        while IFS= read -r path; do configs+=("${path}"); done < <(index ls-files -- ':(glob)**/.markdownlint*' || true)
+        index checkout-index --prefix="${scratch}/" -- ${configs[@]+"${configs[@]}"} "${markdown[@]}"
         if [[ -d node_modules ]]; then ln -s "${PWD}/node_modules" "${scratch}/node_modules"; fi
         "${just}" --justfile "${PWD}/justfile" --working-directory "${scratch}" \
             lint-markdown --no-globs "${markdown[@]/#/:}"
@@ -195,25 +206,15 @@ download name url asset sums bin:
     mv -f "${tmp}" "{{ bin }}"
 
 # Lists the files a tool checks, NUL-separated, that match the git pathspecs, such as
-# `just files '*.swift'`. A file is listed when git tracks it or would, so ignored build
-# output and nested repositories and worktrees stay out, and so does each file
-# .gitattributes marks linguist-generated. A deleted file stays out too, and so does a
-# symbolic link, which some tools refuse to follow; its target is listed instead. With
+# `just files '*.swift'`; see `bedrock files --help`. A file is listed when git tracks it or
+# would and no ignore rule matches it, so build output stays out even when committed, such
+# as a dist/ bundle, and so do nested repositories and worktrees, each file .gitattributes
+# marks linguist-generated or linguist-vendored, and each symbolic link. With
 # BEDROCK_FILES=staged, which the pre-commit hook sets, only the staged files are listed.
 [private]
 [positional-arguments]
-files +pathspecs:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    generated=(':(exclude,attr:linguist-generated)' ':(exclude,attr:linguist-generated=true)')
-    if [[ "${BEDROCK_FILES:-}" == staged ]]; then
-        list=(git diff --cached --name-only -z --diff-filter=ACMR)
-    else
-        list=(git ls-files -z --cached --others --exclude-standard)
-    fi
-    "${list[@]}" -- "$@" "${generated[@]}" | while IFS= read -r -d '' path; do
-        if [[ -f "${path}" && ! -L "${path}" ]]; then printf '%s\0' "${path}"; fi
-    done
+files +pathspecs: install-bedrock
+    @exec "{{ bedrock_bin }}" files "$@"
 
 [private]
 each recipe:

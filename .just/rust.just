@@ -7,6 +7,10 @@ set working-directory := ".."
 jobs := env("BEDROCK_RUST_JOBS", env("BEDROCK_JOBS", "4"))
 export CARGO_BUILD_JOBS := env("CARGO_BUILD_JOBS", jobs)
 export RUST_TEST_THREADS := env("RUST_TEST_THREADS", jobs)
+# The Cargo features check, lint and test build: every one unless BEDROCK_RUST_FEATURES is set,
+# for features that exclude each other. Empty builds the defaults; `export
+# BEDROCK_RUST_FEATURES := "--features a"` in project.just picks others. The shell reads it, as a
+# module's env() does not see an export from project.just.
 # rustc and the cc crate read the Apple floors from these; rustc's own defaults sit below
 # them. iOS 15 is the oldest Xcode 26 and later build for.
 export MACOSX_DEPLOYMENT_TARGET := env("MACOSX_DEPLOYMENT_TARGET", "13.0")
@@ -41,7 +45,7 @@ format-check: hold
 
 # Build every target without running anything.
 typecheck: hold
-    cargo check --workspace --all-targets --all-features --locked
+    cargo check --workspace --all-targets ${BEDROCK_RUST_FEATURES---all-features} --locked
 
 # `bedrock init rust:lib@ios,android` writes the targets; rustup installs them with the
 # toolchain. Android links with the NDK's clang, which must be on PATH.
@@ -56,19 +60,19 @@ build-targets: hold
 
 # Run Clippy, the rustdoc lints, and cargo-deny.
 lint: hold
-    cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --locked --no-deps
+    cargo clippy --workspace --all-targets ${BEDROCK_RUST_FEATURES---all-features} --locked -- -D warnings
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace ${BEDROCK_RUST_FEATURES---all-features} --locked --no-deps
     @{{ quote(replace(just_executable(), '\', '/')) }} rust::deny
 
 # Move inline test modules to tests.rs and apply Clippy's fixes.
 lint-fix: hold
     {{ quote(replace(just_executable(), '\', '/')) }} bedrock guard rust --fix
-    cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets --all-features
+    cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets ${BEDROCK_RUST_FEATURES---all-features}
     cargo fmt --all
 
 # Run the tests.
 test: hold
-    cargo test --workspace --all-features --locked
+    cargo test --workspace ${BEDROCK_RUST_FEATURES---all-features} --locked
 
 # Report inline tests, suppressions, members that skip the workspace lints, and drift.
 guard:
