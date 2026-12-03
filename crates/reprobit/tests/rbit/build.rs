@@ -467,3 +467,34 @@ fn build_6_headers_behind_a_linked_directory_are_staged() {
     );
     succeeds(&world.rbit(&["build"]));
 }
+
+/// A project with a nested project `scratch` holding the header `y.h`.
+fn nested(step: &str) -> World {
+    let world = installed(World::new());
+    let scratch = world.project().join("scratch");
+    fs::create_dir_all(&scratch).expect("scratch dir");
+    fs::write(scratch.join("reprobit.toml"), "").expect("nested project");
+    fs::write(scratch.join("y.h"), "int y;\n").expect("header");
+    world.edit("reprobit.toml", &project("", step, ""));
+    world
+}
+
+/// BUILD-25: a nested project's header that cannot be read does not fail the build, as
+/// one deleted mid-scan by a throwaway project did.
+#[test]
+fn build_25_an_unreadable_header_in_a_nested_project_is_not_read() {
+    let world = nested(COPY);
+    let header = world.project().join("scratch/y.h");
+    fs::set_permissions(&header, fs::Permissions::from_mode(0o000)).expect("chmod");
+    let run = world.rbit(&["build"]);
+    fs::set_permissions(&header, fs::Permissions::from_mode(0o644)).expect("chmod back");
+    succeeds(&run);
+}
+
+/// BUILD-25: a nested project's header is not staged.
+#[test]
+fn build_25_a_nested_projects_header_is_not_staged() {
+    let world = nested("args = [\"${SOURCE}/scratch/y.h\", \"app.bin\"]");
+    let run = world.rbit(&["build"]);
+    assert_ne!(run.code, 0, "{}\n{}", run.json, run.stderr);
+}

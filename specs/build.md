@@ -58,6 +58,18 @@ Given a project whose header sits in a directory reached through a symbolic link
 When `rbit --json build` runs a step that reads that header
 Then the step succeeds
 
+## BUILD-25 A Nested Project's Files Stay Out of the Build
+
+A directory below the project that holds its own `reprobit.toml` is another project, so the build neither lists, digests nor stages the files under it.
+
+Given a project with a directory `scratch` that holds a `reprobit.toml` and a header no one can read
+When `rbit --json build` runs
+Then the build succeeds
+
+Given a project with a directory `scratch` that holds a `reprobit.toml` and a header `y.h`
+When `rbit --json build` runs a step that reads `${SOURCE}/scratch/y.h`
+Then the step fails, because the stage does not hold that header
+
 ## BUILD-7 A Step Runs Through the Runner Its Tool Needs
 
 A step whose `program` is `tool-id:command` of a listed tool that does not run on the host runs through the runner that tool's `runs` needs, with that tool's install as the stage's toolchain, so `${TOOLCHAIN}` in the step names that tool's root; a tool that runs on the host runs natively.

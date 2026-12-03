@@ -417,7 +417,7 @@ pub(crate) fn sources(loaded: &Loaded) -> Result<(String, Vec<String>)> {
     let wanted = &loaded.project.headers;
     let mut listing = String::new();
     let mut files: Vec<String> = Vec::new();
-    for relative in digest::files_through_links(&loaded.root, &skip)? {
+    for relative in digest::files_through_links(&loaded.root, &skip, crate::project::FILE)? {
         let extension = relative
             .rsplit('.')
             .next()

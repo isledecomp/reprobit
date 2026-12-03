@@ -33,16 +33,22 @@ pub(crate) fn file(path: &Path) -> Result<String> {
 /// Every regular file below `root`, as sorted `/`-separated relative paths.
 /// Entries named in `skip` (at any depth) are left out.
 pub(crate) fn files(root: &Path, skip: &[&str]) -> Result<Vec<String>> {
-    walk(root, skip, false)
+    walk(root, skip, false, None)
 }
 
 /// [`files`], also below symbolic links to directories. A directory reached
-/// again, such as through a link back to an ancestor, is listed once.
-pub(crate) fn files_through_links(root: &Path, skip: &[&str]) -> Result<Vec<String>> {
-    walk(root, skip, true)
+/// again, such as through a link back to an ancestor, is listed once. A
+/// directory below `root` that holds a file named `boundary` belongs to
+/// another tree and is left out.
+pub(crate) fn files_through_links(
+    root: &Path,
+    skip: &[&str],
+    boundary: &str,
+) -> Result<Vec<String>> {
+    walk(root, skip, true, Some(boundary))
 }
 
-fn walk(root: &Path, skip: &[&str], links: bool) -> Result<Vec<String>> {
+fn walk(root: &Path, skip: &[&str], links: bool, boundary: Option<&str>) -> Result<Vec<String>> {
     let mut found = Vec::new();
     let mut seen = HashSet::new();
     if links {
@@ -51,6 +57,11 @@ fn walk(root: &Path, skip: &[&str], links: bool) -> Result<Vec<String>> {
     let mut pending = vec![PathBuf::new()];
     while let Some(relative) = pending.pop() {
         let directory = root.join(&relative);
+        if boundary.is_some_and(|name| {
+            !relative.as_os_str().is_empty() && directory.join(name).symlink_metadata().is_ok()
+        }) {
+            continue;
+        }
         let entries = fs::read_dir(&directory)
             .with_context(|| format!("cannot list {}", directory.display()))?;
         for entry in entries {
