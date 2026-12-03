@@ -17,6 +17,8 @@ use anyhow::{Context, Result};
 use serde::Serialize;
 
 use crate::addon::{Judge, Proposer};
+use crate::binary::Function;
+use crate::decode::Isa;
 use crate::grind::reference_of;
 use crate::limits::{Limits, Meter, Stop};
 use crate::permute::{compile, source_of};
@@ -96,6 +98,32 @@ struct Nearest {
     source: Vec<u8>,
 }
 
+/// `built`, a compiled candidate or why it failed, as its distance the way the score hook
+/// measures it, its error, and whether its function bytes equal `wanted` with no verdict hook
+/// demoting it.
+fn grade(
+    judge: &Judge,
+    reference: &[u8],
+    wanted: &Function,
+    built: Result<Vec<u8>>,
+    symbol: &str,
+    isa: Option<Isa>,
+) -> (Option<u64>, Option<String>, bool) {
+    let graded = built.and_then(|built| {
+        let graded = judge.grade(reference, &built, symbol, isa)?;
+        let same = binary::function(&built, symbol).is_ok_and(|got| got == *wanted);
+        Ok((graded, same))
+    });
+    match graded {
+        Ok((graded, same)) => (
+            graded.as_ref().map(Scored::ranking),
+            None,
+            same && graded.as_ref().is_some_and(Scored::matched),
+        ),
+        Err(error) => (None, Some(format!("{error:#}")), false),
+    }
+}
+
 /// Compiles the step as it is, then the add-on's variants round by round, within
 /// `request.limits`, until one makes the function match the reference.
 ///
@@ -124,22 +152,9 @@ pub(crate) fn search(loaded: &Loaded, request: &Request<'_>) -> Result<Outcome> 
         .extension()
         .map_or_else(String::new, |ext| format!(".{}", ext.to_string_lossy()));
     let isa = step.isa();
-    // Compiles `candidate` and returns its distance as the score hook measures it, and
-    // whether its bytes match and no verdict hook demotes it.
-    let attempt = |candidate: Option<&Path>| -> (Option<u64>, Option<String>, bool) {
-        let graded = compile(loaded, request.step, candidate, &compile_root).and_then(|built| {
-            let graded = judge.grade(&reference, &built, request.symbol, isa)?;
-            let same = binary::function(&built, request.symbol).is_ok_and(|got| got == wanted);
-            Ok((graded, same))
-        });
-        match graded {
-            Ok((graded, same)) => (
-                graded.as_ref().map(Scored::ranking),
-                None,
-                same && graded.as_ref().is_some_and(Scored::matched),
-            ),
-            Err(error) => (None, Some(format!("{error:#}")), false),
-        }
+    let attempt = |candidate: Option<&Path>| {
+        let built = compile(loaded, request.step, candidate, &compile_root);
+        grade(&judge, &reference, &wanted, built, request.symbol, isa)
     };
 
     let mut outcome = Outcome::start(request);
