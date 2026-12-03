@@ -16,30 +16,8 @@ use crate::limits::{Limits, Meter, Stop};
 use crate::project::Loaded;
 use crate::{accept, binary, build, score, ui};
 
-/// Candidates for compilers that spell flags with `-`, such as GCC and its descendants.
-const DASH: &[&str] = &[
-    "-O0",
-    "-O1",
-    "-O2",
-    "-O3",
-    "-Os",
-    "-fomit-frame-pointer",
-    "-fno-omit-frame-pointer",
-    "-fno-inline",
-    "-finline-functions",
-    "-fno-strict-aliasing",
-    "-fno-schedule-insns",
-    "-fno-schedule-insns2",
-    "-g",
-];
-
-/// Candidates for compilers that spell flags with `/`, such as MSVC.
-const SLASH: &[&str] = &[
-    "/Od", "/O1", "/O2", "/Ox", "/Os", "/Ot", "/Oy", "/Oy-", "/Ob0", "/Ob1", "/Ob2", "/Gs", "/G5",
-    "/G6", "/GX", "/Gy", "/Gf", "/Zi",
-];
-
-/// Flags whose next argument is a path, so dropping them alone only breaks the build.
+/// Flags whose next argument is a path, so dropping them alone only breaks the build. The
+/// list is a spelling shared by every compiler the catalog holds, not one compiler's fact.
 const PAIRED: &[&str] = &["-c", "/c", "-o", "-include", "-I", "-isystem", "/I", "/FI"];
 
 /// One change to a step's flags.
@@ -90,7 +68,7 @@ pub(crate) struct Sweep<'a> {
     pub(crate) step: &'a str,
     pub(crate) symbol: &'a str,
     pub(crate) reference_object: Option<&'a Path>,
-    /// Flags to try adding; empty for the built-in list for the step's flag style.
+    /// Flags to try adding; empty for the step compiler's catalog `flags`.
     pub(crate) candidates: &'a [String],
     pub(crate) limits: Limits,
     /// Save a found change when the unit keeps its matches.
@@ -98,34 +76,22 @@ pub(crate) struct Sweep<'a> {
 }
 
 /// The changes to try on `args`: each removable flag dropped, then each candidate
-/// the step does not already pass, added before the arguments.
+/// the step does not already pass, added before the arguments. `candidates` is the
+/// caller's list, else the compiler's catalog `flags`.
 pub(crate) fn changes(args: &[String], candidates: &[String]) -> Vec<Change> {
     let removable = |arg: &&String| {
         (arg.starts_with('-') || arg.starts_with('/'))
             && !arg.contains("${")
             && !PAIRED.contains(&arg.as_str())
     };
-    let defaults = if args
-        .iter()
-        .filter(removable)
-        .any(|arg| arg.starts_with('/'))
-    {
-        SLASH
-    } else {
-        DASH
-    };
-    let added: Vec<String> = if candidates.is_empty() {
-        defaults.iter().map(|&flag| flag.to_owned()).collect()
-    } else {
-        candidates.to_vec()
-    };
     args.iter()
         .filter(removable)
         .map(|arg| Change::Remove(arg.clone()))
         .chain(
-            added
-                .into_iter()
+            candidates
+                .iter()
                 .filter(|flag| !args.contains(flag))
+                .cloned()
                 .map(Change::Add),
         )
         .collect()
@@ -172,8 +138,12 @@ pub(crate) fn sweep(loaded: &Loaded, wanted: &Sweep<'_>) -> Result<Outcome> {
         limits: wanted.limits,
     };
     let mut meter = Meter::new(wanted.limits);
-    let queue =
-        std::iter::once(None).chain(changes(&step.args, wanted.candidates).into_iter().map(Some));
+    let candidates = if wanted.candidates.is_empty() {
+        &compiler.tool.flags
+    } else {
+        wanted.candidates
+    };
+    let queue = std::iter::once(None).chain(changes(&step.args, candidates).into_iter().map(Some));
     for change in queue {
         let mut trial = step.clone();
         if let Some(change) = &change {

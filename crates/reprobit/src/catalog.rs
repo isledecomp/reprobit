@@ -118,6 +118,10 @@ pub(crate) struct Tool {
     /// `["/FI{}"]` for MSVC or `["-include", "{}"]` for GCC.
     #[serde(default)]
     pub(crate) force_include: Vec<String>,
+    /// For a `compiler`: the flags `rbit flags` tries adding, spelled as the compiler
+    /// takes them, such as `-O2` or `/Ox`. Empty leaves the sweep with removals only.
+    #[serde(default)]
+    pub(crate) flags: Vec<String>,
     /// Commands that must be on `PATH`, such as `java` or `node`.
     #[serde(default)]
     pub(crate) needs: Vec<String>,
@@ -215,6 +219,9 @@ pub(crate) struct Collection {
     /// Force-include arguments keyed by platform, as in [`Tool::force_include`].
     #[serde(default)]
     pub(crate) force_include: BTreeMap<String, Vec<String>>,
+    /// Sweep candidates keyed by platform, as in [`Tool::flags`].
+    #[serde(default)]
+    pub(crate) flags: BTreeMap<String, Vec<String>>,
     /// Member names keyed by target platform, such as `ps2 = ["ee-gcc2.95.3-136"]`.
     pub(crate) platforms: BTreeMap<String, Vec<String>>,
 }
@@ -326,6 +333,7 @@ impl Catalog {
                     .get(platform)
                     .cloned()
                     .unwrap_or_default(),
+                flags: family.flags.get(platform).cloned().unwrap_or_default(),
                 get: vec![Get {
                     oci: Some(image),
                     strip,

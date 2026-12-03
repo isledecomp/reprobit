@@ -47,6 +47,7 @@ option = "GCC"
 
 [tools."msvc-4.2"]
 kind = "compiler"
+flags = ["/Od", "/O1", "/O2", "/Ox", "/Os", "/Ot", "/Oy", "/Oy-", "/Ob0", "/Ob1", "/Ob2", "/Gs", "/G5", "/G6", "/GX", "/Gy", "/Gf", "/Zi"]
 summary = "Microsoft Visual C++ 4.2 (1996), with the C2 fix byte-identical decompilations rely on"
 version = "4.2"
 homepage = "https://github.com/archaic-msvc/msvc420"
@@ -107,6 +108,7 @@ to = "9090909090"
 
 [tools."msvc-5.0-rtm"]
 kind = "compiler"
+flags = ["/Od", "/O1", "/O2", "/Ox", "/Os", "/Ot", "/Oy", "/Oy-", "/Ob0", "/Ob1", "/Ob2", "/Gs", "/G5", "/G6", "/GX", "/Gy", "/Gf", "/Zi"]
 summary = "Microsoft Visual C++ 5.0 RTM (1997)"
 version = "5.0-rtm"
 homepage = "https://github.com/archaic-msvc/msvc500"
@@ -124,6 +126,7 @@ pick = { bin = "", include = "", lib = "", "mfc/include" = "", "mfc/lib" = "", "
 
 [tools."msvc-5.0-sp1"]
 kind = "compiler"
+flags = ["/Od", "/O1", "/O2", "/Ox", "/Os", "/Ot", "/Oy", "/Oy-", "/Ob0", "/Ob1", "/Ob2", "/Gs", "/G5", "/G6", "/GX", "/Gy", "/Gf", "/Zi"]
 summary = "Microsoft Visual C++ 5.0 SP1 (1997)"
 version = "5.0-sp1"
 homepage = "https://github.com/archaic-msvc/msvc500sp1"
@@ -141,6 +144,7 @@ pick = { bin = "", include = "", lib = "", "mfc/include" = "", "mfc/lib" = "", "
 
 [tools."msvc-5.0-sp2"]
 kind = "compiler"
+flags = ["/Od", "/O1", "/O2", "/Ox", "/Os", "/Ot", "/Oy", "/Oy-", "/Ob0", "/Ob1", "/Ob2", "/Gs", "/G5", "/G6", "/GX", "/Gy", "/Gf", "/Zi"]
 summary = "Microsoft Visual C++ 5.0 SP2 (1997)"
 version = "5.0-sp2"
 homepage = "https://github.com/archaic-msvc/msvc500sp2"
@@ -158,6 +162,7 @@ pick = { bin = "", include = "", lib = "", "mfc/include" = "", "mfc/lib" = "", "
 
 [tools."msvc-5.0-sp3"]
 kind = "compiler"
+flags = ["/Od", "/O1", "/O2", "/Ox", "/Os", "/Ot", "/Oy", "/Oy-", "/Ob0", "/Ob1", "/Ob2", "/Gs", "/G5", "/G6", "/GX", "/Gy", "/Gf", "/Zi"]
 summary = "Microsoft Visual C++ 5.0 SP3 (1997)"
 version = "5.0-sp3"
 homepage = "https://github.com/archaic-msvc/msvc500sp3"
@@ -177,6 +182,7 @@ pick = { bin = "", include = "", lib = "", "mfc/include" = "", "mfc/lib" = "", "
 
 [tools."ido-7.1"]
 kind = "compiler"
+flags = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"]
 summary = "IRIS Development Option 7.1 (N64), statically recompiled to run natively"
 version = "7.1"
 homepage = "https://github.com/ethteck/ido-static-recomp"
@@ -207,6 +213,7 @@ sha256 = "97c6501defd59cde15cc5a76057346aa961e0e57b4663a4cb7c0ed3f5fba55c4"
 
 [tools."ido-5.3"]
 kind = "compiler"
+flags = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"]
 summary = "IRIS Development Option 5.3 (N64), statically recompiled to run natively"
 version = "5.3"
 homepage = "https://github.com/ethteck/ido-static-recomp"
@@ -237,6 +244,7 @@ sha256 = "27c0e5894f0048d64c5e213477f5b13e2c3d92cfc5a9e3eb57b74f83dd03fd2b"
 
 [tools."gcc-2.7.2-psx"]
 kind = "compiler"
+flags = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"]
 summary = "GCC 2.7.2 as used by PlayStation SDK titles"
 version = "2.7.2-psx"
 homepage = "https://github.com/decompals/old-gcc"
@@ -252,6 +260,7 @@ sha256 = "500a459b3485e885a8d302cac23c2a4632f3900e03a09153f6190699fd723571"
 
 [tools."gcc-2.8.1-psx"]
 kind = "compiler"
+flags = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"]
 summary = "GCC 2.8.1 as used by PlayStation SDK titles"
 version = "2.8.1-psx"
 homepage = "https://github.com/decompals/old-gcc"
@@ -267,6 +276,7 @@ sha256 = "f6f6e883942d4d3289d048236c672e71ed410e546aaae8ff655952f1567e1be0"
 
 [tools."gcc-2.95.2-psx"]
 kind = "compiler"
+flags = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"]
 summary = "GCC 2.95.2 as used by PlayStation SDK titles"
 version = "2.95.2-psx"
 homepage = "https://github.com/decompals/old-gcc"
@@ -282,6 +292,7 @@ sha256 = "932ed3669710a82b12570c29c46ff42989b6505b2af10db84d4551d55dfc0b1c"
 
 [tools."gcc-2.91.66-psx"]
 kind = "compiler"
+flags = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"]
 summary = "GCC 2.91.66 as used by PlayStation SDK titles"
 version = "2.91.66-psx"
 homepage = "https://github.com/decompals/old-gcc"
@@ -1492,6 +1503,8 @@ strip = "compilers/{platform}/{name}"
 # Members mix Win32, Linux, and macOS builds, so the install reads them.
 default-runs = "detect"
 force-include = { win32 = ["/FI{}"], xbox360 = ["/FI{}"], gc_wii = ["-prefix", "{}"], nds_arm9 = ["-prefix", "{}"], psp = ["-prefix", "{}"], ps2 = ["-include", "{}"], n64 = ["-include", "{}"], ps1 = ["-include", "{}"], gba = ["-include", "{}"], saturn = ["-include", "{}"] }
+
+flags = { win32 = ["/Od", "/O1", "/O2", "/Ox", "/Os", "/Ot", "/Oy", "/Oy-", "/Ob0", "/Ob1", "/Ob2", "/Gs", "/G5", "/G6", "/GX", "/Gy", "/Gf", "/Zi"], xbox360 = ["/Od", "/O1", "/O2", "/Ox", "/Os", "/Ot", "/Oy", "/Oy-", "/Ob0", "/Ob1", "/Ob2", "/Gs", "/G5", "/G6", "/GX", "/Gy", "/Gf", "/Zi"], n64 = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"], ps1 = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"], ps2 = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"], gba = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"], saturn = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"], macosx = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"], switch = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"], android_x86 = ["-O0", "-O1", "-O2", "-O3", "-Os", "-fomit-frame-pointer", "-fno-omit-frame-pointer", "-fno-inline", "-finline-functions", "-fno-strict-aliasing", "-fno-schedule-insns", "-fno-schedule-insns2", "-g"] }
 
 [collections.decompme.split]
 "n64/gcc2.7.2kmc" = ["linux", "darwin"]

@@ -48,6 +48,17 @@
           "type": "string",
           "default": "host"
         },
+        "flags": {
+          "description": "Sweep candidates keyed by platform, as in [`Tool::flags`].",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "default": {}
+        },
         "force-include": {
           "description": "Force-include arguments keyed by platform, as in [`Tool::force_include`].",
           "type": "object",
@@ -323,6 +334,14 @@
           "description": "An add-on for which the host proves equivalence: `rbit verify` then checks each\nfunction that does not match, and lists the ones the checker proves equivalent.",
           "type": "boolean",
           "default": false
+        },
+        "flags": {
+          "description": "For a `compiler`: the flags `rbit flags` tries adding, spelled as the compiler\ntakes them, such as `-O2` or `/Ox`. Empty leaves the sweep with removals only.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
         },
         "force-include": {
           "description": "Arguments that force-include a header, with `{}` for its path, such as\n`[\"/FI{}\"]` for MSVC or `[\"-include\", \"{}\"]` for GCC.",

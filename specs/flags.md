@@ -35,3 +35,16 @@ Given a step whose compiler fails on `-bad`, and whose function matches only wit
 When `rbit flags --flag -bad --flag -O2` runs
 Then it exits 0 with `found` `{"add": "-O2"}` and 3 trials, the second carrying an `error`
 And `reprobit.toml` is unchanged
+
+## FLAGS-4 The Compiler's Catalog Entry Lists the Candidates
+
+The engine holds no flag spellings. `rbit flags` adds the candidates in this order: the `--flag` values from the command line, else the `flags` list of the step compiler's catalog entry, else none. A compiler entry that lists no `flags` leaves the sweep with removals only.
+
+Given a step whose function matches only with `-O2`, and a compiler whose catalog entry has `flags = ["-O1", "-O2"]`
+When `rbit flags --step compile.main --symbol _f` runs
+Then it exits 0 with `found` `{"add": "-O2"}` after 3 trials
+And with `--flag -O2` it exits 0 after 2 trials, as `--flag` replaces the catalog list
+
+Given the same step and a compiler whose entry lists no `flags`
+When `rbit flags --step compile.main --symbol _f` runs
+Then it exits 1 after 1 trial with `stop` `exhausted`

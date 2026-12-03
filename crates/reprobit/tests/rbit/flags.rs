@@ -117,3 +117,41 @@ fn flags_3_every_trial_is_reported_none_is_saved() {
         before
     );
 }
+
+/// Adds `flags = [...]` to the fake compiler's catalog entry.
+fn catalog_flags(world: &World, list: &str) {
+    let path = world.temp.path().join("catalog.toml");
+    let text = fs::read_to_string(&path).expect("catalog");
+    let text = text.replace(
+        "kind = \"compiler\"\n",
+        &format!("kind = \"compiler\"\nflags = {list}\n"),
+    );
+    fs::write(path, text).expect("catalog");
+}
+
+/// FLAGS-4: without `--flag`, the compiler's catalog `flags` are the candidates; `--flag` replaces them.
+#[test]
+fn flags_4_catalog_flags_are_the_candidates() {
+    let world = needs_o2();
+    catalog_flags(&world, "[\"-O1\", \"-O2\"]");
+
+    let run = sweep(&world, &[]);
+
+    let report = succeeds(&run);
+    assert_eq!(report["found"], json!({ "add": "-O2" }), "{report}");
+    assert_eq!(report["tried"], 3, "{report}");
+    let run = sweep(&world, &["--flag", "-O2"]);
+    assert_eq!(succeeds(&run)["tried"], 2, "{}", run.json);
+}
+
+/// FLAGS-4: a compiler entry without `flags` leaves the sweep with removals only.
+#[test]
+fn flags_4_no_catalog_flags_means_no_candidates() {
+    let world = needs_o2();
+
+    let run = sweep(&world, &[]);
+
+    assert_eq!(run.code, 1, "{}\n{}", run.json, run.stderr);
+    assert_eq!(run.json["tried"], 1, "{}", run.json);
+    assert_eq!(run.json["stop"], "exhausted", "{}", run.json);
+}

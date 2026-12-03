@@ -259,7 +259,7 @@ pub(super) const TOOLS: &[Spec] = &[
                 Arg::Flag,
                 "array",
                 false,
-                "Flags to try adding; default a built-in list.",
+                "Flags to try adding; default the compiler's catalog flags.",
             ),
             (
                 "limit",

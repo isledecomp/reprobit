@@ -41,6 +41,7 @@ every installed file, which `reprobit.lock` pins per project.
 
 `env` sets variables for every command of the tool, with the same `${…}` roots as steps; `rbit tool run` on the host spells `${TOOLCHAIN}` as the install directory and `${TEMP}` as the system temporary directory.
 `force-include` gives the arguments that force-include a prelude, with `{}` for its path.
+`flags` on a compiler lists the flags `rbit flags` tries adding, spelled as that compiler takes them, such as `-O2` or `/Ox`; `--flag` replaces the list, and a compiler without it is swept for removals only.
 `needs` lists commands that must already be on `PATH`, such as `java` for Ghidra.
 
 An `sdk` entry holds a library or SDK archive. It has no `bin` map, and `rbit tool which` and

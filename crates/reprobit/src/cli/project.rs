@@ -219,7 +219,7 @@ pub(crate) struct FlagArgs {
     /// reference-object.
     #[arg(long)]
     reference_object: Option<PathBuf>,
-    /// A flag to try adding; repeat it. Default: a built-in list for the step's flag style.
+    /// A flag to try adding; repeat it. Default: the `flags` of the step compiler's catalog entry.
     #[arg(long = "flag", allow_hyphen_values = true)]
     candidates: Vec<String>,
     #[command(flatten)]
