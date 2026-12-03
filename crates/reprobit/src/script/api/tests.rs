@@ -437,3 +437,51 @@ fn addon_14_encode_refuses_immediate_form_cannot_hold() {
     assert_eq!(value["out"], json!(true));
     assert!(value["why"].is_string(), "{value}");
 }
+
+/// ADDON-24: a data symbol gives its own bytes, its size and the relocations inside it.
+#[test]
+fn addon_24_data_symbol_gives_bytes_and_relocations() {
+    let object = fixtures::elf_with_data("f", &[0; 8], "$12", &[1, 2, 3, 4, 0, 0, 0, 0], (4, "g"));
+    let script = load(
+        "function probe(h)
+           local data = h:data('$12')
+           return { bytes = { data.bytes:byte(1, -1) }, size = data.size, relocations = data.relocations }
+         end",
+    );
+
+    let value = script
+        .call("probe", Handle::new(object))
+        .expect("probe runs");
+
+    assert_eq!(value["size"], json!(8));
+    assert_eq!(value["bytes"], json!([1, 2, 3, 4, 0, 0, 0, 0]));
+    let rows = value["relocations"].as_array().expect("a list");
+    assert_eq!(rows.len(), 1, "{value}");
+    assert_eq!(
+        (&rows[0]["offset"], &rows[0]["target"], &rows[0]["raw"]),
+        (&json!(4), &json!("g"), &json!(fixtures::MIPS_32))
+    );
+}
+
+/// ADDON-24: a function and a missing symbol give `nil` and a reason.
+#[test]
+fn addon_24_non_data_symbol_gives_reason() {
+    let object = fixtures::elf_with_data("f", &[0; 8], "$12", &[0; 8], (0, "g"));
+    let script = load(
+        "function probe(h)
+           local out = {}
+           for _, name in ipairs({'f', 'missing'}) do
+             local data, why = h:data(name)
+             out[name] = { data = data, why = why ~= nil }
+           end
+           return out
+         end",
+    );
+
+    let value = script
+        .call("probe", Handle::new(object))
+        .expect("probe runs");
+
+    assert_eq!(value["f"], json!({"why": true}), "{value}");
+    assert_eq!(value["missing"], json!({"why": true}), "{value}");
+}

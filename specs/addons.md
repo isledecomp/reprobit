@@ -222,7 +222,7 @@ Then the row's `addend` is `nil`
 
 ## ADDON-18 The `mips-elf-verdict` Catalog Add-on Demotes a Match That Differs in a Relocation Addend
 
-The catalog add-on `mips-elf-verdict` is a verdict hook for MIPS ELF objects. The engine masks a relocated field when it grades a function, so two functions can grade `reloc` while the addend that field holds differs. For each relocation of the reference function the add-on compares the built function's relocation at the same offset: its type, and its addend, read from the instruction through `rbit.decode` where the format keeps the addend in the field. It returns a reason for a difference, for a relocation the built function lacks or adds, and for a file-local label whose symbol size differs; it returns `nil` otherwise, and where the reference is a linked binary, which has no relocations to compare.
+The catalog add-on `mips-elf-verdict` is a verdict hook for MIPS ELF objects. The engine masks a relocated field when it grades a function, so two functions can grade `reloc` while the addend that field holds differs. For each relocation of the reference function the add-on compares the built function's relocation at the same offset: its type, and its addend, read from the instruction through `rbit.decode` where the format keeps the addend in the field. It returns a reason for a difference, for a relocation the built function lacks or adds, and for a file-local label whose data differs, where both objects define it as a data symbol, by its bytes and by each relocation inside it, as `handle:data` gives them (ADDON-24), and otherwise by its symbol size; it returns `nil` otherwise, and where the reference is a linked binary, which has no relocations to compare.
 
 Given a MIPS ELF reference and built object whose `_f` differs only in the addend of an `R_MIPS_LO16` relocation, and the add-on hooked as the project's verdict
 When `rbit score --json` runs
@@ -231,6 +231,14 @@ Then `_f` is `different` with a `hook` reason naming the addend, where without t
 Given a built object whose `_f` and `_g` equal their references, relocation addends included
 When `rbit score --json` runs
 Then neither function is demoted and neither row has a `hook` field
+
+Given a reference and built object whose `_f` loads from a file-local data symbol of the same size, with different bytes
+When `rbit score --json` runs with the add-on hooked
+Then `_f` is `different` with a `hook` reason naming the data, where without the hook it grades `reloc`
+
+Given a reference and built object whose `_f` loads from a file-local data symbol with the same bytes
+When `rbit score --json` runs with the add-on hooked
+Then `_f` is not demoted
 
 ## ADDON-20 A Source Hook Overrides a Compile Step Before It Runs
 
@@ -284,9 +292,9 @@ Then it returns no `env`
 
 `[hooks]` may also hold `score`, one add-on id, which must be in `toolchain.tools` and of kind `addon`, and a project that lists one that is not is refused before anything is graded, naming the id. The add-on's global `score(input)` is called for each function graded `different`, with the table a verdict hook gets (`grade` being `"different"`) and the engine's `distance`, and returns a non-negative integer: how far that function is from its reference. The score row carries it as `score`. `rbit triage` lists the functions of one reason in ascending `score`, where the engine's `distance` ranked them before, and `rbit flags` and `rbit grind` record it as the distance their limits watch, in place of the engine's. A score never changes a grade: only the engine's match test and the verdict hooks grade a function `exact` or `reloc`, so a score of 0 certifies nothing. A hook that fails, stops at a limit, or returns anything but a non-negative integer fails the run, naming the add-on.
 
-Given two functions graded `different` that the engine ranks equal, and a score add-on that returns 9 for `_a` and 1 for `_b`
+Given two functions graded `different` that the engine ranks equal, and a score add-on that returns 9 for `_p` and 1 for `_q`
 When `rbit triage` runs
-Then it lists `_b` before `_a`, and without the hook it lists `_a` first
+Then it lists `_q` before `_p`, and without the hook it lists `_p` first
 
 Given a score add-on that returns 0 for a function graded `different`
 When `rbit score --json` runs
@@ -307,3 +315,15 @@ Then the trial's `distance` is 7
 Given a project whose verdict add-on demotes `_g` in the build a flag makes, and `_g` matching in the build before it
 When `rbit flags --accept` finds the flag that matches `_f`
 Then it refuses the change, naming `_g` as regressed, and writes nothing
+
+## ADDON-24 A Script Reads a Local Data Symbol
+
+`handle:data(symbol)` returns `{bytes, size, relocations}` for a symbol the object defines in a section that is not code, and has a size: `bytes` are its contents as a string of `size` bytes, and `relocations` list the relocations inside it as `handle:relocations` does, `offset` being within the symbol. It returns `nil` and a reason for a symbol the object lacks, one defined in a code section, one without a size, and one in a section the object does not store.
+
+Given an object with a data symbol of 4 bytes and a relocation inside it
+When a script reads `data` of that symbol
+Then it gets the 4 bytes, `size` 4 and the relocation at its offset within the symbol
+
+Given an object where the symbol is a function, or does not exist
+When a script reads `data` of it
+Then it gets `nil` and a reason

@@ -5,7 +5,7 @@ use std::fs;
 
 use serde_json::Value;
 
-use super::score::{ONE, TWO, ZERO, mips_object_with, object, unit_world};
+use super::score::{ONE, TWO, ZERO, mips_object_data, mips_object_with, object, unit_world};
 use super::{Run, World, succeeds};
 
 /// The project file of `world`.
@@ -405,4 +405,41 @@ fn addon_19_score_hook_outside_toolchain_tools_is_refused() {
 
     assert_eq!(run.code, 2, "{} {}", run.json, run.stderr);
     assert!(error(&run).contains("nope"), "{}", run.json);
+}
+
+/// `_f` of a MIPS object, with a LO16 relocation against its file-local data symbol `label`.
+fn local_data(label: &str, bytes: &[u8]) -> Vec<u8> {
+    let target = Some((label, object::elf::R_MIPS_LO16));
+    mips_object_data(&[("_f", ADDIU_4, target)], &[(label, bytes)])
+}
+
+/// ADDON-18: the add-on demotes a match whose file-local data differs in its bytes, though the
+/// compiler named the label differently.
+#[test]
+fn addon_18_differing_local_data_is_demoted() {
+    let reference = local_data("$12", &[1, 2, 3, 4]);
+    let built = local_data("$14", &[1, 2, 3, 5]);
+
+    let plain = mips_world(&reference, &built, false).rbit(&["score"]);
+    assert_eq!(row(&plain, "_f")["grade"], "reloc", "{}", plain.json);
+
+    let run = mips_world(&reference, &built, true).rbit(&["score"]);
+
+    assert_eq!(run.code, 1, "{} {}", run.json, run.stderr);
+    assert_eq!(row(&run, "_f")["grade"], "different", "{}", run.json);
+    let reason = row(&run, "_f")["hook"].as_str().expect("a reason");
+    assert!(reason.contains("data"), "{reason}");
+}
+
+/// ADDON-18: a file-local data symbol with the same bytes under another label is kept.
+#[test]
+fn addon_18_equal_local_data_is_kept() {
+    let reference = local_data("$12", &[1, 2, 3, 4]);
+    let built = local_data("$14", &[1, 2, 3, 4]);
+
+    let run = mips_world(&reference, &built, true).rbit(&["score"]);
+
+    assert_eq!(run.code, 0, "{} {}", run.json, run.stderr);
+    assert_eq!(row(&run, "_f")["grade"], "reloc", "{}", run.json);
+    assert!(row(&run, "_f").get("hook").is_none(), "{}", run.json);
 }

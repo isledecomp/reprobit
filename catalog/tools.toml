@@ -946,11 +946,11 @@ homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/addons
 license = "LGPL-3.0-only"
 tags = ["mips", "elf"]
 entry = "init.lua"
-verify = { "init.lua" = "2fd628dd54f52f05c0b43b92078cd3339830d768e10c1bab7c2f57cfee728391" }
+verify = { "init.lua" = "33f9ff8d7e1304b55979aaa8b6d8472b767d71df640e0a0d4c67c9d584c9cd51" }
 
 [[tools."mips-elf-verdict".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/addons/mips-elf-verdict/init.lua"
-sha256 = "2fd628dd54f52f05c0b43b92078cd3339830d768e10c1bab7c2f57cfee728391"
+sha256 = "33f9ff8d7e1304b55979aaa8b6d8472b767d71df640e0a0d4c67c9d584c9cd51"
 as = "init.lua"
 
 # --- Templates ---------------------------------------------------------------

@@ -53,6 +53,7 @@ takes a path and no file is in reach.
 | `handle:sections()` | a list of `{name, address, size, kind}` |
 | `handle:bytes(symbol)` | the function's bytes as a Lua string, or `nil` and a reason |
 | `handle:relocations(symbol)` | a list of `{offset, target, kind, raw, addend}`, or `nil` and a reason |
+| `handle:data(symbol)` | `{bytes, size, relocations}` of a sized symbol defined outside a code section, or `nil` and a reason |
 
 - **`rbit.decode(target, bytes)`**: `target` is a handle, which names the object's own
   architecture, or an instruction set's name. Each row has `offset`, `bytes` (the instruction's
@@ -91,6 +92,10 @@ takes a path and no file is in reach.
   the first value. `addend` is the explicit addend of a RELA-style relocation, a signed integer
   that is `0` where the format stores one; it is `nil` where the format keeps the addend in the
   relocated bytes (REL), so read those from `handle:bytes`.
+- **`handle:data(symbol)`**: for a data symbol, `bytes` is its contents as a string of `size`
+  bytes, and `relocations` has the rows above with `offset` within the symbol. A function, a
+  symbol without a size, one in a section the object does not store (`.bss`) and one the object
+  lacks each give `nil` and the reason.
 
 ## Sandbox
 
@@ -186,8 +191,10 @@ a match from its own register or rewrite check, which the verdict hooks do not r
 verdict add-on for MIPS ELF objects. It compares each relocation of the reference function with
 the built one, by offset, type and addend, and demotes a match where they differ. The addend of a
 REL relocation sits in the instruction, so the script reads it through `rbit.decode`. A
-file-local label is compared by symbol size only, since a script cannot read data bytes, and a
-linked reference has no relocations, so the script agrees there.
+file-local label that both objects define as a data symbol is compared by its bytes and the
+relocations inside it, read through `handle:data`; any other file-local label is compared by
+symbol size. A relocation against a section symbol has no label to read, so its data is not
+compared, and a linked reference has no relocations, so the script agrees there.
 
 ### The `source` Hook
 

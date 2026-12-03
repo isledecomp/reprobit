@@ -111,6 +111,82 @@ pub(crate) fn elf_relocated(
     object.write().expect("the object is written")
 }
 
+/// `R_MIPS_32`.
+pub(crate) const MIPS_32: u32 = 2;
+
+/// A big-endian MIPS ELF object holding the function `name`, and the file-local data symbol
+/// `label` of `data` in `.data`, with a word relocation against the undefined symbol
+/// `target` at `offset` within the data.
+pub(crate) fn elf_with_data(
+    name: &str,
+    code: &[u8],
+    label: &str,
+    data: &[u8],
+    (offset, target): (u64, &str),
+) -> Vec<u8> {
+    let mut object = Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Big);
+    let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
+    object.append_section_data(text, code, 4);
+    object.add_symbol(Symbol {
+        name: name.as_bytes().to_vec(),
+        value: 0,
+        size: code.len() as u64,
+        kind: SymbolKind::Text,
+        scope: SymbolScope::Linkage,
+        weak: false,
+        section: SymbolSection::Section(text),
+        flags: SymbolFlags::None,
+    });
+    let section = object.add_section(Vec::new(), b".data".to_vec(), SectionKind::Data);
+    // Bytes before `label`, so its extent is its own size and offset, not the section's.
+    let start = object.append_section_data(section, &[0xee; 4], 4);
+    object.add_symbol(Symbol {
+        name: b"before".to_vec(),
+        value: start,
+        size: 4,
+        kind: SymbolKind::Data,
+        scope: SymbolScope::Compilation,
+        weak: false,
+        section: SymbolSection::Section(section),
+        flags: SymbolFlags::None,
+    });
+    let value = object.append_section_data(section, data, 4);
+    object.add_symbol(Symbol {
+        name: label.as_bytes().to_vec(),
+        value,
+        size: data.len() as u64,
+        kind: SymbolKind::Data,
+        scope: SymbolScope::Compilation,
+        weak: false,
+        section: SymbolSection::Section(section),
+        flags: SymbolFlags::None,
+    });
+    let symbol = object.add_symbol(Symbol {
+        name: target.as_bytes().to_vec(),
+        value: 0,
+        size: 0,
+        kind: SymbolKind::Unknown,
+        scope: SymbolScope::Unknown,
+        weak: false,
+        section: SymbolSection::Undefined,
+        flags: SymbolFlags::None,
+    });
+    object
+        .add_relocation(
+            section,
+            Relocation {
+                offset: value + offset,
+                symbol,
+                addend: 0,
+                flags: RelocationFlags::Elf {
+                    r_type: object::elf::RelocationType(MIPS_32),
+                },
+            },
+        )
+        .expect("the relocation is added");
+    object.write().expect("the object is written")
+}
+
 /// An i386 COFF object holding the function `name`.
 pub(crate) fn coff(name: &str, code: &[u8], relocations: &[(u64, &str, u16)]) -> Vec<u8> {
     object(

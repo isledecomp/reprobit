@@ -2,8 +2,10 @@
 -- field when it compares a function with its reference, so two functions can read as a
 -- match while a relocation's addend, kept in the relocated instruction, differs. This
 -- script reads both objects' relocations and demotes the match where an addend or a
--- file-local data reference differs. It checks only a reference object: a function carved
--- from a linked binary has no relocations to compare, so it agrees there.
+-- file-local data reference differs, by the data's bytes and the relocations inside it
+-- where both objects define it as a data symbol, else by its size. It checks only a
+-- reference object: a function carved from a linked binary has no relocations to compare,
+-- so it agrees there.
 
 -- R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_GPREL16, the types whose
 -- field the engine masks.
@@ -46,6 +48,53 @@ local function symbolsByName(handle)
   return byName
 end
 
+-- Why two file-local data symbols differ, or nil. A relocation inside the data is compared
+-- by offset, type and target, a target that is itself a local label by its shape only.
+local function dataDiffers(built, have, reference, want)
+  if built.bytes ~= reference.bytes then
+    return string.format("local data %s differs in bytes from the original %s", have, want)
+  end
+  local inside = {}
+  for _, relocation in ipairs(reference.relocations) do
+    inside[relocation.offset] = relocation
+  end
+  for _, relocation in ipairs(built.relocations) do
+    local original = inside[relocation.offset]
+    if original == nil or original.raw ~= relocation.raw then
+      return string.format("local data %s differs in its relocation at +0x%x from the original %s",
+        have, relocation.offset, want)
+    end
+    if not (isLocalLabel(original.target) and isLocalLabel(relocation.target))
+        and original.target ~= relocation.target then
+      return string.format("local data %s refers to %s at +0x%x, the original %s to %s", have,
+        relocation.target, relocation.offset, want, original.target)
+    end
+    inside[relocation.offset] = nil
+  end
+  if next(inside) ~= nil then
+    return string.format("local data %s lacks a relocation of the original %s", have, want)
+  end
+  return nil
+end
+
+-- Why the file-local label a relocation refers to differs from the original's, or nil: by
+-- the data it names where both objects define data there, else by symbol size.
+local function labelDiffers(input, have, want, offset, builtSymbols, referenceSymbols)
+  local haveData = input.built:data(have.target)
+  local wantData = input.reference:data(want.target)
+  if haveData ~= nil and wantData ~= nil then
+    return dataDiffers(haveData, have.target, wantData, want.target)
+  end
+  local haveSymbol, wantSymbol = builtSymbols[have.target], referenceSymbols[want.target]
+  local haveSize = haveSymbol and haveSymbol.size
+  local wantSize = wantSymbol and wantSymbol.size
+  if haveSize ~= wantSize then
+    return string.format("local %s at +0x%x differs from the original %s", have.target,
+      offset, want.target)
+  end
+  return nil
+end
+
 local function rows(handle, symbol)
   local code = handle:bytes(symbol)
   local found = handle:relocations(symbol)
@@ -84,12 +133,9 @@ function verdict(input)
         tostring(haveAddend), tostring(wantAddend))
     end
     if isLocalLabel(want.target) or isLocalLabel(have.target) then
-      local haveSymbol, wantSymbol = builtSymbols[have.target], referenceSymbols[want.target]
-      local haveSize = haveSymbol and haveSymbol.size
-      local wantSize = wantSymbol and wantSymbol.size
-      if haveSize ~= wantSize then
-        return string.format("local %s at +0x%x differs from the original %s", have.target,
-          offset, want.target)
+      local reason = labelDiffers(input, have, want, offset, builtSymbols, referenceSymbols)
+      if reason ~= nil then
+        return reason
       end
     end
   end

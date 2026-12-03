@@ -465,6 +465,12 @@ pub(crate) fn mips_object_with(functions: &[MipsFunction<'_>]) -> Vec<u8> {
     mips_object_in(Architecture::Mips, Endianness::Little, functions)
 }
 
+/// Like [`mips_object_with`], plus the file-local data symbols `(name, bytes)`; a function
+/// whose relocation target is one of their names is relocated against that symbol.
+pub(crate) fn mips_object_data(functions: &[MipsFunction<'_>], data: &[(&str, &[u8])]) -> Vec<u8> {
+    mips_object_full(Architecture::Mips, Endianness::Little, functions, data)
+}
+
 /// Like [`mips_object_with`], for the given MIPS architecture and byte order; `code` is
 /// already in that order.
 fn mips_object_in(
@@ -472,8 +478,35 @@ fn mips_object_in(
     endian: Endianness,
     functions: &[MipsFunction<'_>],
 ) -> Vec<u8> {
+    mips_object_full(architecture, endian, functions, &[])
+}
+
+fn mips_object_full(
+    architecture: Architecture,
+    endian: Endianness,
+    functions: &[MipsFunction<'_>],
+    data: &[(&str, &[u8])],
+) -> Vec<u8> {
     let mut object = write::Object::new(BinaryFormat::Elf, architecture, endian);
     let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
+    let section = object.add_section(Vec::new(), b".data".to_vec(), SectionKind::Data);
+    let locals: Vec<(&str, write::SymbolId)> = data
+        .iter()
+        .map(|(name, bytes)| {
+            let value = object.append_section_data(section, bytes, 4);
+            let symbol = object.add_symbol(write::Symbol {
+                name: name.as_bytes().to_vec(),
+                value,
+                size: bytes.len() as u64,
+                kind: SymbolKind::Data,
+                scope: SymbolScope::Compilation,
+                weak: false,
+                section: write::SymbolSection::Section(section),
+                flags: SymbolFlags::None,
+            });
+            (*name, symbol)
+        })
+        .collect();
     for (name, code, target) in functions {
         let value = object.append_section_data(text, code, 4);
         object.add_symbol(write::Symbol {
@@ -487,16 +520,21 @@ fn mips_object_in(
             flags: SymbolFlags::None,
         });
         if let Some((target, r_type)) = target {
-            let symbol = object.add_symbol(write::Symbol {
-                name: target.as_bytes().to_vec(),
-                value: 0,
-                size: 0,
-                kind: SymbolKind::Text,
-                scope: SymbolScope::Linkage,
-                weak: false,
-                section: write::SymbolSection::Undefined,
-                flags: SymbolFlags::None,
-            });
+            let symbol = locals
+                .iter()
+                .find_map(|(local, symbol)| (local == target).then_some(*symbol))
+                .unwrap_or_else(|| {
+                    object.add_symbol(write::Symbol {
+                        name: target.as_bytes().to_vec(),
+                        value: 0,
+                        size: 0,
+                        kind: SymbolKind::Text,
+                        scope: SymbolScope::Linkage,
+                        weak: false,
+                        section: write::SymbolSection::Undefined,
+                        flags: SymbolFlags::None,
+                    })
+                });
             object
                 .add_relocation(
                     text,

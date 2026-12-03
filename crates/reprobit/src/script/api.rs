@@ -28,6 +28,10 @@
 //!   the explicit addend of a RELA entry, or `nil` where the format keeps it in
 //!   the relocated field, which the script reads from `handle:bytes`); each
 //!   is `nil, reason` for a symbol the object lacks.
+//! - `handle:data(symbol)` returns `{bytes, size, relocations}` for a symbol
+//!   defined outside a code section, with a size: its contents as a string, and
+//!   the rows `handle:relocations` gives, `offset` within the symbol; it is
+//!   `nil, reason` for a function, a symbol without a size or one the object lacks.
 
 use std::sync::Arc;
 
@@ -100,9 +104,50 @@ fn relocations(bytes: &[u8], symbol: &str) -> anyhow::Result<Vec<Reloc>> {
     let file = object::File::parse(bytes).context("in the object")?;
     let (_, section, start) = defined(&file, symbol)?;
     let end = start + u64::try_from(function(bytes, symbol)?.bytes.len())?;
+    Ok(relocations_within(&file, &section, start..end))
+}
+
+/// A data symbol: its bytes and the relocations inside them.
+struct Data {
+    bytes: Vec<u8>,
+    relocations: Vec<Reloc>,
+}
+
+/// The data symbol `symbol`, which the object defines outside a code section with a size.
+fn data(bytes: &[u8], symbol: &str) -> anyhow::Result<Data> {
+    let file = object::File::parse(bytes).context("in the object")?;
+    let (found, section, start) = defined(&file, symbol)?;
+    anyhow::ensure!(
+        section.kind() != object::SectionKind::Text,
+        "{symbol} is in a code section, not data"
+    );
+    anyhow::ensure!(
+        section.kind() != object::SectionKind::UninitializedData,
+        "{symbol} is in a section the object does not store"
+    );
+    anyhow::ensure!(found.size() > 0, "{symbol} has no size");
+    let end = start + found.size();
+    let content = section
+        .data()?
+        .get(usize::try_from(start)?..usize::try_from(end)?)
+        .with_context(|| format!("{symbol} lies outside its section"))?
+        .to_vec();
+    Ok(Data {
+        bytes: content,
+        relocations: relocations_within(&file, &section, start..end),
+    })
+}
+
+/// The relocations of `section` that lie in `span`, their offsets counted from its start.
+fn relocations_within(
+    file: &object::File<'_>,
+    section: &object::Section<'_, '_>,
+    span: std::ops::Range<u64>,
+) -> Vec<Reloc> {
+    let start = span.start;
     let mut found: Vec<_> = section
         .relocations()
-        .filter(|(offset, _)| (start..end).contains(offset))
+        .filter(|(offset, _)| span.contains(offset))
         .map(|(offset, relocation)| {
             let target = match relocation.target() {
                 object::RelocationTarget::Symbol(index) => file
@@ -131,7 +176,29 @@ fn relocations(bytes: &[u8], symbol: &str) -> anyhow::Result<Vec<Reloc>> {
         })
         .collect();
     found.sort();
-    Ok(found)
+    found
+}
+
+/// The Lua list of `found`, one `{offset, target, kind, raw, addend}` row each.
+fn relocation_rows(lua: &Lua, found: Vec<Reloc>) -> mlua::Result<Table> {
+    let list = lua.create_table()?;
+    for Reloc {
+        offset,
+        target,
+        kind,
+        raw,
+        addend,
+    } in found
+    {
+        let row = lua.create_table()?;
+        row.set("offset", offset)?;
+        row.set("target", target)?;
+        row.set("kind", kind)?;
+        row.set("raw", raw)?;
+        row.set("addend", addend)?;
+        list.push(row)?;
+    }
+    Ok(list)
 }
 
 impl UserData for Handle {
@@ -176,25 +243,18 @@ impl UserData for Handle {
         });
         methods.add_method("relocations", |lua, this, symbol: String| {
             match found(relocations(this.bytes(), &symbol)) {
-                (Some(found), _) => {
-                    let list = lua.create_table()?;
-                    for Reloc {
-                        offset,
-                        target,
-                        kind,
-                        raw,
-                        addend,
-                    } in found
-                    {
-                        let row = lua.create_table()?;
-                        row.set("offset", offset)?;
-                        row.set("target", target)?;
-                        row.set("kind", kind)?;
-                        row.set("raw", raw)?;
-                        row.set("addend", addend)?;
-                        list.push(row)?;
-                    }
-                    Ok((Some(list), None))
+                (Some(found), _) => Ok((Some(relocation_rows(lua, found)?), None)),
+                (None, reason) => Ok((None, reason)),
+            }
+        });
+        methods.add_method("data", |lua, this, symbol: String| {
+            match found(data(this.bytes(), &symbol)) {
+                (Some(Data { bytes, relocations }), _) => {
+                    let row = lua.create_table()?;
+                    row.set("size", bytes.len())?;
+                    row.set("bytes", lua.create_string(bytes)?)?;
+                    row.set("relocations", relocation_rows(lua, relocations)?)?;
+                    Ok((Some(row), None))
                 }
                 (None, reason) => Ok((None, reason)),
             }
