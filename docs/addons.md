@@ -47,7 +47,6 @@ takes a path and no file is in reach.
 | --- | --- |
 | `rbit.decode(target, bytes)` | a list with one table per instruction |
 | `rbit.rewrite(handle, args)` | a new handle, or `nil` and the checker's reason |
-| `rbit.propose(built, reference, symbol)` | a list of chains, each a list of argument strings, or `nil` and a reason |
 | `handle:symbols()` | a list of `{name, address, size, kind}` |
 | `handle:sections()` | a list of `{name, address, size, kind}` |
 | `handle:bytes(symbol)` | the function's bytes as a Lua string, or `nil` and a reason |
@@ -68,9 +67,8 @@ takes a path and no file is in reach.
   copy of the handle's bytes, and returns a new handle when the checker accepts. When it
   refuses, it returns `nil` and the reason. It never writes a file and never changes the handle
   it was given.
-- **`rbit.propose(built, reference, symbol)`**: runs the checker's own proposal search and
-  returns the chains it finds, each a list of argument strings, or `nil` and the reason for a
-  symbol an object lacks. A chain is a candidate; the host still certifies it.
+- `rbit` offers no proposal search: the script finds its own rewrites, trying each through
+  `rbit.rewrite`, and the host still certifies every chain it returns.
 - **`handle:symbols()`, `handle:sections()`**: `kind` is the lower-case name of the object
   crate's kind, such as `text` or `data`. `symbols` leaves out unnamed symbols.
 - **`handle:bytes(symbol)`, `handle:relocations(symbol)`**: `offset` is within the function,
@@ -177,7 +175,9 @@ as = "init.lua"
 ## `msvc-4x`
 
 [`catalog/addons/msvc-4x/init.lua`](../catalog/addons/msvc-4x/init.lua) is the reference add-on, for
-i386 COFF objects from MSVC 4.x. It asks the host's search (`rbit.propose`) for the rewrites. Its rewrite `schedule --symbol <name> --order <i,j,…>` writes a function's
+i386 COFF objects from MSVC 4.x. It searches in Lua for chains of at most three rewrites (`schedule`, `rename`, `exchange`,
+`region`), from `rbit.decode` and each handle's bytes and relocations, trying each through
+`rbit.rewrite`. Its rewrite `schedule --symbol <name> --order <i,j,…>` writes a function's
 instructions in a new order, numbered from 0 in their current order, and moves each
 relocation with its instruction. It proposes the order that rebuilds the reference when both
 functions hold the same instructions with the same relocations.

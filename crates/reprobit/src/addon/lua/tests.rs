@@ -199,3 +199,68 @@ fn addon_8_script_without_propose_fails_naming_it() {
 
     assert!(failed.to_string().contains("propose"), "{failed}");
 }
+
+/// What `init.lua` proposes for `_f` in `built` against `reference`, each chain applied by
+/// the host with the reference's bytes.
+fn msvc_4x_chains(built: &[&[u8]], reference: &[&[u8]]) -> Vec<Vec<String>> {
+    let (built, reference) = (object(built), object(reference));
+    let report = propose(&msvc_4x(), &built, &reference, "_f").expect("proposes");
+    assert!(report.refused.is_empty(), "{:?}", report.refused);
+    for each in &report.applied {
+        assert_eq!(code(&each.object), code(&reference), "{:?}", each.args);
+    }
+    report.applied.into_iter().map(|each| each.args).collect()
+}
+
+#[test]
+fn addon_10_init_lua_proposes_swapping_independent_moves() {
+    let chains = msvc_4x_chains(
+        &[&MOV_EAX_1, &MOV_ECX_2, &[RET]],
+        &[&MOV_ECX_2, &MOV_EAX_1, &[RET]],
+    );
+
+    assert_eq!(chains, [["schedule", "--symbol", "_f", "--order", "1,0,2"]]);
+}
+
+#[test]
+fn addon_10_init_lua_chains_mirrored_compare_and_rename() {
+    // `mov eax, [esp+4]`, `mov ecx, [esp+8]`, `cmp eax, ecx`, `jl +2`, `mov eax, ecx`,
+    // `mov edx, 0`, `ret`; the reference loads `edx`, compares `edx, eax` and takes `jg`.
+    let (load_eax, clear_edx): (&[u8], &[u8]) = (&[0x8b, 0x44, 0x24, 0x04], &[0xba, 0, 0, 0, 0]);
+    let built: [&[u8]; 7] = [
+        load_eax,
+        &[0x8b, 0x4c, 0x24, 0x08],
+        &[0x3b, 0xc1],
+        &[0x7c, 0x02],
+        &[0x8b, 0xc1],
+        clear_edx,
+        &[RET],
+    ];
+    let reference: [&[u8]; 7] = [
+        load_eax,
+        &[0x8b, 0x54, 0x24, 0x08],
+        &[0x39, 0xc2],
+        &[0x7f, 0x02],
+        &[0x8b, 0xc2],
+        clear_edx,
+        &[RET],
+    ];
+
+    let chains = msvc_4x_chains(&built, &reference);
+
+    assert_eq!(
+        chains,
+        [[
+            "exchange",
+            "--symbol",
+            "_f",
+            "--at",
+            "2",
+            "rename",
+            "--symbol",
+            "_f",
+            "--map",
+            "1:ecx:edx,2:ecx:edx,4:ecx:edx"
+        ]]
+    );
+}

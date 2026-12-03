@@ -106,17 +106,21 @@ Given a move and an add that reads its result
 When the script proposes swapping them
 Then the proposal is refused with the checker's reason and nothing is applied
 
-## ADDON-10 `rbit.propose` Searches for Rewrites the Script Then Offers
+## ADDON-10 The Script Searches and the Host Only Describes and Certifies
 
-`rbit.propose(built, reference, symbol)` runs `reprobit_check`'s proposal search on two handles and returns the chains it finds, each a list of argument strings. It returns `nil` and the reason for a symbol an object lacks. A chain is only a candidate: the host still certifies each one (ADDON-8), and a chain of several rewrites is applied in order.
+The `rbit` global offers no proposal search, so `catalog/addons/msvc-4x/init.lua` finds its rewrite chains in Lua from `rbit.decode`, each handle's bytes and relocations, and trial rewrites through `rbit.rewrite`.
+
+Given the sandbox
+When a script reads `rbit.propose`
+Then it is `nil`
 
 Given a function whose two independent moves the reference holds in the other order
-When a script returns what `rbit.propose` gives
-Then the proposals hold the schedule that swaps them, and the host applies it
+When `init.lua` proposes
+Then its proposals hold the schedule that swaps them, and the host applies it
 
-Given a symbol neither object has
-When a script calls `rbit.propose`
-Then it gets `nil` and a reason
+Given a function that needs a mirrored compare and then a register rename to reach its reference
+When `init.lua` proposes
+Then it proposes that chain, and the host applies it to the reference's bytes
 
 ## ADDON-11 The `msvc-4x` Script Proposes What the `msvc-4x` Binary Did
 

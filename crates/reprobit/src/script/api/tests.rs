@@ -204,7 +204,7 @@ fn addon_6_no_path_or_io_reaches_file() {
 
     let value = script.call("probe", mips()).expect("probe runs");
 
-    assert_eq!(value["names"], json!(["decode", "propose", "rewrite"]));
+    assert_eq!(value["names"], json!(["decode", "rewrite"]));
     for name in ["opened", "required", "from_path", "rewritten", "listed"] {
         assert_eq!(value[name], json!(false), "{name} succeeded");
     }
@@ -252,52 +252,15 @@ fn addon_7_rewrite_refuses_with_checkers_reason() {
     assert_eq!(value["bytes"], json!([0xb8]));
 }
 
-/// `mov eax, 1; mov ecx, 2; ret`, and the same with the moves swapped.
-fn swapped() -> (Handle, Handle) {
-    (
-        coff("_f", &[0xb8, 1, 0, 0, 0, 0xb9, 2, 0, 0, 0, 0xc3], &[]),
-        coff("_f", &[0xb9, 2, 0, 0, 0, 0xb8, 1, 0, 0, 0, 0xc3], &[]),
-    )
-}
-
 #[test]
-fn addon_10_propose_returns_chains_search_finds() {
-    let (built, reference) = swapped();
+fn addon_10_rbit_has_no_propose() {
     let script = load(
-        "function probe(built, reference)
-           local chains, why = rbit.propose(built, reference, '_f')
-           return { why = why, chains = chains }
+        "function probe()
+           return { propose = type(rbit.propose), rewrite = type(rbit.rewrite) }
          end",
     );
 
-    let value = script
-        .call("probe", (built, reference))
-        .expect("probe runs");
+    let value = script.call("probe", ()).expect("probe runs");
 
-    assert_eq!(value["why"], json!(null));
-    assert_eq!(
-        value["chains"],
-        json!([["schedule", "--symbol", "_f", "--order", "1,0,2"]])
-    );
-}
-
-#[test]
-fn addon_10_propose_returns_nil_and_reason_for_missing_symbol() {
-    let (built, reference) = swapped();
-    let script = load(
-        "function probe(built, reference)
-           local chains, why = rbit.propose(built, reference, '_missing')
-           return { chains = chains, why = why }
-         end",
-    );
-
-    let value = script
-        .call("probe", (built, reference))
-        .expect("probe runs");
-
-    assert_eq!(value["chains"], json!(null));
-    assert!(
-        value["why"].as_str().is_some_and(|why| !why.is_empty()),
-        "{value}"
-    );
+    assert_eq!(value, json!({ "propose": "nil", "rewrite": "function" }));
 }
