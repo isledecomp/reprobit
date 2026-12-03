@@ -76,7 +76,7 @@ Then the call fails naming the set
 
 ## ADDON-6 No Path or `io` Reaches a File
 
-The global `rbit` holds only `decode`, `rewrite` and `propose`, and none takes a path; a script that passes one is refused.
+The global `rbit` holds only `decode` and `rewrite`, and neither takes a path; a script that passes one is refused.
 
 Given a script that tries `io.open`, `require`, and a path in place of a handle
 When it runs
