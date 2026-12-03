@@ -182,7 +182,7 @@ fn addon_15_hook_that_is_not_add_on_is_refused() {
     );
 }
 
-/// ADDON-15: `source` and `symbols` are not defined yet.
+/// ADDON-15: a `[hooks]` key no requirement defines is refused, naming it.
 #[test]
 fn addon_15_undefined_hook_key_is_refused() {
     let both = object(&[("_f", ZERO, None)]);
@@ -190,12 +190,13 @@ fn addon_15_undefined_hook_key_is_refused() {
     let text = project(&world);
     world.edit(
         "reprobit.toml",
-        &format!("{text}\n[hooks]\nsource = \"fake-addon\"\n"),
+        &format!("{text}\n[hooks]\nlink = [\"fake-addon\"]\n"),
     );
 
     let run = world.rbit(&["score"]);
 
     assert_eq!(run.code, 2, "{} {}", run.json, run.stderr);
+    assert!(error(&run).contains("link"), "{}", error(&run));
 }
 
 /// ADDON-16: a hook that errors fails the run, naming the add-on.
