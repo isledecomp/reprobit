@@ -144,6 +144,23 @@ fn flags_4_catalog_flags_are_candidates() {
     assert_eq!(succeeds(&run)["tried"], 2, "{}", run.json);
 }
 
+/// FLAGS-4: every decomp.me platform's members carry candidates, `gc_wii` and `msdos` included.
+#[test]
+fn flags_4_decompme_platforms_carry_candidates() {
+    let world = needs_o2();
+
+    for id in [
+        "decompme/gc_wii/mwcc_233_144",
+        "decompme/msdos/wcc10.5",
+        "decompme/win32/msvc6.0",
+    ] {
+        let run = world.rbit(&["tool", "info", id]);
+        let info = succeeds(&run);
+        let flags = info["entry"]["flags"].as_array().expect("flags list");
+        assert!(!flags.is_empty(), "{id} has no flags: {info}");
+    }
+}
+
 /// FLAGS-4: a compiler entry without `flags` leaves the sweep with removals only.
 #[test]
 fn flags_4_no_catalog_flags_means_no_candidates() {
