@@ -168,6 +168,13 @@
             "null"
           ]
         },
+        "variants": {
+          "description": "Add-ons whose `variants(source, symbol)` proposes rewritten source text for\n`rbit variants` to compile and score, in the order to try them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "verdict": {
           "description": "Add-ons whose `verdict(input)` may demote a function graded `exact` or `reloc`.",
           "type": "array",

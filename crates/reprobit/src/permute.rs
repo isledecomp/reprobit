@@ -116,7 +116,7 @@ pub(crate) fn permute(loaded: &Loaded, request: &Request<'_>) -> Result<Outcome>
 }
 
 /// The one C source the step compiles, as a `source/` input.
-fn source_of(step: &Step) -> Result<String> {
+pub(crate) fn source_of(step: &Step) -> Result<String> {
     ensure!(
         step.inputs.iter().all(|input| input.starts_with("source/")),
         "step {} reads earlier outputs; permute a compile step",

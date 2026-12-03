@@ -352,6 +352,70 @@ pub(super) fn permute(args: &PermuteArgs) -> Result<Outcome> {
     })
 }
 
+/// `rbit variants`'s arguments.
+#[derive(Debug, clap::Args)]
+pub(crate) struct VariantsArgs {
+    /// Project directory.
+    #[arg(default_value = ".")]
+    pub(super) dir: PathBuf,
+    /// The compile step whose source the add-on rewrites.
+    #[arg(long)]
+    step: String,
+    /// The function's symbol, such as _transform.
+    #[arg(long)]
+    symbol: String,
+    /// The reference object holding the original function; default the step's
+    /// reference-object.
+    #[arg(long)]
+    reference_object: Option<PathBuf>,
+    /// Most calls of the add-on's hook; each after the first rewrites the nearest variant so far.
+    #[arg(long, default_value_t = 3)]
+    rounds: usize,
+    #[command(flatten)]
+    limits: super::LimitArgs,
+}
+
+pub(super) fn variants(args: &VariantsArgs) -> Result<Outcome> {
+    let symbol = args.symbol.as_str();
+    let outcome = crate::variants::search(
+        &Loaded::open(&args.dir)?,
+        &crate::variants::Request {
+            step: &args.step,
+            symbol,
+            reference_object: args.reference_object.as_deref(),
+            rounds: args.rounds,
+            limits: args.limits.into(),
+        },
+    )?;
+    let text = match (&outcome.found, outcome.already_matches, outcome.stop) {
+        (_, true, _) => format!("{symbol} already matches; nothing to search"),
+        (Some(found), _, _) => format!(
+            "Variant {} rebuilds {symbol} to the reference after {} compiles; copy {} into the \
+             step's source, then run `rbit verify`",
+            found.name,
+            outcome.tried,
+            found.path.display()
+        ),
+        (None, false, stop) => format!(
+            "No variant matched {symbol} in {} compiles; {}",
+            outcome.tried,
+            match stop {
+                Some(Stop::Budget) => "the budget ran out; raise --limit",
+                Some(Stop::Stall) => "its best distance stopped falling; raise --stall",
+                Some(Stop::Timeout) => "it timed out; raise --timeout",
+                Some(Stop::Exhausted) => "the add-on has no variant left; raise --rounds",
+                Some(Stop::Gate | Stop::Memory | Stop::AddonBudget | Stop::AddonTimeout) | None =>
+                    "the search stopped without a match",
+            }
+        ),
+    };
+    Ok(Outcome {
+        ok: outcome.found.is_some() || outcome.already_matches,
+        json: serde_json::to_value(&outcome)?,
+        text,
+    })
+}
+
 /// `rbit permute-compile`'s arguments, as the permuter's `compile.sh` passes them.
 #[derive(Debug, clap::Args)]
 pub(crate) struct PermuteCompileArgs {

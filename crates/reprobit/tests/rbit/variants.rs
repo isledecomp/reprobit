@@ -93,7 +93,7 @@ fn search_1_unlisted_hook_add_on_is_refused() {
 
 /// SEARCH-1: without a variants hook the command says which table to fill.
 #[test]
-fn search_1_missing_hook_is_a_usage_error() {
+fn search_1_missing_hook_is_usage_error() {
     let world = variants_world("base\n", PLAIN_THEN_WINNER, false);
 
     let run = search(&world, &[]);
@@ -145,6 +145,7 @@ fn search_2_claimed_match_is_not_believed() {
 
     assert_eq!(run.code, 1, "{} {}", run.json, run.stderr);
     assert_eq!(run.json["found"], Value::Null, "{}", run.json);
+    assert_eq!(run.json["tried"], 2, "{}", run.json);
 }
 
 /// SEARCH-3: variants run in the add-on's order, a repeat of the base is not compiled,
@@ -213,7 +214,7 @@ fn search_4_one_round_ends_exhausted() {
 
 /// SEARCH-5: the compile budget stops the search with a typed stop.
 #[test]
-fn search_5_budget_stops_the_search() {
+fn search_5_budget_stops_search() {
     let world = variants_world(
         "base\n",
         r#"function variants(source, symbol)
@@ -231,7 +232,7 @@ fn search_5_budget_stops_the_search() {
 
 /// SEARCH-5: a variant the compiler rejects is a trial with an error, and the search goes on.
 #[test]
-fn search_5_rejected_variant_is_a_trial_with_error() {
+fn search_5_rejected_variant_is_trial_with_error() {
     let world = variants_world(
         "base\n",
         r#"function variants(source, symbol)

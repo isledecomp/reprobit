@@ -84,6 +84,10 @@ pub(crate) struct Hooks {
     /// in place of the built-in splat reader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) symbols: Option<String>,
+    /// Add-ons whose `variants(source, symbol)` proposes rewritten source text for
+    /// `rbit variants` to compile and score, in the order to try them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) variants: Vec<String>,
 }
 
 impl Hooks {
@@ -92,7 +96,8 @@ impl Hooks {
         let named = (self.verdict.iter().map(|id| ("verdict", id)))
             .chain(self.source.iter().map(|id| ("source", id)))
             .chain(self.score.iter().map(|id| ("score", id)))
-            .chain(self.symbols.iter().map(|id| ("symbols", id)));
+            .chain(self.symbols.iter().map(|id| ("symbols", id)))
+            .chain(self.variants.iter().map(|id| ("variants", id)));
         for (hook, id) in named {
             ensure!(
                 tools.contains(id),
@@ -107,6 +112,7 @@ impl Hooks {
             && self.source.is_empty()
             && self.score.is_none()
             && self.symbols.is_none()
+            && self.variants.is_empty()
     }
 }
 

@@ -133,6 +133,10 @@ pub(crate) enum Command {
     /// Run decomp-permuter on one function that is a near miss of its reference, within
     /// limits. Reports an output source only when it rebuilds to the reference bytes.
     Permute(project::PermuteArgs),
+    /// Compile source rewrites that a `[hooks] variants` add-on proposes in place of a step's
+    /// source, and report the first that makes one function match its reference object.
+    /// Reports the rewrite; saves nothing.
+    Variants(project::VariantsArgs),
     /// Compile a step with a candidate in place of its C source; `compile.sh` for the permuter.
     #[command(hide = true)]
     PermuteCompile(project::PermuteCompileArgs),
@@ -427,6 +431,7 @@ impl Command {
             | Self::Import { dir, .. } => Some(dir.clone()),
             Self::Flags(args) => Some(args.dir.clone()),
             Self::Permute(args) => Some(args.dir.clone()),
+            Self::Variants(args) => Some(args.dir.clone()),
             Self::Tool(ToolCommand::Install { .. } | ToolCommand::Run { .. }) => {
                 Some(PathBuf::from("."))
             }
@@ -493,6 +498,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
         }
         Command::Flags(args) => project::flags(&args),
         Command::Permute(args) => project::permute(&args),
+        Command::Variants(args) => project::variants(&args),
         Command::PermuteCompile(args) => project::permute_compile(&args),
         Command::Score {
             objects,

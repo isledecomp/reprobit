@@ -42,6 +42,7 @@ mod template;
 mod tidy;
 mod tools;
 mod ui;
+mod variants;
 mod verify;
 mod work;
 

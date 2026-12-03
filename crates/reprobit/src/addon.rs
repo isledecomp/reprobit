@@ -22,11 +22,13 @@ use crate::{digest, tools};
 mod lua;
 mod source;
 mod symbols;
+mod variants;
 mod verdict;
 
 pub(crate) use lua::Report;
 pub(crate) use source::Hooks as SourceHooks;
 pub(crate) use symbols::read_map;
+pub(crate) use variants::Proposer;
 pub(crate) use verdict::{Judge, Reference};
 
 /// The file an add-on's script must be.
