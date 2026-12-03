@@ -122,7 +122,7 @@ Given a `.deb` that holds only `debian-binary` and `control.tar.gz`
 When it is installed
 Then the install fails, naming `data.tar`
 
-## TOOLS-13 A macOS Installer Package Unpacks Its Payloads
+## TOOLS-13 A Mac Installer Package Unpacks Its Payloads
 
 A `url` fetch whose download is a macOS flat package (`.pkg`, a xar archive) unpacks the cpio archive in each `Payload` it holds, the component packages of a product archive included, whether the payload is gzip or pbzx compressed, with the same `strip` and path rules as a tar; files keep their execute bit, symlinks stay links, and a symlink that points outside the install fails the install and names the link.
 
