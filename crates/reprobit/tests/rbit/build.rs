@@ -350,6 +350,42 @@ fn build_10_no_container_outlives_step() {
     }
 }
 
+/// BUILD-26: a container whose pid is dead is removed before the first step;
+/// one whose pid is alive is not.
+#[test]
+fn build_26_dead_rbits_container_is_removed() {
+    let live = std::process::id();
+    let script = format!(
+        "case \"$1\" in ps) echo reprobit-999999-0; echo reprobit-{live}-0; echo other-1-0;; esac\nexit 0\n"
+    );
+    let (_, calls) = docker_build(20, &script);
+    assert!(
+        calls.iter().any(|call| call == "rm -f reprobit-999999-0"),
+        "{calls:?}"
+    );
+    for kept in [
+        format!("rm -f reprobit-{live}-0"),
+        "rm -f other-1-0".to_owned(),
+    ] {
+        assert!(!calls.contains(&kept), "{kept}: {calls:?}");
+    }
+    let ps = calls.iter().position(|c| c.starts_with("ps ")).expect("ps");
+    let first_run = calls
+        .iter()
+        .position(|c| c.starts_with("run "))
+        .expect("run");
+    assert!(ps < first_run, "{calls:?}");
+}
+
+/// BUILD-26: a sweep whose listing fails leaves the build unharmed.
+#[test]
+fn build_26_failed_listing_does_not_fail_build() {
+    let (run, calls) = docker_build(20, "case \"$1\" in ps) exit 1;; esac\nexit 0\n");
+    assert_eq!(run_names(&calls).len(), 1, "{calls:?}");
+    let error = run.json["error"].as_str().unwrap_or_default();
+    assert!(!error.contains("ps"), "{error}");
+}
+
 /// BUILD-9: only 125 and 137 can mean a vanished container; any other
 /// failure of the client is the step's own and is not retried, even if
 /// `inspect` would fail.

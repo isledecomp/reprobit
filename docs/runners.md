@@ -75,6 +75,12 @@ emulation: OrbStack and Docker Desktop provide it, and the first build pulls or 
 image. Building the Wine image may take `[toolchain] image-timeout` seconds, else
 `REPROBIT_IMAGE_TIMEOUT` seconds, else 600; past that it is stopped and the build fails.
 
+Each contained step runs in a container named `reprobit-<pid>-<n>`, which `rbit` removes when
+the step ends. A `rbit` killed mid-step cannot, so before a build's first contained step the
+next one lists the `reprobit-` containers and removes (`rm -f`) those whose pid is no longer a
+live process on this host. A container of a running `rbit` stays. The listing may take 15
+seconds, and a sweep that fails never fails the build.
+
 ## Wine and Wibo
 
 - **Wine**: `brew install --cask wine-stable` on macOS, or `apt install wine` on Linux.

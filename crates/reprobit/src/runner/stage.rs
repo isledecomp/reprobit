@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 
-use super::container::ensure_image;
+use super::container::{ensure_image, sweep_orphans};
 use super::prefix::{link, unlink};
 use super::{MOUNT, Mode};
 use crate::project::Paths;
@@ -164,12 +164,15 @@ impl Stage {
         }
         if let Mode::Docker {
             cli,
-            windows: true,
+            windows,
             image,
             ..
         } = &self.mode
         {
-            ensure_image(cli, *image)?;
+            if *windows {
+                ensure_image(cli, *image)?;
+            }
+            sweep_orphans(cli);
         }
         Ok(())
     }

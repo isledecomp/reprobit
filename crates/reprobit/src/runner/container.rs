@@ -238,6 +238,72 @@ pub(super) fn name() -> String {
     )
 }
 
+/// How long listing the containers may take before the sweep gives up.
+const SWEEP_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Removes the containers of `rbit` processes that no longer exist: those
+/// named `reprobit-<pid>-<n>` whose pid is not live on this host, which a
+/// killed `rbit` leaves behind. Best effort: a failed or stopped listing, or a
+/// removal that fails, leaves the build unaffected.
+pub(super) fn sweep_orphans(cli: &Path) {
+    let mut command = Command::new(cli);
+    command.args([
+        "ps",
+        "-a",
+        "--filter",
+        "name=^reprobit-",
+        "--format",
+        "{{.Names}}",
+    ]);
+    let Ok(Some(listed)) = child::run(command, None, SWEEP_TIMEOUT) else {
+        return;
+    };
+    if !listed.status.success() {
+        return;
+    }
+    for name in String::from_utf8_lossy(&listed.stdout).lines() {
+        if orphan_pid(name.trim()).is_some_and(|pid| !is_live(pid)) {
+            best_effort(Command::new(cli).args(["rm", "-f", name.trim()]));
+        }
+    }
+}
+
+/// The pid in a name made by [`name`], `reprobit-<pid>-<n>`; `None` for any
+/// other name, which the sweep leaves alone.
+fn orphan_pid(name: &str) -> Option<u32> {
+    let (pid, count) = name.strip_prefix("reprobit-")?.split_once('-')?;
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    (digits(pid) && digits(count)).then(|| pid.parse().ok())?
+}
+
+/// Whether a process with `pid` exists on this host, by `kill -0`, which sends
+/// no signal. The crate denies `unsafe`, so the POSIX utility probes. Only
+/// "No such process" counts as dead: a process of another user answers
+/// "Operation not permitted", and any other failure leaves the state unknown,
+/// so both count as live and the container stays.
+fn is_live(pid: u32) -> bool {
+    #[cfg(unix)]
+    {
+        let Ok(probe) = Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .output()
+        else {
+            return true;
+        };
+        probe.status.success()
+            || !String::from_utf8_lossy(&probe.stderr)
+                .to_ascii_lowercase()
+                .contains("no such process")
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        true
+    }
+}
+
 /// How long `docker info` may take before the daemon counts as unreachable.
 const DAEMON_TIMEOUT: Duration = Duration::from_secs(15);
 
