@@ -39,7 +39,7 @@ fn addon_2_the_sandbox_has_no_way_out() {
     }
 }
 
-#[cfg(not(reprobit_luau))]
+#[cfg(not(feature = "luau"))]
 fn bytecode() -> Vec<u8> {
     mlua::Lua::new()
         .load("x = 1")
@@ -48,7 +48,7 @@ fn bytecode() -> Vec<u8> {
         .dump(false)
 }
 
-#[cfg(reprobit_luau)]
+#[cfg(feature = "luau")]
 fn bytecode() -> Vec<u8> {
     mlua::chunk::Compiler::new()
         .compile("x = 1")

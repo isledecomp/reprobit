@@ -12,9 +12,13 @@ name = "rbit"
 path = "src/main.rs"
 
 [features]
-default = ["mcp"]
+default = ["mcp", "lua54"]
 # The stdio MCP server (`rbit mcp`); the CLI and skill work without it.
 mcp = []
+# The Lua the add-on host runs on. mlua links one Lua per build, so a build enables exactly
+# one: Lua 5.4 by default, or Luau with `--no-default-features --features mcp,luau`.
+lua54 = ["mlua/lua54"]
+luau = ["mlua/luau"]
 
 [lints]
 workspace = true
@@ -50,14 +54,8 @@ yaxpeax-arch = "0.3.3"
 sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["util", "bzip2", "ppmd"] }
 unrar = "0.5.8"
 
-# The Lua add-ons run on: Lua 5.4, or Luau with `RUSTFLAGS="--cfg reprobit_luau"`. mlua links
-# one Lua per build, so the choice is a cfg rather than a feature, which `--all-features`
-# would turn on beside Lua 5.4.
-[target.'cfg(not(reprobit_luau))'.dependencies]
-mlua = { version = "0.12.3", features = ["lua54", "vendored", "serialize"] }
-
-[target.'cfg(reprobit_luau)'.dependencies]
-mlua = { version = "0.12.3", features = ["luau", "vendored", "serialize"] }
+# The Lua the add-ons run on comes from the `lua54` or `luau` feature.
+mlua = { version = "0.12.3", features = ["vendored", "serialize"] }
 
 [dev-dependencies]
 object = { workspace = true, features = ["write"] }

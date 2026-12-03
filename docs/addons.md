@@ -129,9 +129,9 @@ script proposes just the same.
 
 ## Luau
 
-`rbit` builds the host on Lua 5.4. A build with `RUSTFLAGS="--cfg reprobit_luau"` runs it on
-Luau instead, and `just luau-test` tests that build; it is a cfg rather than a Cargo feature
-because the shared recipes build with `--all-features` and `mlua` links one Lua per build (see
+`rbit` builds the host on Lua 5.4, its default `lua54` feature. A build with
+`--no-default-features --features mcp,luau` runs it on Luau instead, and `just luau-test` tests
+that build. The two features exclude each other, as `mlua` links one Lua per build (see
 [Decisions](decisions.md)). Under Luau the instruction budget counts interrupts, meaning calls
 and loop turns, rather than VM instructions.
 

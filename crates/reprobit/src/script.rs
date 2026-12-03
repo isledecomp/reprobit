@@ -1,6 +1,6 @@
 //! The Lua host add-ons run in, as Blender's add-ons run in Python: Rust
 //! decodes, rebuilds and certifies, and a script only proposes. A script runs
-//! on Lua 5.4, or on Luau in a build with `--cfg reprobit_luau`, without `io`,
+//! on Lua 5.4, or on Luau in a build with the `luau` feature, without `io`,
 //! `os`, `debug`, `package`, file loaders, bytecode or coroutines, and each
 //! call stops on an instruction budget, a memory limit and a timeout.
 //!
@@ -82,7 +82,7 @@ impl From<mlua::Error> for Halt {
 }
 
 /// How many instructions pass between two checks of the limits.
-#[cfg(not(reprobit_luau))]
+#[cfg(not(feature = "luau"))]
 const STRIDE: u32 = 1000;
 
 /// A call's spending against its [`Limits`].
@@ -146,7 +146,7 @@ impl Script {
             used: Cell::new(0),
             stop: Cell::new(None),
         });
-        #[cfg(reprobit_luau)]
+        #[cfg(feature = "luau")]
         {
             let meter = Rc::clone(&meter);
             lua.set_interrupt(move |_| Ok(meter.tick(1)));
@@ -202,7 +202,7 @@ impl Script {
         self.meter.stop.set(None);
         self.lua.set_memory_limit(limits.memory)?;
         let thread = self.lua.create_thread(function)?;
-        #[cfg(not(reprobit_luau))]
+        #[cfg(not(feature = "luau"))]
         {
             let meter = Rc::clone(&self.meter);
             thread.set_hook(
