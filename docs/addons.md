@@ -258,6 +258,11 @@ attribute, skips blank lines and lines that start with `#` or `//`, and returns 
 built-in reader reads from the same file. A line outside that syntax fails the add-on, naming the
 line number. It is a worked example of the hook and the base to copy for a format of your own.
 
+[`catalog/addons/nm-symbols/init.lua`](../catalog/addons/nm-symbols/init.lua) shows that the hook
+takes a second format. It reads `nm` output, `ADDR T name` with a hex address, and returns the
+code symbols (types `T`, `t`, `W` and `w`) with no size, so each takes the length of the built
+function. Data and undefined symbols are skipped. The built-in reader refuses this listing.
+
 ## A Worked Example
 
 [`examples/addons/swap-moves/init.lua`](../examples/addons/swap-moves/init.lua) is a short

@@ -375,3 +375,19 @@ Then it fails, naming the add-on and the line number
 Given the catalog entry of `splat-symbols`
 When its pin is compared with the SHA-256 of `catalog/addons/splat-symbols/init.lua`
 Then they are equal
+
+## ADDON-33 The `nm-symbols` Catalog Add-on Reads an `nm` Listing
+
+The catalog add-on `nm-symbols` is a `symbols` hook for the output of `nm`: `ADDR T name`, with the address in hex and a one-letter type. It returns the symbols of type `T`, `t`, `W` and `w`, which are code, with the type as `kind` and no size, and skips every other line, such as data symbols and undefined ones. A project that names it scores correctly over a listing the built-in reader cannot read.
+
+Given an `nm` listing of three functions and a data symbol
+When `rbit score --json` runs with `nm-symbols` hooked
+Then the three functions grade as they do over the same addresses in splat syntax and the data symbol is not graded
+
+Given the same listing and no hook
+When `rbit score` runs
+Then it fails, naming the map file
+
+Given the catalog entry of `nm-symbols`
+When its pin is compared with the SHA-256 of `catalog/addons/nm-symbols/init.lua`
+Then they are equal

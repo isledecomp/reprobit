@@ -1022,6 +1022,21 @@ url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/t
 sha256 = "df204b710d3d024916d73e5f2c099cc37bc28b0514f0661553b98fd4fe824998"
 as = "template.toml"
 
+[tools."nm-symbols"]
+kind = "addon"
+summary = "Symbols hook for `nm` listings: reads `ADDR T name` code symbols, taking sizes from the built functions"
+version = "0.1.0"
+homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/addons/nm-symbols"
+license = "LGPL-3.0-only"
+tags = ["nm", "symbols"]
+entry = "init.lua"
+verify = { "init.lua" = "ccbb86345025e00f1ed1b86dbdf4da155a07df990e0c844114b8ce08866838ae" }
+
+[[tools."nm-symbols".get]]
+url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/addons/nm-symbols/init.lua"
+sha256 = "ccbb86345025e00f1ed1b86dbdf4da155a07df990e0c844114b8ce08866838ae"
+as = "init.lua"
+
 # PS2 SDK archives from https://archive.org/details/ps2_sdks, one `sdk` entry per file.
 # Each pin is the SHA-256 of the file as downloaded; size and SHA-1 matched archive.org.
 # The summaries come from the file names; the archives were not opened to check them.

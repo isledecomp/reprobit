@@ -273,6 +273,56 @@ fn addon_32_splat_symbols_refuses_line_without_equals() {
     );
 }
 
+/// The catalog add-on `nm-symbols`, as the repository ships it.
+const NM_SYMBOLS: &str = include_str!("../../../../catalog/addons/nm-symbols/init.lua");
+
+/// `nm` output over the functions of `linked_world`, with a data symbol and an undefined one.
+const NM_MAP: &str = "0000000000100000 T _exact\n\
+    0000000000100008 T _linked\n\
+    0000000000100010 t _off\n\
+    0000000000200000 D _data\n\
+    \x20                U _extern\n";
+
+/// ADDON-33: a project that names the add-on scores over a listing the built-in reader refuses.
+#[test]
+fn addon_33_nm_symbols_scores_listing_built_in_refuses() {
+    let world = symbols_world(NM_MAP, NM_SYMBOLS);
+
+    let run = world.rbit(&["score"]);
+
+    assert_eq!(run.code, 1, "{} {}", run.json, run.stderr);
+    assert_eq!(grade_of(&run, "_exact").as_deref(), Some("exact"));
+    assert_eq!(grade_of(&run, "_linked").as_deref(), Some("reloc"));
+    assert_eq!(grade_of(&run, "_off").as_deref(), Some("different"));
+    assert_eq!(grade_of(&run, "_data"), None);
+    assert_eq!(run.json["functions"], 3, "{}", run.json);
+}
+
+/// ADDON-33: the same listing without the hook is refused, naming the map file.
+#[test]
+fn addon_33_built_in_reader_refuses_nm_listing() {
+    let world = linked_world(NM_MAP, &linked_built());
+
+    let run = world.rbit(&["score"]);
+
+    assert_ne!(run.code, 0, "{} {}", run.json, run.stderr);
+    assert!(error(&run).contains("symbols.txt"), "{}", error(&run));
+}
+
+/// ADDON-33: the catalog pins the add-on's script.
+#[test]
+fn addon_33_catalog_pins_nm_symbols_script() {
+    let catalog = include_str!("../../../../catalog/tools.toml");
+    let sha = hex::encode(Sha256::digest(NM_SYMBOLS.as_bytes()));
+
+    let entry = catalog
+        .split("[tools.\"nm-symbols\"]")
+        .nth(1)
+        .expect("catalog entry");
+
+    assert!(entry.contains(&format!("\"init.lua\" = \"{sha}\"")));
+}
+
 /// ADDON-32: the catalog pins the add-on's script.
 #[test]
 fn addon_32_catalog_pins_splat_symbols_script() {
