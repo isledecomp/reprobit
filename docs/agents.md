@@ -43,8 +43,8 @@ what is left in `next`; `--split` runs the splitter under `--timeout`.
 `rbit` decodes instructions on every architecture `Isa::of` selects from an object: x86 (32-
 and 64-bit, and 16-bit from MS-DOS OMF objects), MIPS with the PS1 GTE, PS2 R5900 and PSP
 Allegrex, PowerPC (Gekko, Xenon, `AltiVec`), ARM, Thumb, AArch64 and SuperH. The N64 RSP is
-MIPS microcode that no object format marks, so it is reachable only from an add-on, which names
-it in `rbit.decode("rsp", bytes)`. An add-on re-encodes a decoded instruction on any of these
+MIPS microcode that no object format marks, so a step names it with `isa = "rsp"`, and an
+add-on names it in `rbit.decode("rsp", bytes)`. An add-on re-encodes a decoded instruction on any of these
 sets through `rbit.encode`, and writes bytes into a copy of a handle through `rbit.patch`; see
 [Add-ons](addons.md).
 

@@ -97,6 +97,16 @@ on MIPS the opcode of a relocated instruction is not compared). A function the m
 not graded, a splat line with no `size:` takes the built function's length, and a step with
 no built object grades nothing. A step names `reference-object` or the pair, not both.
 
+The object's header picks the decoder that `rbit score`, `claim`, `triage` and the permute
+gate read its instructions with. Code no header marks, such as N64 RSP microcode in a
+big-endian MIPS object, names its set on the step with one of the names `rbit.decode` takes:
+
+```toml
+isa = "rsp"
+```
+
+A project whose step names a set no decoder reads is refused when it loads.
+
 A project-wide score records each `exact` or `reloc` function in `reprobit.matched`, one
 `step<TAB>symbol` per line. A recorded function that no longer matches is marked
 `regressed`, and the summary counts them. A header edit or a neighbouring change breaks a
