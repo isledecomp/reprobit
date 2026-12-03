@@ -51,7 +51,7 @@ fn decompress(data: &[u8], method: &str, name: &str) -> Result<Vec<u8>, Error> {
                 .map_err(|error| failed(&error))?;
         }
         ".xz" => {
-            lzma_rs::xz_decompress(&mut &data[..], &mut out).map_err(|error| failed(&error))?
+            lzma_rs::xz_decompress(&mut &data[..], &mut out).map_err(|error| failed(&error))?;
         }
         ".zst" => {
             ruzstd::decoding::StreamingDecoder::new(data)

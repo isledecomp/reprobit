@@ -319,11 +319,11 @@ fn tools_13_a_macos_package_unpacks_its_payloads() {
     );
     #[cfg(unix)]
     {
+        use std::os::unix::fs::PermissionsExt as _;
         assert_eq!(
             fs::read_link(root.join("lib/libt.1.dylib")).expect("link"),
             Path::new("libt.dylib")
         );
-        use std::os::unix::fs::PermissionsExt as _;
         let mode = fs::metadata(root.join("bin/tool"))
             .expect("tool")
             .permissions()

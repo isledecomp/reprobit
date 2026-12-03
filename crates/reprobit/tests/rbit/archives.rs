@@ -1,5 +1,6 @@
 //! Tiny archives written in the test, one per format `rbit tool install` unpacks.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
 use std::path::Path;
@@ -199,20 +200,24 @@ pub(crate) fn xar(path: &Path, files: &[(&str, &[u8])]) {
         }
         for dir in &dirs[open.len()..] {
             id += 1;
-            toc.push_str(&format!(
+            write!(
+                toc,
                 "<file id=\"{id}\"><name>{dir}</name><type>directory</type>"
-            ));
+            )
+            .expect("toc");
             open.push(dir);
         }
         id += 1;
-        toc.push_str(&format!(
+        write!(
+            toc,
             "<file id=\"{id}\"><name>{}</name><type>file</type><data>\
              <length>{len}</length><offset>{offset}</offset><size>{len}</size>\
              <encoding style=\"application/octet-stream\"/></data></file>",
             leaf[0],
             len = bytes.len(),
             offset = heap.len(),
-        ));
+        )
+        .expect("toc");
         heap.extend(*bytes);
     }
     for _ in open {
