@@ -53,7 +53,7 @@ fn the_catalog_covers_the_architectures_and_roles_a_decompilation_needs() {
         .values()
         .filter_map(|tool| tool.get("kind").and_then(|kind| kind.as_str()))
         .collect();
-    for kind in ["compiler", "tool", "runtime", "addon"] {
+    for kind in ["compiler", "tool", "runtime", "addon", "sdk"] {
         assert!(kinds.contains(&kind), "no {kind}");
     }
     assert!(
@@ -163,4 +163,54 @@ fn addon_1_every_add_on_is_an_init_lua_pinned_by_sha_256() {
         );
     }
     assert!(found >= 1, "no add-on in the catalog");
+}
+
+/// TOOLS-10: every `sdk` entry is a pinned, proprietary archive from the archive.org item
+/// `ps2_sdks`, and there are 41 of them.
+#[test]
+fn tools_10_the_sdk_entries_are_pinned_archive_org_downloads() {
+    let catalog = catalog();
+    let mut found = 0;
+    for (id, tool) in tools(&catalog) {
+        if tool.get("kind").and_then(|kind| kind.as_str()) != Some("sdk") {
+            continue;
+        }
+        found += 1;
+        assert!(id.starts_with("ps2-sdk/"), "{id}: id");
+        for field in ["homepage", "version", "summary"] {
+            assert!(
+                tool.get(field)
+                    .and_then(|value| value.as_str())
+                    .is_some_and(|value| !value.is_empty()),
+                "{id}: {field}"
+            );
+        }
+        assert_eq!(
+            tool["license"].as_str(),
+            Some("proprietary"),
+            "{id}: license"
+        );
+        assert!(tool.get("bin").is_none(), "{id}: an sdk has no commands");
+        let gets = tool["get"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{id}: no get"));
+        assert!(!gets.is_empty(), "{id}: no get");
+        for get in gets {
+            let url = get["url"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{id}: no url"));
+            assert!(
+                url.starts_with("https://archive.org/download/ps2_sdks/"),
+                "{id}: {url}"
+            );
+            let sha = get["sha256"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{id}: no sha256"));
+            assert!(
+                sha.len() == 64 && sha.bytes().all(|byte| byte.is_ascii_hexdigit()),
+                "{id}: sha256 {sha}"
+            );
+        }
+    }
+    assert_eq!(found, 41, "sdk entries");
 }

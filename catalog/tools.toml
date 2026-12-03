@@ -815,6 +815,502 @@ url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/a
 sha256 = "4c1daab8d9b022e4863f32bb3454afb6ea8ec2fa65f446ed543312b0ca2d37ed"
 as = "init.lua"
 
+# PS2 SDK archives from https://archive.org/details/ps2_sdks, one `sdk` entry per file.
+# Each pin is the SHA-256 of the file as downloaded; size and SHA-1 matched archive.org.
+# The summaries come from the file names; the archives were not opened to check them.
+
+[tools."ps2-sdk/cd-dvd-rom-generator-1.20"]
+kind = "sdk"
+summary = "CD/DVD-ROM Generator 1.20"
+version = "1.20"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/cd-dvd-rom-generator-1.20".get]]
+url = "https://archive.org/download/ps2_sdks/CD_DVD-rom%20Generator%20ver1.20.zip"
+sha256 = "f49f16a29c12154b32414078af24a945e30ecaa1bcfe9e54c300c255fddfd394"
+
+[tools."ps2-sdk/cd-dvd-rom-generator-1.5"]
+kind = "sdk"
+summary = "CD/DVD-ROM Generator 1.5"
+version = "1.5"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/cd-dvd-rom-generator-1.5".get]]
+url = "https://archive.org/download/ps2_sdks/CD_DVD-rom%20Generator%20ver1.5.7z"
+sha256 = "5be8915aae5b3986d1e5017c0cf7c95c686afa17a3a0e341acc9950adffa86c0"
+
+[tools."ps2-sdk/cd-dvd-rom-generator-2.0"]
+kind = "sdk"
+summary = "CD/DVD-ROM Generator 2.0"
+version = "2.0"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/cd-dvd-rom-generator-2.0".get]]
+url = "https://archive.org/download/ps2_sdks/CD_DVD-rom%20Generator%20ver2.0.7z"
+sha256 = "73b4654c7d693e068e3e87a7858e37cd8c0c2b84cc9ee5a850f75c8751c2ec33"
+
+[tools."ps2-sdk/cdgen-1.50"]
+kind = "sdk"
+summary = "cdgen 1.50"
+version = "1.50"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/cdgen-1.50".get]]
+url = "https://archive.org/download/ps2_sdks/cdgen150.zip"
+sha256 = "37cd27865d3214045ff04c4e98990d7c0ffdc3579d5475648b1b98ebd5d12eea"
+
+[tools."ps2-sdk/codewarrior-1.5"]
+kind = "sdk"
+summary = "CodeWarrior for PS2 1.5"
+version = "1.5"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "codewarrior"]
+
+[[tools."ps2-sdk/codewarrior-1.5".get]]
+url = "https://archive.org/download/ps2_sdks/Codewarrior_1.5.rar"
+sha256 = "53b3a90918053733716a185c46e2b8701585e26069ccab6fbe03cfe9e33864c8"
+
+[tools."ps2-sdk/codewarrior-3"]
+kind = "sdk"
+summary = "CodeWarrior for PS2 3"
+version = "3"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "codewarrior"]
+
+[[tools."ps2-sdk/codewarrior-3".get]]
+url = "https://archive.org/download/ps2_sdks/Codewarrior_3.rar"
+sha256 = "f6f5c41b284e7cdc4c5b62a6b9e8e7b6eba2f0b37267ef4b9b2eb340c07db340"
+
+[tools."ps2-sdk/codewarrior-3.01"]
+kind = "sdk"
+summary = "CodeWarrior for PS2 3.01"
+version = "3.01"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "codewarrior"]
+
+[[tools."ps2-sdk/codewarrior-3.01".get]]
+url = "https://archive.org/download/ps2_sdks/CodeWarrior_for_PS2_3.01.zip"
+sha256 = "246738e6b1c6a42ba2e1657dd8c4ea8812ed729515242d9d0d9cf6c78897e552"
+
+[tools."ps2-sdk/codewarrior-3.03j"]
+kind = "sdk"
+summary = "CodeWarrior for PS2 release 3.03J"
+version = "3.03J"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "codewarrior"]
+
+[[tools."ps2-sdk/codewarrior-3.03j".get]]
+url = "https://archive.org/download/ps2_sdks/CodeWarrior_for_PS2_Release_3.03J.zip"
+sha256 = "187a948c9a72173bd2889b72a8d8331cb31be2793966f2db719ee1ab23c3dd8e"
+
+[tools."ps2-sdk/codewarrior-3.04-mptp1"]
+kind = "sdk"
+summary = "CodeWarrior for PS2 3.04 (MPTP1)"
+version = "3.04-mptp1"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "codewarrior"]
+
+[[tools."ps2-sdk/codewarrior-3.04-mptp1".get]]
+url = "https://archive.org/download/ps2_sdks/CodeWarrior_for_PS2_3.04_MPTP1.zip"
+sha256 = "e6c1a1426ea31614ded3a1246c2d085deeee644535cc4ca0a0005f351644dcf5"
+
+[tools."ps2-sdk/codewarrior-analysis-tool-1.0"]
+kind = "sdk"
+summary = "CodeWarrior Analysis Tool for PS2 1.0"
+version = "1.0"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "codewarrior"]
+
+[[tools."ps2-sdk/codewarrior-analysis-tool-1.0".get]]
+url = "https://archive.org/download/ps2_sdks/Codewarrior_Analysis_Tool_1.0.rar"
+sha256 = "7b349e3176ce271fb4e691ff1cee11bd55f7d73f0e67b3a44bc9ddd69500410a"
+
+[tools."ps2-sdk/codewarrior-analysis-tools-1.1.2"]
+kind = "sdk"
+summary = "CodeWarrior Analysis Tools for PS2 1.1.2"
+version = "1.1.2"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "codewarrior"]
+
+[[tools."ps2-sdk/codewarrior-analysis-tools-1.1.2".get]]
+url = "https://archive.org/download/ps2_sdks/CodeWarrior_Analysis_Tools_for_PS2_1.1.2.zip"
+sha256 = "1b8db2bd3ce8c6fee69f06aec28e1e328abc3ca43a385fb6dfd756367fabfe92"
+
+[tools."ps2-sdk/codewarrior-analysis-tools-2.0"]
+kind = "sdk"
+summary = "CodeWarrior Analysis Tools for PS2 2.0"
+version = "2.0"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "codewarrior"]
+
+[[tools."ps2-sdk/codewarrior-analysis-tools-2.0".get]]
+url = "https://archive.org/download/ps2_sdks/CodeWarrior_Analysis_Tools_for_PS2_2.0.zip"
+sha256 = "60e8a2967ca8434450b4d6eea7b7e5896a40afcf3e2d617c49bc86402512ff4b"
+
+[tools."ps2-sdk/codewarrior-comutil-1.0"]
+kind = "sdk"
+summary = "CodeWarrior ComUtil for PS2 1.0"
+version = "1.0"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "codewarrior"]
+
+[[tools."ps2-sdk/codewarrior-comutil-1.0".get]]
+url = "https://archive.org/download/ps2_sdks/CodeWarrior_ComUtil_for_PS2_1.0.zip"
+sha256 = "318d2944e6081ae29a30d0922d262cc8d15fd45320603feacc2dd2803006ac6c"
+
+[tools."ps2-sdk/cri-sdk-1.10-patch5"]
+kind = "sdk"
+summary = "CRI Middleware SDK 1.10, patch 5"
+version = "1.10-patch5"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "cri"]
+
+[[tools."ps2-sdk/cri-sdk-1.10-patch5".get]]
+url = "https://archive.org/download/ps2_sdks/CRI_SDK_1.10_patch5.zip"
+sha256 = "d73d2e5791903111f9f172730a435f1d4e9c4721e4cd73f95da85c9019a70615"
+
+[tools."ps2-sdk/dtl-s12000-runtime-library-1.0"]
+kind = "sdk"
+summary = "DTL-S12000 NextGen Playstation Runtime Library release 1.0"
+version = "1.0"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/dtl-s12000-runtime-library-1.0".get]]
+url = "https://archive.org/download/ps2_sdks/DTL-S12000%20NextGen_Playstation_Runtime_Library_Release_1.0.rar"
+sha256 = "56874ca2100166b4eca76d467b3f3371123f3d05560d2b000dbf55efbef2bbd4"
+
+[tools."ps2-sdk/dtl-s12010-runtime-library-2.0"]
+kind = "sdk"
+summary = "DTL-S12010 PS2 Runtime Library release 2.0"
+version = "2.0"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/dtl-s12010-runtime-library-2.0".get]]
+url = "https://archive.org/download/ps2_sdks/DTL-S12010%20PS2_Runtime_Library_Release_2.0.rar"
+sha256 = "a92bace7a5ab71c837abe93d3971683d38eb5d87c7f0c63580fc7d4679c1b008"
+
+[tools."ps2-sdk/dtl-s13010-tool-chain-2.0"]
+kind = "sdk"
+summary = "DTL-S13010 PS2 Tool Chain release 2.0"
+version = "2.0"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/dtl-s13010-tool-chain-2.0".get]]
+url = "https://archive.org/download/ps2_sdks/DTL-S13010%20PS2_Tool_Chain_Release_2.0.rar"
+sha256 = "e114cf0b7b291f7a89180b55fa2b05399dc5caaa180a04b4010b45d0858008d0"
+
+[tools."ps2-sdk/eb-s8220-tool-chain-0.5.0"]
+kind = "sdk"
+summary = "EB-S8220 NextGen Playstation EB Tool Chain release 0.5.0"
+version = "0.5.0"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/eb-s8220-tool-chain-0.5.0".get]]
+url = "https://archive.org/download/ps2_sdks/EB-S8220%20NextGen_Playstation_EB_Tool_Chain_Release_0.5.0.rar"
+sha256 = "40f0891c9276b1d002431a953e8a7cc0fc9b11281768ad260ce154883b1bdc49"
+
+[tools."ps2-sdk/ee-1.0.03"]
+kind = "sdk"
+summary = "ee001003_1 package"
+version = "1.0.03"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/ee-1.0.03".get]]
+url = "https://archive.org/download/ps2_sdks/ee001003_1.tgz"
+sha256 = "a2da037aa7cbac7e9250a2131026b0cf2475cd2ef6d676783c31d7c78297a116"
+
+[tools."ps2-sdk/iop-2.8.1"]
+kind = "sdk"
+summary = "iop281 package"
+version = "2.8.1"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/iop-2.8.1".get]]
+url = "https://archive.org/download/ps2_sdks/iop281.tgz"
+sha256 = "70a24e1354d07e6da9614d96576ed56e60d29c90352e0bd85d7a141707066af8"
+
+[tools."ps2-sdk/libdnas"]
+kind = "sdk"
+summary = "LibDNAS"
+version = "archive"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/libdnas".get]]
+url = "https://archive.org/download/ps2_sdks/LibDNAS.7z"
+sha256 = "50b3bc26fb7898a4f76479f4d730854529314006e7bb41d523da627e93c874b3"
+
+[tools."ps2-sdk/prodg-2.28.15"]
+kind = "sdk"
+summary = "ProDG for PS2 2.28.15 (file name ProDGTMforPS2v22815)"
+version = "2.28.15"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "sn"]
+
+[[tools."ps2-sdk/prodg-2.28.15".get]]
+url = "https://archive.org/download/ps2_sdks/ProDGTMforPS2v22815.zip"
+sha256 = "eb6ce33df842029535fe8196220b3b55ed2251d00ca8becd7709b1b66e1e6d32"
+
+[tools."ps2-sdk/qatool-3.04"]
+kind = "sdk"
+summary = "QA Tool 3.04 as a disc image"
+version = "3.04"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/qatool-3.04".get]]
+url = "https://archive.org/download/ps2_sdks/QATOOL304iso.zip"
+sha256 = "7db6ae20f767611e845b900af4077d0c4f5207910667a6dbd2e8456b0603ef57"
+
+[tools."ps2-sdk/runtime-library-2.0-dtl-s12010-fix"]
+kind = "sdk"
+summary = "PS2 Runtime Library 2.0 (DTL-S12010), the _fix variant of the archive"
+version = "2.0-fix"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/runtime-library-2.0-dtl-s12010-fix".get]]
+url = "https://archive.org/download/ps2_sdks/Runtime_Library_2.0_DTL-S12010_fix.7z"
+sha256 = "bf57c0f56a4131fd27b12ddd68436609183342e145eb69fac9d0f0446e5c08da"
+
+[tools."ps2-sdk/sce-rt"]
+kind = "sdk"
+summary = "SCE-RT"
+version = "archive"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/sce-rt".get]]
+url = "https://archive.org/download/ps2_sdks/SCE-RT.rar"
+sha256 = "75e768199899b4a3c1462ded6f02afeb40acd10457855eb9afad06b0dea85e3b"
+
+[tools."ps2-sdk/sn-ndk-1.02"]
+kind = "sdk"
+summary = "SN Systems NDK for PS2 1.02"
+version = "1.02"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "sn"]
+
+[[tools."ps2-sdk/sn-ndk-1.02".get]]
+url = "https://archive.org/download/ps2_sdks/SN%20Systems%20NDK%20for%20PS2%201.02.zip"
+sha256 = "f391e6f6f01b16f8153ca4214029cef43156575d1066889d2d9c85b57cdeb1ce"
+
+[tools."ps2-sdk/sn-prodg-2.0"]
+kind = "sdk"
+summary = "SN Systems ProDG for PS2 2.0"
+version = "2.0"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "sn"]
+
+[[tools."ps2-sdk/sn-prodg-2.0".get]]
+url = "https://archive.org/download/ps2_sdks/SN%20Systems%20ProDG_for_PS2_2.0.zip"
+sha256 = "aa0230f5c6c2336b739366735ec60d412e3a0cc1fa6bb5768e7f4c10443c97ae"
+
+[tools."ps2-sdk/sn-prodg-3.01"]
+kind = "sdk"
+summary = "SN Systems ProDG for PS2 3.01"
+version = "3.01"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "sn"]
+
+[[tools."ps2-sdk/sn-prodg-3.01".get]]
+url = "https://archive.org/download/ps2_sdks/SN%20Systems%20ProDG_for_PS2_3.01.zip"
+sha256 = "f5bff669975c122e9f948ec023826439622f810df2ac46a7780dccf7b1e48c77"
+
+[tools."ps2-sdk/sn-proview-0.6.7"]
+kind = "sdk"
+summary = "SN Systems ProView for PS2 0.6.7"
+version = "0.6.7"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk", "sn"]
+
+[[tools."ps2-sdk/sn-proview-0.6.7".get]]
+url = "https://archive.org/download/ps2_sdks/SN%20Systems%20ProView%20for%20PS2%200.6.7.zip"
+sha256 = "484595e532906eb870d103cc6df4b2fa092fb34e2ecacdab4dc0d863605853db"
+
+[tools."ps2-sdk/sound-artist-tool"]
+kind = "sdk"
+summary = "PS2 Sound Artist Tool"
+version = "archive"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/sound-artist-tool".get]]
+url = "https://archive.org/download/ps2_sdks/PS2%20Sound%20Artist%20Tool.rar"
+sha256 = "4d8439d33c2432fe34f69a0e4e2091ce65163bdd3989a4b939e79ff4940795a9"
+
+[tools."ps2-sdk/super-bender-boot-disc-2007-05-08"]
+kind = "sdk"
+summary = "Super Bender boot disc, 2007-05-08"
+version = "2007-05-08"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/super-bender-boot-disc-2007-05-08".get]]
+url = "https://archive.org/download/ps2_sdks/Super_Bender_Boot_Disc-2007-05-08.7z"
+sha256 = "7284bea07ecc1062d6a1c8821a82b7aa4bd274007e6ef38d3c3a45c2e3f2e9cb"
+
+[tools."ps2-sdk/tim2img"]
+kind = "sdk"
+summary = "tim2img"
+version = "archive"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/tim2img".get]]
+url = "https://archive.org/download/ps2_sdks/tim2img_e.zip"
+sha256 = "8961c50157ae66183a565a959e304a8016339d29a9f8340db4708cb83ab36b8d"
+
+[tools."ps2-sdk/tim2sample"]
+kind = "sdk"
+summary = "tim2sample"
+version = "archive"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/tim2sample".get]]
+url = "https://archive.org/download/ps2_sdks/tim2sample_e.zip"
+sha256 = "48e349b3e1e5c9cd554f7fb8e4d53e4b0d40e9b80d02dbbe38f07e51b5bff6e9"
+
+[tools."ps2-sdk/tim2v4b"]
+kind = "sdk"
+summary = "tim2v4b"
+version = "archive"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/tim2v4b".get]]
+url = "https://archive.org/download/ps2_sdks/tim2v4b_e.zip"
+sha256 = "285bce768a67f2683957f8776d78b63f13447761177d39281ef3601fb367da3f"
+
+[tools."ps2-sdk/tlib-250"]
+kind = "sdk"
+summary = "SCE Tool-Libs 2.50 (file name tlib_250)"
+version = "2.50"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/tlib-250".get]]
+url = "https://archive.org/download/ps2_sdks/tlib_250.tgz"
+sha256 = "0c1bd8345f94a75dab2bdd99fc17e54813a87dea4fdf639a8161d4b2f15c965f"
+
+[tools."ps2-sdk/tlib-251"]
+kind = "sdk"
+summary = "SCE Tool-Libs 2.51 (file name tlib_251)"
+version = "2.51"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/tlib-251".get]]
+url = "https://archive.org/download/ps2_sdks/tlib_251.tgz"
+sha256 = "5b63a4a4e75c991927929b24fa80be209595b50a20344f66f51b84b8241d9873"
+
+[tools."ps2-sdk/tlib-252"]
+kind = "sdk"
+summary = "SCE Tool-Libs 2.52 (file name tlib_252)"
+version = "2.52"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/tlib-252".get]]
+url = "https://archive.org/download/ps2_sdks/tlib_252.tgz"
+sha256 = "52a8b3575c33908e8ea944e5297c68f836f54ab580d7b5dca4a2fb45484c6968"
+
+[tools."ps2-sdk/tlib-253"]
+kind = "sdk"
+summary = "SCE Tool-Libs 2.53 (file name tlib_253)"
+version = "2.53"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/tlib-253".get]]
+url = "https://archive.org/download/ps2_sdks/tlib_253.tgz"
+sha256 = "df6b6d047b490acff0c4bfd939906d8d8f912931431cf6e4028f8c7e643435af"
+
+[tools."ps2-sdk/tlib-254"]
+kind = "sdk"
+summary = "SCE Tool-Libs 2.54 (file name tlib_254)"
+version = "2.54"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/tlib-254".get]]
+url = "https://archive.org/download/ps2_sdks/tlib_254.tgz"
+sha256 = "e02bd9b844dbe6f33845078c5bfb97b7e610f1937237f1155ba938e8b1e8f1cc"
+
+[tools."ps2-sdk/tlib-255"]
+kind = "sdk"
+summary = "SCE Tool-Libs 2.55 (file name tlib_255)"
+version = "2.55"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/tlib-255".get]]
+url = "https://archive.org/download/ps2_sdks/tlib_255.tgz"
+sha256 = "0e16d49b6ff2accd1a87c1299e3cd2635d7dd8f15cd22967fd607257c146ae7f"
+
+[tools."ps2-sdk/toolchain-2.0-dtl-s13010-fix"]
+kind = "sdk"
+summary = "PS2 Tool Chain 2.0 (DTL-S13010), the _fix variant of the archive"
+version = "2.0-fix"
+homepage = "https://archive.org/details/ps2_sdks"
+license = "proprietary"
+tags = ["ps2", "sdk"]
+
+[[tools."ps2-sdk/toolchain-2.0-dtl-s13010-fix".get]]
+url = "https://archive.org/download/ps2_sdks/Toolchain_2.0_DTL-S13010_fix.7z"
+sha256 = "49b823f711897d17cade32bae9fb06d13e1e95f9ed4efae1882a06d4aa51c9d4"
+
 # --- Collections -------------------------------------------------------------
 
 # Every compiler decomp.me serves, as tools named decompme/<platform>/<name>,
