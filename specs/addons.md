@@ -94,7 +94,7 @@ Given a move and an add that reads its result
 When a script reorders them
 Then it gets `nil` and a reason
 
-## ADDON-8 Lua Proposes and rbit Applies Only What the Checker Accepts
+## ADDON-8 Lua Proposes and `rbit` Applies Only What the Checker Accepts
 
 The in-process path calls a script's `propose(built, reference, symbol)`, which returns a list of argument lists. Each one is run through `reprobit_check::rewrite` on a fresh copy of the built object. An accepted proposal is applied; a refused one is reported with the checker's reason and never applied. A script that fails, or returns another shape, is an error.
 
@@ -118,7 +118,7 @@ Given a symbol neither object has
 When a script calls `rbit.propose`
 Then it gets `nil` and a reason
 
-## ADDON-11 The msvc-4x Script Proposes What the msvc-4x Binary Did
+## ADDON-11 The `msvc-4x` Script Proposes What the `msvc-4x` Binary Did
 
 The catalog's `msvc-4x` add-on is the script `catalog/addons/msvc-4x/init.lua`. On the objects the binary's tests build, its proposals equal the ones the binary printed before it was removed, recorded in `crates/reprobit/src/addon/lua/old_proposals.json`.
 
