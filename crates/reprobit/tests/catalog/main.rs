@@ -347,6 +347,51 @@ fn template_9_prodg_template_names_game_compiler_and_notes_library_compiler() {
     assert!(notes.contains("ee-gcc2.9-991111"), "NOTES.md");
 }
 
+/// TEMPLATE-12: the `ProDG` template compiles to assembly and assembles with `ps2eeas`, which
+/// keeps the `nop` after `mtc1` that the compiler package's own assembler drops.
+#[test]
+fn template_12_prodg_template_assembles_with_ps2eeas() {
+    const PACKAGE: &str = "decompme/ps2/ee-gcc2.95.2-273a";
+    let skeleton = skeleton("ps2-prodg-eegcc");
+    let listed = skeleton["toolchain"]["tools"]
+        .as_array()
+        .expect("toolchain.tools");
+    assert!(listed.iter().any(|tool| tool.as_str() == Some(PACKAGE)));
+    let steps = skeleton["step"].as_array().expect("steps");
+    let strings = |step: &toml::Value, key: &str| -> Vec<String> {
+        step[key]
+            .as_array()
+            .expect(key)
+            .iter()
+            .filter_map(|item| item.as_str().map(str::to_owned))
+            .collect()
+    };
+    let compile = strings(&steps[0], "args");
+    assert!(compile.iter().any(|arg| arg == "-S"), "{compile:?}");
+    assert!(compile.iter().any(|arg| arg == "-O2"), "{compile:?}");
+    assert!(!compile.iter().any(|arg| arg == "-c"), "{compile:?}");
+    let assembly = strings(&steps[0], "outputs");
+    assert!(
+        assembly
+            .iter()
+            .all(|out| Path::new(out).extension().is_some_and(|ext| ext == "s")),
+        "{assembly:?}"
+    );
+    let assemble = steps
+        .iter()
+        .find(|step| step["program"].as_str() == Some("decompme/ps2/ee-gcc2.95.2-273a:ps2eeas"))
+        .expect("a ps2eeas step");
+    let inputs = strings(assemble, "inputs");
+    for out in &assembly {
+        assert!(inputs.contains(&format!("build/{out}")), "{inputs:?}");
+    }
+    assert!(
+        strings(assemble, "outputs")
+            .iter()
+            .all(|out| Path::new(out).extension().is_some_and(|ext| ext == "o"))
+    );
+}
+
 /// TOOLS-10: every `sdk` entry is a pinned, proprietary archive from the archive.org item
 /// `ps2_sdks`, and there are 41 of them.
 #[test]

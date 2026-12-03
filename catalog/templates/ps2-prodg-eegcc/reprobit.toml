@@ -5,6 +5,8 @@
 
 [toolchain]
 compiler = "decompme/ps2/ee-gcc2.95.3-136"
+# SN's `ps2eeas`, which assembles the compiler's output below, ships in this package.
+tools = ["decompme/ps2/ee-gcc2.95.2-273a"]
 runner = "auto"
 
 # The SN packages are Win32 programs, so the compiler sees DOS paths.
@@ -27,11 +29,21 @@ double = 8
 "long long" = 8
 pointer = 4
 
-# One [[step]] per source; copy it and change the file names. rbit hands the compiler only
-# the files a step lists in `inputs`, so list each header the source reaches.
+# Two [[step]]s per source; copy the pair and change the file names. rbit hands the compiler only
+# the files a step lists in `inputs`, so list each header the source reaches. The first step
+# compiles to assembly; `ps2eeas` assembles it as SN's build does, which keeps a `nop` after
+# `mtc1` that the package's own assembler drops. Put `reference-binary` and
+# `reference-symbols` on the second step, the one that writes the object.
+[[step]]
+id = "cc.main"
+program = "ee-gcc"
+args = ["-O2", "-G0", "-ffunction-sections", "-fno-common", "-I${SOURCE}/include", "-I${SOURCE}/src", "-S", "-o", "${BUILD}/obj/main.s", "${SOURCE}/src/main.cpp"]
+inputs = ["source/src/main.cpp"]
+outputs = ["obj/main.s"]
+
 [[step]]
 id = "compile.main"
-program = "ee-gcc"
-args = ["-O2", "-G0", "-ffunction-sections", "-fno-common", "-I${SOURCE}/include", "-I${SOURCE}/src", "-c", "-o", "${BUILD}/obj/main.o", "${SOURCE}/src/main.cpp"]
-inputs = ["source/src/main.cpp"]
+program = "decompme/ps2/ee-gcc2.95.2-273a:ps2eeas"
+args = ["-G0", "-o", "${BUILD}/obj/main.o", "${BUILD}/obj/main.s"]
+inputs = ["build/obj/main.s"]
 outputs = ["obj/main.o"]

@@ -105,3 +105,13 @@ The `splat-compiler` of `ps2-mwccps2-cpp` is `MWCCPS2`, which splat defines in `
 Given the shipped `ps2-mwccps2-cpp` template and the PS2 ELF
 When `rbit onboard --template` runs
 Then `splat.yaml` sets `compiler: MWCCPS2` under `options`
+
+## TEMPLATE-12 The `ps2-prodg-eegcc` Template Assembles With `ps2eeas`
+
+`ps2-prodg-eegcc` compiles each source to assembly with `-S` and assembles it with SN's `ps2eeas` from `decompme/ps2/ee-gcc2.95.2-273a`, as OpenGodHand's `tools/eecc.py` does for SN packages, because `ps2eeas` keeps a `nop` after `mtc1` as the game does and the compiler package's own assembler does not. The package is listed in `toolchain.tools`, and the assembling step reads the first step's output as a `build/` input and writes the object.
+
+Given the shipped `ps2-prodg-eegcc` template
+When its `reprobit.toml` is read
+Then `toolchain.tools` lists `decompme/ps2/ee-gcc2.95.2-273a`
+And the first `[[step]]` has `-S` and `-O2` in its `args` and no `-c`, and outputs a `.s` file
+And a later step has `program = "decompme/ps2/ee-gcc2.95.2-273a:ps2eeas"`, reads that `.s` file as a `build/` input, and outputs an object
