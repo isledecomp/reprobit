@@ -292,7 +292,7 @@ as = "wibo"
 
 # --- Diffing, splitting, and project tools -----------------------------------
 
-# The release the root `lean-toolchain` pins for `proofs/` (PROOF-1), so `rbit tool run lean:lake`
+# The release the root `lean-toolchain` pins for `proofs/`, so `rbit tool run lean:lake`
 # checks the proofs with the same Lean as `just lean::verify`.
 [tools.lean]
 kind = "tool"

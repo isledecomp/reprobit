@@ -21,7 +21,7 @@ use crate::limits::Limits;
 pub(crate) const ATTEMPTS: usize = 25;
 
 /// Attempts in a row that may fail to lower a function's best distance before it stops,
-/// as `fnscore.py` stops (MATCH-2).
+/// as `fnscore.py` stops.
 pub(crate) const STALL: usize = 8;
 
 /// Seconds a claim holds before another worker may take the function.
