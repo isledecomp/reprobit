@@ -115,6 +115,9 @@ each.
 | `--accept` on `grind` and `flags`, and `permute`'s gate and found-recheck, grade through the verdict hooks (`Judge`), so a demoted function is never kept as matched; `grind`'s own register-and-rewrite check is not re-graded by the hooks | ADDON-23 `addon_23_accept_refuses_change_demoted_by_verdict_hook`, red before the change |
 | `permute` keeps the permuter's own scores for its limits; the score hook would need a recompile per permuter output | ADDON-19 text; `addon_19_flags_trial_distance_is_score` covers the commands that do compile per trial |
 | `handle:data(symbol)` is a compiler-neutral accessor (bytes, size, inner relocations of a sized non-code symbol; `nil` and a reason for code, `.bss`, unsized or missing), and `mips-elf-verdict` compares file-local data through it, falling back to symbol size when either side is not data | ADDON-24 and ADDON-18 data tests; break-once on the Lua bytes check and on the extent each failed one |
+| `[hooks] symbols` names one add-on, not a list, since two readers of one map have no merge rule; the built-in splat reader stays the default, and the add-on replaces it everywhere through `cli::score::symbol_map` (score, work, tidy) | ADDON-30 tests in `tests/rbit/symbols.rs` |
+| The engine validates a `symbols` result before using any of it: addresses and sizes must be Lua integers (a float or a numeric string is refused, so an add-on parses explicitly); one name at one address twice is one symbol, at two addresses it is refused; `kind` is checked as a string but not kept until a consumer needs it; a missing `size` takes the built function's length | ADDON-31 tests; break-once on the duplicate-address comparison failed two of them |
+| Splat parsing also ships as the `splat-symbols` add-on, and `nm-symbols` reads an `ADDR T name` listing the built-in reader refuses (code types `T t W w` only), as evidence the hook carries other formats | ADDON-32 parity tests against the built-in reader; ADDON-33 `addon_33_built_in_reader_refuses_nm_listing` and the nm score test |
 
 ## Kernel Re-tests on HEAD
 
@@ -155,7 +158,7 @@ parsed. A fact that picks one compiler's or one console's behaviour moves.
 | MSVC-era class naming in the prelude generator | `project/prelude.rs:40-43` | Stays: a naming choice that keeps earlier findings valid, not a compiler behaviour |
 | Wine runner image `reprobit-wine:2` | `runner.rs`, `runner/container.rs`, `runner/prefix.rs` | Stays: a runner runs a Windows program on any host, whatever the compiler |
 | i386 register renames, CodeView and DWARF rewrites, PE and OMF readers, MIPS relocation masks, the instruction-set table, console image formats | `rewrite.rs:33-50`, `rewrite/codeview.rs`, `rewrite/dwarf.rs`, `binary/normalize.rs`, `binary/omf.rs`, `binary/function.rs:52-72`, `decode.rs:11-42,117-143`, `scan/format.rs` | Stay: format facts |
-| splat symbol-map parsing | `score/carve.rs` | Stays as the default reader; a `symbols` hook add-on replaces it for other formats |
+| splat symbol-map parsing | `score/carve.rs` | Stays as the default reader; the `[hooks] symbols` add-on replaces it for other formats (ADDON-30..33: `splat-symbols`, `nm-symbols`) |
 
 ## AoZ Tools and Their `rbit` Equivalents
 
