@@ -108,6 +108,7 @@ fn candidates_with_stems(stems: &str) -> Value {
         .clone()
 }
 
+/// SCAN-11: a catalog stem lets a compiler named for its family match a differently spelled id.
 #[test]
 fn scan_11_catalog_stem_lets_compiler_name_match_family() {
     let listed = |candidates: &Value| {
