@@ -149,6 +149,7 @@ fn onboard_1_existing_project_is_left_alone() {
 }
 
 #[test]
+/// ONBOARD-2.
 fn onboard_2_context_declares_each_symbol_with_c_name() {
     let (world, _) = onboard("game.elf", &ps2_elf());
 
@@ -244,6 +245,7 @@ fn split(tail: &str, extra: &[&str]) -> (World, super::Run) {
 }
 
 #[test]
+/// ONBOARD-4.
 fn onboard_4_split_runs_catalog_splitter_in_project() {
     let (world, run) = split("exit 0", &[]);
 
@@ -255,6 +257,7 @@ fn onboard_4_split_runs_catalog_splitter_in_project() {
 }
 
 #[test]
+/// ONBOARD-4.
 fn onboard_4_failed_split_fails_and_keeps_skeleton() {
     let (world, run) = split(if cfg!(windows) { "exit /b 3" } else { "exit 3" }, &[]);
 
@@ -264,6 +267,7 @@ fn onboard_4_failed_split_fails_and_keeps_skeleton() {
 }
 
 #[test]
+/// ONBOARD-4.
 fn onboard_4_split_past_timeout_is_stopped() {
     let wait = if cfg!(windows) {
         "ping -n 30 127.0.0.1 >nul"

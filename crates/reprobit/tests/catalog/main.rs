@@ -106,6 +106,7 @@ fn no_catalog_entry_needs_purchase_or_account() {
 }
 
 #[test]
+/// PROOF-1.
 fn proof_1_catalog_lean_is_release_lean_toolchain_pins() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let pin = fs::read_to_string(root.join("lean-toolchain")).expect("lean-toolchain");

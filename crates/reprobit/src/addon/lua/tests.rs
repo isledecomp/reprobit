@@ -22,6 +22,7 @@ fn msvc_4x() -> Script {
 }
 
 #[test]
+/// ADDON-11.
 fn addon_11_init_lua_proposes_what_binary_proposed() {
     let script = msvc_4x();
     let recorded = recorded();
@@ -131,6 +132,7 @@ fn addon_8_proposal_that_breaks_dependence_is_refused_with_checkers_reason() {
 }
 
 #[test]
+/// ADDON-9.
 fn addon_9_script_that_claims_equivalence_does_not_make_pair_equivalent() {
     let built = object(&[&MOV_EAX_1, &[RET]]);
     let reference = object(&[&MOV_EAX_2, &[RET]]);
@@ -151,6 +153,7 @@ fn addon_9_script_that_claims_equivalence_does_not_make_pair_equivalent() {
 }
 
 #[test]
+/// ADDON-9.
 fn addon_9_extra_fields_on_proposal_neither_apply_it_nor_excuse_it() {
     let claims = ", equivalent = true, matched = true, grade = 100";
     let built = object(&[&MOV_EAX_1, &ADD_EAX_2, &[RET]]);
@@ -165,6 +168,7 @@ fn addon_9_extra_fields_on_proposal_neither_apply_it_nor_excuse_it() {
 }
 
 #[test]
+/// ADDON-9.
 fn addon_9_pair_validator_accepts_is_equivalent_whatever_script_returns() {
     let built = object(&[&MOV_EAX_1, &MOV_ECX_2, &[RET]]);
     let reference = built.clone();
@@ -213,6 +217,7 @@ fn msvc_4x_chains(built: &[&[u8]], reference: &[&[u8]]) -> Vec<Vec<String>> {
 }
 
 #[test]
+/// ADDON-10.
 fn addon_10_init_lua_proposes_swapping_independent_moves() {
     let chains = msvc_4x_chains(
         &[&MOV_EAX_1, &MOV_ECX_2, &[RET]],
@@ -223,6 +228,7 @@ fn addon_10_init_lua_proposes_swapping_independent_moves() {
 }
 
 #[test]
+/// ADDON-10.
 fn addon_10_init_lua_chains_mirrored_compare_and_rename() {
     // `mov eax, [esp+4]`, `mov ecx, [esp+8]`, `cmp eax, ecx`, `jl +2`, `mov eax, ecx`,
     // `mov edx, 0`, `ret`; the reference loads `edx`, compares `edx, eax` and takes `jg`.

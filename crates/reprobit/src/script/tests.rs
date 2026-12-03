@@ -19,6 +19,7 @@ fn addon_1_script_returns_proposals_as_json() {
 }
 
 #[test]
+/// ADDON-2.
 fn addon_2_sandbox_has_no_way_out() {
     let script = load(
         "function probe()
@@ -56,6 +57,7 @@ fn bytecode() -> Vec<u8> {
 }
 
 #[test]
+/// ADDON-2.
 fn addon_2_precompiled_chunk_is_refused() {
     let chunk = bytecode();
 

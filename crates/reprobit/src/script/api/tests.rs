@@ -35,6 +35,7 @@ fn calling() -> Handle {
 }
 
 #[test]
+/// ADDON-4.
 fn addon_4_mips_function_decodes_to_ops() {
     let script = load(
         "function probe(h)
@@ -64,6 +65,7 @@ fn addon_4_mips_function_decodes_to_ops() {
 }
 
 #[test]
+/// ADDON-5.
 fn addon_5_immediate_is_first_immediate_operand() {
     let script = load(
         "function probe(h)
@@ -79,6 +81,7 @@ fn addon_5_immediate_is_first_immediate_operand() {
 }
 
 #[test]
+/// ADDON-4.
 fn addon_4_x86_function_lists_relocations() {
     let script = load(
         "function probe(h)
@@ -112,6 +115,7 @@ const X86_64_PLT32: u32 = 4;
 const MIPS_26: u32 = 4;
 
 #[test]
+/// ADDON-17.
 fn addon_17_rela_relocation_carries_explicit_addend() {
     let object = fixtures::elf_relocated(
         Architecture::X86_64,
@@ -131,6 +135,7 @@ fn addon_17_rela_relocation_carries_explicit_addend() {
 }
 
 #[test]
+/// ADDON-17.
 fn addon_17_rel_relocation_has_no_addend() {
     let object = fixtures::elf_relocated(
         Architecture::Mips,
@@ -151,6 +156,7 @@ fn addon_17_rel_relocation_has_no_addend() {
 }
 
 #[test]
+/// ADDON-4.
 fn addon_4_symbols_sections_and_function_bytes_are_listed() {
     let script = load(
         "function probe(h)
@@ -177,6 +183,7 @@ fn addon_4_symbols_sections_and_function_bytes_are_listed() {
 }
 
 #[test]
+/// ADDON-5.
 fn addon_5_x86_instruction_carries_what_proposer_needs() {
     let script = load(
         "function probe(h)
@@ -209,6 +216,7 @@ fn addon_5_x86_instruction_carries_what_proposer_needs() {
 }
 
 #[test]
+/// ADDON-5.
 fn addon_5_each_instruction_set_decodes_by_name() {
     let script = load(
         "function probe()
@@ -235,6 +243,7 @@ fn addon_5_each_instruction_set_decodes_by_name() {
 }
 
 #[test]
+/// ADDON-5.
 fn addon_5_unknown_instruction_set_is_error() {
     let script = load("function probe() return rbit.decode('z80', 'x') end");
 
@@ -244,6 +253,7 @@ fn addon_5_unknown_instruction_set_is_error() {
 }
 
 #[test]
+/// ADDON-6.
 fn addon_6_no_path_or_io_reaches_file() {
     let script = load(
         "function probe(h)
@@ -274,6 +284,7 @@ fn addon_6_no_path_or_io_reaches_file() {
 }
 
 #[test]
+/// ADDON-7.
 fn addon_7_rewrite_returns_new_handle_and_leaves_old_one() {
     // mov eax, 1; mov ecx, 2; ret: the two moves are independent.
     let handle = coff("_f", &[0xb8, 1, 0, 0, 0, 0xb9, 2, 0, 0, 0, 0xc3], &[]);
@@ -293,6 +304,7 @@ fn addon_7_rewrite_returns_new_handle_and_leaves_old_one() {
 }
 
 #[test]
+/// ADDON-7.
 fn addon_7_rewrite_refuses_with_checkers_reason() {
     // mov eax, 1; add eax, 2; ret: the add reads the move's result.
     let handle = coff("_f", &[0xb8, 1, 0, 0, 0, 0x83, 0xc0, 2, 0xc3], &[]);
@@ -314,6 +326,7 @@ fn addon_7_rewrite_refuses_with_checkers_reason() {
 }
 
 #[test]
+/// ADDON-10.
 fn addon_10_rbit_has_no_propose() {
     let script = load(
         "function probe()
@@ -327,6 +340,7 @@ fn addon_10_rbit_has_no_propose() {
 }
 
 #[test]
+/// ADDON-13.
 fn addon_13_patch_writes_copy() {
     let script = load(
         "function probe(h)
@@ -344,6 +358,7 @@ fn addon_13_patch_writes_copy() {
 }
 
 #[test]
+/// ADDON-13.
 fn addon_13_patch_refuses_relocated_field_and_past_end() {
     let script = load(
         "function probe(h)
@@ -397,6 +412,7 @@ const ENCODINGS: [(&str, &str, &str); 16] = [
 ];
 
 #[test]
+/// ADDON-14.
 fn addon_14_encode_matches_each_sets_assembler() {
     let script = load(
         "local function bytes(hex)
@@ -422,6 +438,7 @@ fn addon_14_encode_matches_each_sets_assembler() {
 }
 
 #[test]
+/// ADDON-14.
 fn addon_14_encode_refuses_immediate_form_cannot_hold() {
     let script = load(
         "function probe()

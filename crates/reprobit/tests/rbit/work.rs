@@ -87,6 +87,7 @@ fn work_1_claim_carries_function_context() {
 }
 
 #[test]
+/// WORK-2.
 fn work_2_parallel_claims_never_collide() {
     let world = unit_world(
         &object(&[("_a", ONE, None), ("_b", TWO, None), ("_c", ZERO, None)]),
@@ -115,6 +116,7 @@ fn work_2_parallel_claims_never_collide() {
 }
 
 #[test]
+/// WORK-3.
 fn work_3_submission_gets_typed_verdict() {
     let world = built_world();
     let held = claim(&world, &["--name", "_near"]);
@@ -143,6 +145,7 @@ fn work_3_submission_gets_typed_verdict() {
 }
 
 #[test]
+/// WORK-3.
 fn work_3_missing_function_and_closed_claim() {
     let world = built_world();
     let held = claim(&world, &["--name", "_near"]);
@@ -164,6 +167,7 @@ fn work_3_missing_function_and_closed_claim() {
 }
 
 #[test]
+/// WORK-4.
 fn work_4_spent_budget_stops() {
     let world = built_world();
     let line = json!({"unit": "compile.main", "name": "_near"});
@@ -182,6 +186,7 @@ fn work_4_spent_budget_stops() {
 }
 
 #[test]
+/// WORK-4.
 fn work_4_expired_claim_stops() {
     let world = built_world();
     let held = claim(&world, &["--name", "_near", "--timeout", "0"]);
@@ -197,6 +202,7 @@ fn work_4_expired_claim_stops() {
 }
 
 #[test]
+/// WORK-4.
 fn work_4_stalled_function_stops() {
     let world = built_world();
     let at = |distance: u64| json!({"unit": "compile.main", "name": "_near", "distance": distance});
@@ -216,6 +222,7 @@ fn work_4_stalled_function_stops() {
 }
 
 #[test]
+/// WORK-4.
 fn work_4_seven_stalled_attempts_go_on() {
     let world = built_world();
     let at = |distance: u64| json!({"unit": "compile.main", "name": "_near", "distance": distance});
@@ -234,6 +241,7 @@ fn work_4_seven_stalled_attempts_go_on() {
 }
 
 #[test]
+/// WORK-5.
 fn work_5_repeated_source_is_not_rebuilt() {
     let world = built_world();
     let held = claim(&world, &["--name", "_near"]);
@@ -247,6 +255,7 @@ fn work_5_repeated_source_is_not_rebuilt() {
 }
 
 #[test]
+/// WORK-6.
 fn work_6_loop_runs_over_mcp() {
     let world = built_world();
     let dir = world.project().to_string_lossy().into_owned();
@@ -288,6 +297,7 @@ fn falling(count: u64) -> Vec<Value> {
 }
 
 #[test]
+/// WORK-7.
 fn work_7_stop_after_near_miss_routes_to_permuter() {
     let world = built_world();
     log(&world, &falling(24));
@@ -309,6 +319,7 @@ fn work_7_stop_after_near_miss_routes_to_permuter() {
 }
 
 #[test]
+/// WORK-7.
 fn work_7_stop_far_from_reference_escalates() {
     let world = built_world();
     let at = |distance: u64| json!({"unit": "compile.main", "name": "_near", "verdict": "different", "distance": distance});
@@ -328,6 +339,7 @@ fn work_7_stop_far_from_reference_escalates() {
 }
 
 #[test]
+/// WORK-8.
 fn work_8_lead_raises_attempt_budget() {
     let world = built_world();
     log(&world, &falling(25));
@@ -347,6 +359,7 @@ fn work_8_lead_raises_attempt_budget() {
 }
 
 #[test]
+/// WORK-8.
 fn work_8_lead_raises_stall_limit() {
     let world = built_world();
     let at = |distance: u64| json!({"unit": "compile.main", "name": "_near", "distance": distance});

@@ -79,6 +79,7 @@ fn triage_1_lists_twins_then_near_misses_then_rest() {
 }
 
 #[test]
+/// TRIAGE-2.
 fn triage_2_each_function_carries_budget_left() {
     let world = built_world();
     attempts(&world, &[("_near", 3), ("_far", 25)]);
@@ -101,6 +102,7 @@ fn triage_2_each_function_carries_budget_left() {
 }
 
 #[test]
+/// TRIAGE-3.
 fn triage_3_writes_no_record_of_matches() {
     let world = built_world();
 

@@ -503,6 +503,7 @@ fn near_pair(target: &Target) -> (Vec<u8>, Vec<u8>) {
 }
 
 #[test]
+/// DECODE-4.
 fn decode_4_triage_counts_near_miss_on_every_architecture() {
     for target in &TARGETS {
         let (reference, built) = near_pair(target);
