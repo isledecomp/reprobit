@@ -80,7 +80,7 @@ Then each exits 2 and the error contains `sdk`
 When an `sdk` entry has `bin = { tool = "bin/tool" }` and `rbit tool install` runs
 Then it exits 2 and the error contains `sdk`
 
-## TOOLS-9 A rar or 7z Archive Unpacks
+## TOOLS-9 A RAR or 7z Archive Unpacks
 
 A `url` fetch unpacks a RAR (version 4 or 5) or a 7z archive by content, with the same `strip` and path rules as a zip: an entry that climbs out of the install with `..` or starts at a root is unpacked inside the install and never outside it.
 
