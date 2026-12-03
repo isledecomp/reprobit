@@ -6,7 +6,7 @@
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Child, Stdio};
 use std::thread;
 use std::time::Duration;
 
@@ -222,7 +222,11 @@ fn run(dir: &Path, limits: Limits) -> Result<(Stop, usize)> {
     let installed = tools::install(&catalog, "decomp-permuter")?;
     let program = tools::command(&installed, Some("permuter"))?;
     let log = File::create(dir.join("permuter.log"))?;
-    let mut child = tools::launch(&program)
+    let mut command = tools::launch(&program);
+    // Its own process group, so a stop reaches the compiles it started too.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut child = command
         .arg(dir)
         .args(["--stop-on-zero", "--best-only", "--quiet"])
         .stdin(Stdio::null())
@@ -249,12 +253,34 @@ fn run(dir: &Path, limits: Limits) -> Result<(Stop, usize)> {
             return Ok((Stop::Exhausted, tried));
         }
         if let Some(stop) = meter.limit() {
-            child.kill()?;
-            child.wait()?;
+            end(&mut child)?;
             return Ok((stop, attempts(dir)));
         }
         thread::sleep(POLL);
     }
+}
+
+/// Kills the permuter and every process in its group, so no compile it started
+/// writes to its directory after this returns, and reaps it.
+fn end(child: &mut Child) -> Result<()> {
+    #[cfg(unix)]
+    {
+        // The unreaped leader keeps the group id valid; `std` has no `killpg`
+        // and the crate denies `unsafe`, so the POSIX `kill` utility sends it.
+        let status = std::process::Command::new("kill")
+            .args(["-KILL", "--", &format!("-{}", child.id())])
+            .stdin(Stdio::null())
+            .status()
+            .context("cannot run kill")?;
+        ensure!(
+            status.success(),
+            "kill exited with {status} stopping the permuter"
+        );
+    }
+    #[cfg(not(unix))]
+    child.kill()?;
+    child.wait()?;
+    Ok(())
 }
 
 /// Compiles started so far: `compile.sh` appends one byte per compile.

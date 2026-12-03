@@ -1,7 +1,8 @@
 //! `rbit permute`: decomp-permuter behind a near-miss gate. The fake permuter
 //! compiles `base.c` through the `compile.sh` rbit writes until it is stopped,
 //! or, with `PERMUTER_WINS` set, writes that file as a zero-score output after
-//! two compiles.
+//! two compiles. With `PERMUTER_LATE` set it first starts a background job that
+//! appends to `late` in its directory for ten seconds.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -12,7 +13,7 @@ use sha2::{Digest, Sha256};
 use super::rewrite::{SAVES_EDI_FIRST, SAVES_ESI_FIRST, coff_function};
 use super::{Run, World, succeeds};
 
-const PERMUTER: &[u8] = b"#!/bin/sh\nd=$1\nn=0\nwhile :; do\n  n=$((n+1))\n  sh \"$d/compile.sh\" \"$d/base.c\" -o \"$d/candidate.o\" || exit 3\n  if [ -n \"$PERMUTER_WINS\" ] && [ $n -ge 2 ]; then\n    mkdir \"$d/output-0-1\" && cp \"$PERMUTER_WINS\" \"$d/output-0-1/source.c\" && echo 0 > \"$d/output-0-1/score.txt\"\n    exit 0\n  fi\n  sleep 0.05\ndone\n";
+const PERMUTER: &[u8] = b"#!/bin/sh\nd=$1\nn=0\nif [ -n \"$PERMUTER_LATE\" ]; then\n  (i=0; while [ $i -lt 100 ]; do printf . >> \"$d/late\"; sleep 0.1; i=$((i+1)); done) &\nfi\nwhile :; do\n  n=$((n+1))\n  sh \"$d/compile.sh\" \"$d/base.c\" -o \"$d/candidate.o\" || exit 3\n  if [ -n \"$PERMUTER_WINS\" ] && [ $n -ge 2 ]; then\n    mkdir \"$d/output-0-1\" && cp \"$PERMUTER_WINS\" \"$d/output-0-1/source.c\" && echo 0 > \"$d/output-0-1/score.txt\"\n    exit 0\n  fi\n  sleep 0.05\ndone\n";
 
 /// `xor eax, eax; ret`: nothing like the reference.
 const RETURNS_ZERO: &[u8] = &[0x31, 0xc0, 0xc3];
@@ -169,4 +170,38 @@ fn permute_3_the_permuter_stops_on_its_limits() {
     );
     stopped(&stall, "stall");
     stopped(&timeout, "timeout");
+}
+
+/// PERMUTE-3: a stop ends every process the permuter started, so none writes to
+/// its directory once `rbit permute` returns.
+#[test]
+fn permute_3_a_stop_ends_the_permuters_children() {
+    let world = permute_world(&adds_two());
+
+    let run = world.rbit_env(
+        &[("PERMUTER_LATE", "1")],
+        &[
+            "permute",
+            "--step",
+            "compile.main",
+            "--symbol",
+            "_f",
+            "--limit",
+            "2",
+            "--timeout",
+            "30",
+        ],
+    );
+
+    let report = stopped(&run, "budget");
+    let late = std::path::Path::new(report["dir"].as_str().expect("dir")).join("late");
+    let before = fs::metadata(&late).expect("the background child ran").len();
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let after = fs::metadata(&late).expect("late").len();
+    assert_eq!(
+        before,
+        after,
+        "a child of the permuter still writes {}",
+        late.display()
+    );
 }

@@ -40,3 +40,7 @@ Given a near miss, and a permuter that compiles forever without output
 When `rbit permute --limit 2` runs
 Then it exits 1 with `stop` `budget` and `tried` at least 3
 And with `--stall 2` it exits 1 with `stop` `stall`, and with `--timeout 0` with `stop` `timeout`
+
+Given a near miss, and a permuter whose background child writes to its directory
+When `rbit permute --limit 2` stops it
+Then that child has stopped too, and the directory no longer changes
