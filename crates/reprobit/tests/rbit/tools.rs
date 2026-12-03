@@ -45,21 +45,22 @@ fn tools_2_an_unmapped_tool_names_the_files_in_its_bin() {
     );
 }
 
-/// TOOLS-6: a `bin` command from a zip that stores no file modes is executable.
+/// Installs a host tool `zipped` from a zip of `files`, written with no Unix modes, with
+/// `extra` appended to its catalog entry.
 #[cfg(unix)]
-#[test]
-fn tools_6_a_command_unpacked_without_file_modes_runs() {
+fn zipped(world: &World, files: &[(&str, &[u8])], extra: &str) {
     use std::io::Write as _;
 
-    let world = World::new();
     let mirror = world.temp.path().join("mirror").join("tool.zip");
     let mut zip = zip::ZipWriter::new(fs::File::create(&mirror).expect("zip"));
     // The MS-DOS host system leaves the entry with no Unix mode, as gc-wii-binutils' zip does.
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Stored)
         .system(zip::System::Dos);
-    zip.start_file("bin/cc", options).expect("entry");
-    zip.write_all(b"#!/bin/sh\nexit 0\n").expect("script");
+    for (name, bytes) in files {
+        zip.start_file(*name, options).expect("entry");
+        zip.write_all(bytes).expect("entry");
+    }
     zip.finish().expect("zip");
     let pin = hex::encode(<sha2::Sha256 as sha2::Digest>::digest(
         fs::read(&mirror).expect("zip"),
@@ -67,7 +68,7 @@ fn tools_6_a_command_unpacked_without_file_modes_runs() {
     let catalog = world.temp.path().join("catalog.toml");
     let entry = format!(
         "[tools.zipped]\nkind = \"compiler\"\nversion = \"1\"\nruns = \"host\"\nbin = {{ cc = \"bin/cc\" }}\n\
-         [[tools.zipped.get]]\nurl = {url:?}\nsha256 = \"{pin}\"\n",
+         {extra}[[tools.zipped.get]]\nurl = {url:?}\nsha256 = \"{pin}\"\n",
         url = mirror.display().to_string(),
     );
     fs::write(
@@ -76,6 +77,33 @@ fn tools_6_a_command_unpacked_without_file_modes_runs() {
     )
     .expect("catalog");
     succeeds(&world.rbit(&["tool", "install", "zipped"]));
+}
+
+/// TOOLS-6: a `bin` command from a zip that stores no file modes is executable.
+#[cfg(unix)]
+#[test]
+fn tools_6_a_command_unpacked_without_file_modes_runs() {
+    let world = World::new();
+    zipped(&world, &[("bin/cc", b"#!/bin/sh\nexit 0\n")], "");
+
+    let run = world.rbit(&["tool", "run", "zipped:cc"]);
+
+    assert_eq!(run.code, 0, "{}\n{}", run.json, run.stderr);
+}
+
+/// TOOLS-14: a host tool run sets the entry's `env`, with `${TOOLCHAIN}` its install.
+#[cfg(unix)]
+#[test]
+fn tools_14_a_host_tool_run_gets_its_catalog_environment() {
+    let world = World::new();
+    zipped(
+        &world,
+        &[
+            ("bin/cc", b"#!/bin/sh\ntest -f \"$LIBDIR/marker\"\n"),
+            ("lib/marker", b""),
+        ],
+        "env = { LIBDIR = \"${TOOLCHAIN}/lib\" }\n",
+    );
 
     let run = world.rbit(&["tool", "run", "zipped:cc"]);
 

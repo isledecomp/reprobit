@@ -227,8 +227,21 @@ fn run_tool(catalog: &Catalog, id: &str, args: &[String]) -> Result<Outcome> {
     if !matches!(mode, Mode::Host) {
         return staged::run(&installed, &path, mode, project.as_ref(), &cwd, args);
     }
+    // The placeholders a step's `env` takes, as a host step spells them; a tool run has
+    // no project, so `${SOURCE}` and `${BUILD}` stay as written.
+    let root = installed.root.to_string_lossy();
+    let rooted = root.split_once(':').map_or(&*root, |(_, rest)| rest);
+    let temp = std::env::temp_dir();
+    let env = installed.tool.env.iter().map(|(key, value)| {
+        let value = value
+            .replace("${TOOLCHAIN_ROOTED}", rooted)
+            .replace("${TOOLCHAIN}", &root)
+            .replace("${TEMP}", &temp.to_string_lossy());
+        (key, value)
+    });
     let status = tools::launch(&path)
         .args(args)
+        .envs(env)
         .status()
         .with_context(|| format!("cannot start {}", path.display()))?;
     #[cfg(unix)]

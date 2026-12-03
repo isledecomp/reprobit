@@ -135,3 +135,11 @@ Then the install holds `bin/tool` and `escape.txt`, and no `escape.txt` exists b
 Given a `.pkg` whose `Payload` holds a symlink `lib/evil` to `../../outside`
 When it is installed
 Then the install fails, naming `lib/evil`
+
+## TOOLS-14 A Host Tool Run Gets Its Catalog Environment
+
+`rbit tool run` of a tool that runs on the host sets the `env` its catalog entry names, with `${TOOLCHAIN}` and `${TOOLCHAIN_ROOTED}` spelling the tool's install directory and `${TEMP}` the system temporary directory, so a tool whose libraries sit beside it, such as radare2's, finds them.
+
+Given a host tool whose `bin/cc` exits 0 only when `$LIBDIR/marker` exists, whose install holds `lib/marker`, and whose entry sets `env = { LIBDIR = "${TOOLCHAIN}/lib" }`
+When `rbit tool run <tool>:cc` runs
+Then it exits 0
