@@ -83,56 +83,6 @@ fn end_of_fpo_prologue_keeps_place() {
     );
 }
 
-#[test]
-fn propose_finds_order_that_rebuilds_reference() {
-    let dir = tempfile::tempdir().unwrap();
-    let built = object(
-        dir.path(),
-        "built.obj",
-        &[&LOAD, &SET_ECX, &SET_EDX, &RET],
-        &[1],
-        None,
-    );
-    let reference = object(
-        dir.path(),
-        "reference.obj",
-        &[&SET_EDX, &LOAD, &SET_ECX, &RET],
-        &[6],
-        None,
-    );
-    let output = addon(&[
-        "propose",
-        built.to_str().unwrap(),
-        reference.to_str().unwrap(),
-        "_f",
-    ]);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let proposals: Vec<Vec<String>> = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        proposals,
-        vec![vec!["schedule", "--symbol", "_f", "--order", "2,0,1,3"]]
-    );
-    let mut args = vec!["rewrite", built.to_str().unwrap()];
-    args.extend(proposals[0].iter().map(String::as_str));
-    assert!(addon(&args).status.success());
-    assert_eq!(function(&built), function(&reference));
-    let same = addon(&[
-        "propose",
-        built.to_str().unwrap(),
-        reference.to_str().unwrap(),
-        "_f",
-    ]);
-    assert_eq!(
-        String::from_utf8_lossy(&same.stdout).trim(),
-        "[]",
-        "a matching function needs no rewrite"
-    );
-}
-
 /// `push edx`
 const PUSH_EDX: [u8; 1] = [0x52];
 /// `mov eax, [esp+0x18]`
@@ -278,34 +228,4 @@ fn no_load_through_another_register_crosses_push_once_call_may_see_stack_address
         None,
     );
     assert!(!schedule(&path, "0,1,3,2,4").status.success());
-}
-
-#[test]
-fn propose_matches_stack_load_by_slot() {
-    let dir = tempfile::tempdir().unwrap();
-    let built = object(
-        dir.path(),
-        "built.obj",
-        &[&LOAD_ARGUMENT, &PUSH_EDX, &RET],
-        &[],
-        None,
-    );
-    let reference = object(
-        dir.path(),
-        "reference.obj",
-        &[&PUSH_EDX, &LOAD_ARGUMENT_PUSHED, &RET],
-        &[],
-        None,
-    );
-    let output = addon(&[
-        "propose",
-        built.to_str().unwrap(),
-        reference.to_str().unwrap(),
-        "_f",
-    ]);
-    let proposals: Vec<Vec<String>> = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        proposals,
-        vec![vec!["schedule", "--symbol", "_f", "--order", "1,0,2"]]
-    );
 }

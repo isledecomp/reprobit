@@ -21,7 +21,6 @@ mod region;
 mod rename;
 mod reorder;
 mod schedule;
-mod search;
 
 use anyhow::{Context as _, Result, bail};
 
@@ -68,20 +67,6 @@ pub fn rewrite(bytes: &mut Vec<u8>, rewrite: &[&str]) -> Result<()> {
     };
     bytes[function.file..function.file + code.len()].copy_from_slice(&code);
     Ok(())
-}
-
-/// The chains of rewrites, each as its arguments, that turn `symbol` in the
-/// object `built` into the one in `reference`; none when they already agree.
-///
-/// # Errors
-///
-/// When either object or its `symbol` cannot be read.
-pub fn propose(built: &[u8], reference: &[u8], symbol: &str) -> Result<Vec<Vec<String>>> {
-    let wanted = Coff::parse(reference)?.function(symbol)?.bytes;
-    if Coff::parse(built)?.function(symbol)?.bytes == wanted {
-        return Ok(Vec::new());
-    }
-    search::search(built, reference, symbol, search::CHAIN)
 }
 
 /// Whether `symbol` in the object `built` behaves as the one in `reference`:
