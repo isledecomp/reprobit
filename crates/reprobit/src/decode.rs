@@ -191,6 +191,8 @@ pub(crate) struct Line {
     pub(crate) text: String,
     pub(crate) op: u64,
     pub(crate) registers: Vec<u64>,
+    /// The first immediate operand, or none.
+    pub(crate) immediate: Option<i64>,
 }
 
 /// `bytes` decoded as `isa`, one [`Line`] per instruction.
@@ -204,9 +206,35 @@ pub(crate) fn lines(isa: Isa, bytes: &[u8]) -> Vec<Line> {
             text: insn.text(slice),
             op: insn.op(slice),
             registers: insn.registers(),
+            immediate: insn.immediate(),
         });
     });
     lines
+}
+
+/// What one decoded instruction is: its opcode key, registers and first immediate.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Facts {
+    pub(crate) op: u64,
+    pub(crate) registers: Vec<u64>,
+    pub(crate) immediate: Option<i64>,
+}
+
+/// The facts of `bytes` when they are exactly one instruction a decoder reads, else none.
+pub(crate) fn facts(isa: Isa, bytes: &[u8]) -> Option<Facts> {
+    let mut found = None;
+    let mut count = 0;
+    walk(isa, bytes, |_, len, insn| {
+        count += 1;
+        if len == bytes.len() && !matches!(insn, Insn::Raw) {
+            found = Some(Facts {
+                op: insn.op(bytes),
+                registers: insn.registers(),
+                immediate: insn.immediate(),
+            });
+        }
+    });
+    found.filter(|_| count == 1)
 }
 
 /// `bytes` as text, one line per instruction with its offset.
@@ -297,6 +325,53 @@ impl Insn {
                 .collect(),
             Self::Sh(instruction) => sh_registers(*instruction),
             Self::Raw => Vec::new(),
+        }
+    }
+
+    /// The first immediate operand as a signed integer. ARM and SH come from the derived
+    /// `Debug` form, as their crates give no operand values: its first number.
+    fn immediate(&self) -> Option<i64> {
+        match self {
+            Self::X86(instruction) => (0..instruction.op_count()).find_map(|operand| {
+                use iced_x86::OpKind as K;
+                matches!(
+                    instruction.op_kind(operand),
+                    K::Immediate8
+                        | K::Immediate16
+                        | K::Immediate32
+                        | K::Immediate64
+                        | K::Immediate8to16
+                        | K::Immediate8to32
+                        | K::Immediate8to64
+                        | K::Immediate32to64
+                )
+                .then(|| instruction.immediate(operand).cast_signed())
+            }),
+            Self::Mips(instruction) => instruction
+                .has_operand_alias(rabbitizer::OperandType::cpu_immediate)
+                .then(|| i64::from(instruction.processed_immediate())),
+            Self::Ppc(ins) => ins.basic().args_iter().find_map(|argument| match argument {
+                powerpc::Argument::Simm(value) => Some(i64::from(value.0)),
+                powerpc::Argument::Offset(value) => Some(i64::from(value.0)),
+                powerpc::Argument::Uimm(value) => Some(i64::from(value.0)),
+                _ => None,
+            }),
+            Self::Arm(ins) => first_number(&format!("{ins:?}")),
+            Self::A64(instruction) => {
+                use yaxpeax_arm::armv8::a64::Operand as O;
+                instruction
+                    .operands
+                    .iter()
+                    .find_map(|operand| match *operand {
+                        O::Immediate(value) => Some(i64::from(value)),
+                        O::Imm16(value) => Some(i64::from(value)),
+                        O::Imm64(value) => Some(value.cast_signed()),
+                        O::ImmShift(value, shift) => Some(i64::from(value) << shift),
+                        _ => None,
+                    })
+            }
+            Self::Sh(instruction) => first_number(&format!("{instruction:?}")),
+            Self::Raw => None,
         }
     }
 
@@ -422,6 +497,23 @@ fn sh_registers(instruction: yaxpeax_superh::SuperHInstruction) -> Vec<u64> {
         .collect()
 }
 
+/// The first decimal number in `debug`, a derived `Debug` form, with its sign. A digit that
+/// ends an identifier, as in `R0`, is part of a name, not a number.
+fn first_number(debug: &str) -> Option<i64> {
+    let mut previous = ' ';
+    for (at, c) in debug.char_indices() {
+        if c.is_ascii_digit() && !(previous.is_ascii_alphanumeric() || previous == '_') {
+            let end = debug[at..]
+                .find(|c: char| !c.is_ascii_digit())
+                .map_or(debug.len(), |len| at + len);
+            let value: i64 = debug[at..end].parse().ok()?;
+            return Some(if previous == '-' { -value } else { value });
+        }
+        previous = c;
+    }
+    None
+}
+
 /// Calls `visit(offset, length, instruction)` for each instruction of `bytes`.
 fn walk(isa: Isa, bytes: &[u8], mut visit: impl FnMut(usize, usize, &Insn)) {
     match isa {
@@ -533,6 +625,8 @@ fn word(isa: Isa, at: usize, quad: [u8; 4]) -> Insn {
         Isa::X86 { .. } | Isa::Arm { .. } | Isa::SuperH { .. } => Insn::Raw,
     }
 }
+
+pub(crate) mod encode;
 
 #[cfg(test)]
 mod tests;

@@ -64,6 +64,21 @@ fn addon_4_mips_function_decodes_to_ops() {
 }
 
 #[test]
+fn addon_5_immediate_is_first_immediate_operand() {
+    let script = load(
+        "function probe(h)
+           local ins = rbit.decode(h, h:bytes('f'))
+           return { addiu = ins[1].immediate, jr = ins[2].immediate == nil }
+         end",
+    );
+
+    let value = script.call("probe", mips()).expect("probe runs");
+
+    assert_eq!(value["addiu"], json!(-8));
+    assert_eq!(value["jr"], json!(true));
+}
+
+#[test]
 fn addon_4_x86_function_lists_relocations() {
     let script = load(
         "function probe(h)
@@ -204,7 +219,10 @@ fn addon_6_no_path_or_io_reaches_file() {
 
     let value = script.call("probe", mips()).expect("probe runs");
 
-    assert_eq!(value["names"], json!(["decode", "rewrite"]));
+    assert_eq!(
+        value["names"],
+        json!(["decode", "encode", "patch", "rewrite"])
+    );
     for name in ["opened", "required", "from_path", "rewritten", "listed"] {
         assert_eq!(value[name], json!(false), "{name} succeeded");
     }
@@ -263,4 +281,114 @@ fn addon_10_rbit_has_no_propose() {
     let value = script.call("probe", ()).expect("probe runs");
 
     assert_eq!(value, json!({ "propose": "nil", "rewrite": "function" }));
+}
+
+#[test]
+fn addon_13_patch_writes_copy() {
+    let script = load(
+        "function probe(h)
+           local patched = rbit.patch(h, '_f', 1, '\\2\\0\\0\\0')
+           return { new = { patched:bytes('_f'):byte(1, -1) }, old = { h:bytes('_f'):byte(1, -1) } }
+         end",
+    );
+
+    let value = script
+        .call("probe", coff("_f", &[0xb8, 1, 0, 0, 0, 0xc3], &[]))
+        .expect("probe runs");
+
+    assert_eq!(value["new"], json!([0xb8, 2, 0, 0, 0, 0xc3]));
+    assert_eq!(value["old"], json!([0xb8, 1, 0, 0, 0, 0xc3]));
+}
+
+#[test]
+fn addon_13_patch_refuses_relocated_field_and_past_end() {
+    let script = load(
+        "function probe(h)
+           local over, why_over = rbit.patch(h, '_f', 2, '\\0')
+           local past, why_past = rbit.patch(h, '_f', 10, '\\0\\0')
+           return { over = over == nil, why_over = why_over, past = past == nil, why_past = why_past }
+         end",
+    );
+
+    let value = script.call("probe", calling()).expect("probe runs");
+
+    assert_eq!(value["over"], json!(true));
+    assert!(
+        value["why_over"].as_str().unwrap().contains("relocation"),
+        "{value}"
+    );
+    assert_eq!(value["past"], json!(true));
+    assert!(
+        value["why_past"].as_str().unwrap().contains("end"),
+        "{value}"
+    );
+}
+
+/// Per set: a base instruction and the same with other registers and immediate, in memory
+/// order, as each set's assembler wrote them: llvm-mc 23.1.6 `-show-encoding` for x86
+/// (`add eax, 1` / `add ecx, 2`), PowerPC (`addi 3,3,1` / `addi 4,5,-8`; `vaddubm 2,3,4` /
+/// `vaddubm 5,3,4` with `-mattr=+altivec`), ARM (`add r0, r1, #1` / `add r2, r1, #4`), Thumb
+/// (`adds r0, r1, #1` / `adds r2, r1, #3`) and `AArch64` (`add x0, x1, #1` / `add x2, x1, #8`);
+/// GNU as 2.47 read back by objdump for MIPS (`addiu v0,a0,1` / `addiu v1,a0,2`, with
+/// `-EB`, `-EL -march=r3000`), R5900 (`paddw v0,a0,a1` / `paddw v1,a0,a2`) and Allegrex
+/// (`max v0,a0,a1` / `max v1,a0,a2`); GNU as 2.45 for `sh-elf` (`add #1,r4` / `add #-8,r5`,
+/// little- and big-endian).
+const ENCODINGS: [(&str, &str, &str); 15] = [
+    ("x86", "83c001", "83c102"),
+    ("x86_64", "83c001", "83c102"),
+    ("mips", "24820001", "24830002"),
+    ("mipsel", "01008224", "02008324"),
+    ("r3000", "01008224", "02008324"),
+    ("r5900", "08108570", "08188670"),
+    ("allegrex", "2c108500", "2c188600"),
+    ("ppc", "38630001", "3885fff8"),
+    ("xenon", "10432000", "10a32000"),
+    ("altivec", "10432000", "10a32000"),
+    ("arm", "010081e2", "042081e2"),
+    ("thumb", "481c", "ca1c"),
+    ("aarch64", "20040091", "22200091"),
+    ("sh", "0174", "f875"),
+    ("sh_be", "7401", "75f8"),
+];
+
+#[test]
+fn addon_14_encode_matches_each_sets_assembler() {
+    let script = load(
+        "local function bytes(hex)
+           return (hex:gsub('..', function(pair) return string.char(tonumber(pair, 16)) end))
+         end
+         function probe(isa, base, other)
+           local ins = rbit.decode(isa, bytes(base))[1]
+           local want = rbit.decode(isa, bytes(other))[1]
+           ins.registers = want.registers
+           ins.immediate = want.immediate
+           local out, why = rbit.encode(isa, ins)
+           if not out then return why end
+           return (out:gsub('.', function(c) return string.format('%02x', c:byte()) end))
+         end",
+    );
+
+    for (isa, base, other) in ENCODINGS {
+        let value = script
+            .call("probe", (isa, base, other))
+            .expect("probe runs");
+        assert_eq!(value, json!(other), "{isa}");
+    }
+}
+
+#[test]
+fn addon_14_encode_refuses_immediate_form_cannot_hold() {
+    let script = load(
+        "function probe()
+           local ins = rbit.decode('x86', '\\131\\192\\1')[1]
+           ins.immediate = 1000
+           local out, why = rbit.encode('x86', ins)
+           return { out = out == nil, why = why }
+         end",
+    );
+
+    let value = script.call("probe", ()).expect("probe runs");
+
+    assert_eq!(value["out"], json!(true));
+    assert!(value["why"].is_string(), "{value}");
 }

@@ -10,6 +10,13 @@
 //!   (or `nil`) and `flow`, as `reprobit_check::describe` gives them.
 //!   `handle_or_isa` is a handle, or an instruction set's name, see
 //!   [`Isa::named`].
+//!   Each also has `immediate`, its first immediate operand, or `nil`.
+//! - `rbit.encode(handle_or_isa, instruction)` re-encodes a row `rbit.decode`
+//!   returned, with its `registers` or `immediate` changed, at the same length,
+//!   or returns `nil, reason`.
+//! - `rbit.patch(handle, symbol, offset, bytes)` returns a new handle whose
+//!   function holds `bytes` at `offset`, or `nil, reason` past the function's
+//!   end or over a relocated field.
 //! - `rbit.rewrite(handle, args)` returns a new handle when the checker
 //!   accepts the rewrite `args`, such as `{"schedule", "--symbol", "_f",
 //!   "--order", "1,0,2"}`, or `nil, reason` when it refuses. It writes no file.
@@ -26,7 +33,7 @@ use anyhow::Context as _;
 use mlua::{Lua, Table, UserData, UserDataMethods, UserDataRef, Value};
 use object::{Object, ObjectSection, ObjectSymbol};
 
-use crate::binary::{defined, function};
+use crate::binary::{defined, function, locate};
 use crate::decode::{self, Isa};
 
 /// An object `rbit` read, which a script holds without any way to its file.
@@ -214,6 +221,7 @@ fn decode(lua: &Lua, (target, bytes): (Value, mlua::LuaString)) -> mlua::Result<
                 .map(|register| format!("{register:016x}"))
                 .collect::<Vec<_>>(),
         )?;
+        row.set("immediate", line.immediate)?;
         // Both walk the same bytes with the same decoder, so they pair by index.
         if let Some(extra) = described
             .get(index)
@@ -238,10 +246,80 @@ fn rewrite(handle: &Handle, args: &[String]) -> (Option<Handle>, Option<String>)
     found(result)
 }
 
+/// `instruction`, a row `rbit.decode` returned, re-encoded with its `registers` and `immediate`.
+fn encode(
+    lua: &Lua,
+    (target, instruction): (Value, Table),
+) -> mlua::Result<(Option<mlua::LuaString>, Option<String>)> {
+    let isa = isa_of(&target)?;
+    let bytes: mlua::LuaString = instruction.get("bytes")?;
+    let registers: Vec<String> = instruction.get("registers")?;
+    let immediate: Option<i64> = instruction.get("immediate")?;
+    let registers = registers
+        .iter()
+        .map(|register| {
+            u64::from_str_radix(register, 16).map_err(|error| {
+                mlua::Error::runtime(format!("register `{register}` is not a key: {error}"))
+            })
+        })
+        .collect::<mlua::Result<Vec<_>>>()?;
+    match found(decode::encode::encode(
+        isa,
+        &bytes.as_bytes(),
+        &registers,
+        immediate,
+    )) {
+        (Some(encoded), _) => Ok((Some(lua.create_string(encoded)?), None)),
+        (None, reason) => Ok((None, reason)),
+    }
+}
+
+/// A copy of `handle` whose function `symbol` holds `patch` at `offset`, refused past the
+/// function's end or over a field a relocation patches.
+fn patch(handle: &Handle, symbol: &str, offset: usize, patch: &[u8]) -> anyhow::Result<Handle> {
+    let (start, function) = locate(handle.bytes(), symbol)?;
+    let end = offset
+        .checked_add(patch.len())
+        .filter(|&end| end <= function.bytes.len())
+        .with_context(|| {
+            format!(
+                "{} bytes at {offset} run past the end of {symbol}, {} bytes long",
+                patch.len(),
+                function.bytes.len()
+            )
+        })?;
+    if let Some(field) = function
+        .relocated
+        .iter()
+        .find(|field| field.offset < end && offset < field.offset + field.clear.len())
+    {
+        anyhow::bail!(
+            "bytes {offset}..{end} overlap the field a relocation patches at {}",
+            field.offset
+        );
+    }
+    let mut bytes = handle.bytes().to_vec();
+    bytes[start + offset..start + end].copy_from_slice(patch);
+    Ok(Handle::new(bytes))
+}
+
 /// Defines the global `rbit` in `lua`.
 pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
     let rbit = lua.create_table()?;
     rbit.set("decode", lua.create_function(decode)?)?;
+    rbit.set("encode", lua.create_function(encode)?)?;
+    rbit.set(
+        "patch",
+        lua.create_function(
+            |_,
+             (handle, symbol, offset, bytes): (
+                UserDataRef<Handle>,
+                String,
+                usize,
+                mlua::LuaString,
+            )| { Ok(found(patch(&handle, &symbol, offset, &bytes.as_bytes()))) },
+        )?,
+    )?;
     rbit.set(
         "rewrite",
         lua.create_function(|_, (handle, args): (UserDataRef<Handle>, Vec<String>)| {

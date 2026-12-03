@@ -64,11 +64,12 @@ And a symbol the object lacks gives `nil` and a reason
 
 ## ADDON-5 `rbit.decode` Decodes Every Architecture the Decoder Reads
 
-`rbit.decode(handle_or_isa, bytes)` returns each instruction's `offset`, `bytes`, `text`, opcode key `op` and `registers`, for an object's own architecture or a named one. On 32-bit x86 each instruction also has `mnemonic`, `form`, `regs` (full 32-bit names), `displacement` and `flow`, as `reprobit_check::describe` derives them.
+`rbit.decode(handle_or_isa, bytes)` returns each instruction's `offset`, `bytes`, `text`, opcode key `op`, `registers` and `immediate` (its first immediate operand as an integer, or `nil`), for an object's own architecture or a named one. On 32-bit x86 each instruction also has `mnemonic`, `form`, `regs` (full 32-bit names), `displacement` and `flow`, as `reprobit_check::describe` derives them.
 
 Given a big-endian MIPS function `addiu sp, sp, -8; jr ra; nop`
 When a script decodes it
 Then it gets three instructions whose text names `addiu` and `jr`, and two equal words share an op key
+And the `addiu` has `immediate` -8 and the `jr` has none
 
 Given an unknown instruction set name
 When a script decodes with it
@@ -76,7 +77,7 @@ Then the call fails naming the set
 
 ## ADDON-6 No Path or `io` Reaches a File
 
-The global `rbit` holds only `decode` and `rewrite`, and neither takes a path; a script that passes one is refused.
+The global `rbit` holds only `decode`, `encode`, `patch` and `rewrite`, and none takes a path; a script that passes one is refused.
 
 Given a script that tries `io.open`, `require`, and a path in place of a handle
 When it runs
@@ -93,6 +94,30 @@ Then it gets a new handle with the moves swapped, and the old handle is unchange
 Given a move and an add that reads its result
 When a script reorders them
 Then it gets `nil` and a reason
+
+## ADDON-13 `rbit.patch` Writes Bytes Into a Copy, Clear of Relocations
+
+`rbit.patch(handle, symbol, offset, bytes)` returns a new handle whose function `symbol` holds `bytes` at `offset`, or `nil` and a reason when they run past the function's end or overlap a field a relocation patches; it never changes the handle it was given, and `rbit` applies only the `rbit.rewrite` arguments a script proposes, never a patched handle.
+
+Given an i386 function `mov eax, 1; ret`
+When a script patches `02 00 00 00` at offset 1
+Then the new handle's function is `mov eax, 2; ret`, and the old handle's is unchanged
+
+Given a function that calls `_g`
+When a script patches a byte of the call's relocated field, or bytes past the function's end
+Then it gets `nil` and a reason naming the relocation or the end
+
+## ADDON-14 `rbit.encode` Re-encodes a Decoded Instruction
+
+`rbit.encode(handle_or_isa, instruction)` takes one instruction as `rbit.decode` returns it, with its `registers` or `immediate` changed, and returns bytes of the same length that decode to the same `op` with exactly those registers and immediate, or `nil` and a reason when no encoding does. On x86 iced-x86's encoder writes them; on every other set the host searches the instruction's bit fields, and its decoder checks each candidate.
+
+Given, for each instruction set but RSP, a base instruction and the same instruction with other registers and immediate, both as that set's assembler writes them (GNU as for MIPS, R3000, R5900, Allegrex and SH; llvm-mc for x86, PowerPC, ARM, Thumb and AArch64)
+When a script decodes the base, sets the other's `registers` and `immediate`, and encodes it
+Then it gets the other instruction's bytes
+
+Given an i386 `add eax, 1` whose immediate is set to 1000
+When a script encodes it
+Then it gets `nil` and a reason, as the 8-bit form cannot hold it
 
 ## ADDON-8 Lua Proposes and `rbit` Applies Only What the Checker Accepts
 
