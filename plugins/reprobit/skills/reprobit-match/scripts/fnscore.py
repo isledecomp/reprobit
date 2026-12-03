@@ -41,7 +41,10 @@ def objdiff(reference: str, built: str, symbol: str) -> dict:
     args = ["diff", "-1", reference, "-2", built, "-o", "-", symbol]
     direct = shutil.which("objdiff-cli")
     command = [direct, *args] if direct else ["rbit", "-q", "tool", "run", "objdiff-cli", "--", *args]
-    done = subprocess.run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    except OSError as err:
+        fail(f"error: cannot run {command[0]}: {err}")
     if done.returncode != 0:
         fail(f"error: objdiff-cli failed: {done.stderr.strip()[:500]}")
     return json.loads(done.stdout)
