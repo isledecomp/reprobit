@@ -3,8 +3,6 @@
 use std::fs;
 use std::path::Path;
 
-use sha2::Digest as _;
-
 use super::{COMPILER, World, succeeds};
 
 /// A world whose fake compiler installs as `bin/tool.exe` with no `bin` map, as decomp.me
@@ -63,7 +61,9 @@ fn tools_6_a_command_unpacked_without_file_modes_runs() {
     zip.start_file("bin/cc", options).expect("entry");
     zip.write_all(b"#!/bin/sh\nexit 0\n").expect("script");
     zip.finish().expect("zip");
-    let pin = hex::encode(sha2::Sha256::digest(fs::read(&mirror).expect("zip")));
+    let pin = hex::encode(<sha2::Sha256 as sha2::Digest>::digest(
+        fs::read(&mirror).expect("zip"),
+    ));
     let catalog = world.temp.path().join("catalog.toml");
     let entry = format!(
         "[tools.zipped]\nkind = \"compiler\"\nversion = \"1\"\nruns = \"host\"\nbin = {{ cc = \"bin/cc\" }}\n\
