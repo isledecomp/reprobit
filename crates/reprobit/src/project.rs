@@ -107,6 +107,10 @@ pub(crate) struct Toolchain {
     /// when the catalog's platform-wide guess is wrong for this compiler.
     #[serde(default)]
     pub(crate) runs: Option<String>,
+    /// Seconds building a container image, such as the Wine image a Win32
+    /// compiler runs in, may take; `REPROBIT_IMAGE_TIMEOUT`, else 600, when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) image_timeout: Option<u64>,
 }
 
 /// Compiler-visible roots.

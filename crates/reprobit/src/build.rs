@@ -97,7 +97,8 @@ pub(crate) fn stage(loaded: &Loaded, compiler: &Installed, root: &Path) -> Resul
             .as_ref()
             .unwrap_or(&compiler.tool.runs),
         &project.toolchain.runner,
-    )?;
+    )?
+    .image_timeout(project.toolchain.image_timeout);
     let (headers, sources) = sources(loaded)?;
     let stage = Stage::create(
         root,

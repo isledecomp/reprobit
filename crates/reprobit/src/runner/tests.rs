@@ -18,6 +18,7 @@ fn docker(cli: PathBuf) -> Mode {
         cli,
         windows: true,
         platform: "linux/386",
+        image: None,
     }
 }
 
@@ -96,4 +97,17 @@ fn build_21_23_roots_classify_dos_and_posix_paths() {
     ] {
         roots(&bad).expect_err(&format!("{bad:?} is refused"));
     }
+}
+
+/// BUILD-11: the project's `image-timeout` wins, then `REPROBIT_IMAGE_TIMEOUT`,
+/// then 600 seconds; a malformed variable is an error.
+#[test]
+fn build_11_image_limit_order() {
+    use std::ffi::OsStr;
+
+    use container::image_limit;
+    assert_eq!(image_limit(Some(5), Some(OsStr::new("9"))).unwrap(), 5);
+    assert_eq!(image_limit(None, Some(OsStr::new("9"))).unwrap(), 9);
+    assert_eq!(image_limit(None, None).unwrap(), 600);
+    assert!(image_limit(None, Some(OsStr::new("ten"))).is_err());
 }

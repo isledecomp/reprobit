@@ -143,6 +143,24 @@ fn build_8_the_deadline_covers_what_the_step_holds_open() {
 /// `docker` running `script` after it logs each call to `$DOCKER_LOG`;
 /// returns the build's result and the calls the client got.
 fn docker_build(timeout: u32, script: &str) -> (super::Run, Vec<String>) {
+    docker_project(
+        "runs = \"linux-x86_64\"",
+        &format!("{COPY}\ntimeout = {timeout}"),
+        script,
+        &[],
+    )
+}
+
+/// Builds a docker project with the extra `[toolchain]` lines `toolchain` and
+/// step lines `step`, with a fake `docker` running `script` after it logs each
+/// call to `$DOCKER_LOG`, and the extra environment `vars`; returns the build's
+/// result and the calls the client got.
+fn docker_project(
+    toolchain: &str,
+    step: &str,
+    script: &str,
+    vars: &[(&str, &str)],
+) -> (super::Run, Vec<String>) {
     let world = installed(World::new());
     let bin = world.temp.path().join("bin");
     fs::create_dir_all(&bin).expect("bin dir");
@@ -153,23 +171,95 @@ fn docker_build(timeout: u32, script: &str) -> (super::Run, Vec<String>) {
     );
     world.edit(
         "reprobit.toml",
-        &project(
-            "runner = \"docker\"\nruns = \"linux-x86_64\"",
-            &format!("{COPY}\ntimeout = {timeout}"),
-            "",
-        ),
+        &project(&format!("runner = \"docker\"\n{toolchain}"), step, ""),
     );
     let path = format!(
         "{}:{}",
         bin.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let run = world.rbit_env(
-        &[("PATH", &path), ("DOCKER_LOG", &log.to_string_lossy())],
-        &["build"],
-    );
-    let calls = fs::read_to_string(&log).expect("docker was called");
+    let log = log.to_string_lossy();
+    let mut env = vec![("PATH", path.as_str()), ("DOCKER_LOG", &*log)];
+    env.extend_from_slice(vars);
+    let run = world.rbit_env(&env, &["build"]);
+    let calls = fs::read_to_string(&*log).expect("docker was called");
     (run, calls.lines().map(str::to_owned).collect())
+}
+
+/// A client that lacks the Wine image and whose image build never exits.
+const HANGING_BUILD: &str = "case \"$1\" in image) exit 1;; build) exec sleep 30;; esac\nexit 0\n";
+
+/// Builds a Win32 compiler's step in a container, with POSIX roots, the extra
+/// `[toolchain]` lines `toolchain` and environment `vars`, and asserts the
+/// build failed within `within` without running any container.
+fn image_build_stops(
+    toolchain: &str,
+    script: &str,
+    vars: &[(&str, &str)],
+    within: Duration,
+) -> Vec<String> {
+    let started = Instant::now();
+    let (run, calls) = docker_project(
+        &format!(
+            "runs = \"windows\"\n{toolchain}\n\n[paths]\nsource = \"/src\"\nbuild = \"/build\"\ntoolchain = \"/opt/cc\"\ntemp = \"/tmp\""
+        ),
+        COPY,
+        script,
+        vars,
+    );
+    let took = started.elapsed();
+    assert_eq!(run.code, 2, "{}\n{}", run.json, run.stderr);
+    assert!(took < within, "took {took:?}");
+    assert!(run_names(&calls).is_empty(), "{calls:?}");
+    calls
+}
+
+/// BUILD-11: an image build past `image-timeout` stops the build before any step runs.
+#[test]
+fn build_11_an_image_build_past_its_limit_is_stopped() {
+    let calls = image_build_stops(
+        "image-timeout = 1",
+        HANGING_BUILD,
+        &[],
+        Duration::from_secs(12),
+    );
+    assert!(
+        calls.iter().any(|call| call.starts_with("build ")),
+        "{calls:?}"
+    );
+}
+
+/// BUILD-11: an `image inspect` that never answers stops the build after 15 seconds.
+#[test]
+fn build_11_an_image_inspect_that_hangs_is_stopped() {
+    image_build_stops(
+        "",
+        "case \"$1\" in image) exec sleep 60;; esac\nexit 0\n",
+        &[],
+        Duration::from_secs(27),
+    );
+}
+
+/// BUILD-11: `REPROBIT_IMAGE_TIMEOUT` sets the limit when the project does not.
+#[test]
+fn build_11_the_environment_sets_the_image_limit() {
+    image_build_stops(
+        "",
+        HANGING_BUILD,
+        &[("REPROBIT_IMAGE_TIMEOUT", "1")],
+        Duration::from_secs(12),
+    );
+}
+
+/// BUILD-11: the project's `image-timeout` wins over the environment.
+#[test]
+fn build_11_the_project_image_limit_wins() {
+    image_build_stops(
+        "image-timeout = 1",
+        HANGING_BUILD,
+        &[("REPROBIT_IMAGE_TIMEOUT", "600")],
+        Duration::from_secs(12),
+    );
 }
 
 /// The container names a client was asked to `run`, in order.

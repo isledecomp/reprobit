@@ -46,6 +46,8 @@ pub(crate) enum Mode {
         cli: PathBuf,
         windows: bool,
         platform: &'static str,
+        /// The project's `image-timeout`, which wins over the environment's.
+        image: Option<u64>,
     },
     /// On Windows, with the stage mounted as a drive letter by `subst`.
     Subst,
@@ -68,6 +70,7 @@ impl Mode {
                     cli,
                     windows: runs == "windows",
                     platform,
+                    image: None,
                 })
         };
         let wibo = || {
@@ -102,6 +105,14 @@ impl Mode {
                 .to_owned(),
             _ => format!("this tool runs on {runs}: start Docker or OrbStack, or use a {runs} machine"),
         })
+    }
+
+    /// Gives a container runner the project's `image-timeout`.
+    pub(crate) fn image_timeout(mut self, seconds: Option<u64>) -> Self {
+        if let Self::Docker { image, .. } = &mut self {
+            *image = seconds;
+        }
+        self
     }
 
     /// Fails when the runner was found but cannot run anything yet, such as a
@@ -244,6 +255,7 @@ impl Stage {
                 cli,
                 windows,
                 platform,
+                ..
             } => {
                 let container = Container {
                     cli,

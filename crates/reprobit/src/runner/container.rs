@@ -2,8 +2,9 @@
 //! tar stream that carries the stage in and the build tree out.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, ExitStatus, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
@@ -240,27 +241,20 @@ pub(super) fn name() -> String {
 /// How long `docker info` may take before the daemon counts as unreachable.
 const DAEMON_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// How long building an image may take when neither the project's
+/// `image-timeout` nor `REPROBIT_IMAGE_TIMEOUT` says.
+const IMAGE_TIMEOUT: u64 = 600;
+
 /// Asks the container CLI for its server version, which needs a running daemon.
 pub(super) fn daemon_ready(cli: &Path) -> Result<()> {
-    let mut child = Command::new(cli)
+    let child = Command::new(cli)
         .args(["info", "--format", "{{.ServerVersion}}"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .with_context(|| format!("cannot start {}", cli.display()))?;
-    let deadline = Instant::now() + DAEMON_TIMEOUT;
-    let reached = loop {
-        if let Some(status) = child.try_wait()? {
-            break status.success();
-        }
-        if Instant::now() >= deadline {
-            child.kill()?;
-            child.wait()?;
-            break false;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    };
+    let reached = waited(child, DAEMON_TIMEOUT)?.is_some_and(|status| status.success());
     ensure!(
         reached,
         "{} is installed but its daemon is not reachable: start Docker or OrbStack, or install Wine or wibo",
@@ -269,13 +263,60 @@ pub(super) fn daemon_ready(cli: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn ensure_image(cli: &Path) -> Result<()> {
+/// The exit status of `child`, or `None` when it ran past `limit` and was killed.
+fn waited(mut child: std::process::Child, limit: Duration) -> Result<Option<ExitStatus>> {
+    let deadline = Instant::now() + limit;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        if Instant::now() >= deadline {
+            child.kill()?;
+            child.wait()?;
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Seconds an image build may take: the project's `image-timeout`, else
+/// `REPROBIT_IMAGE_TIMEOUT` (`env`), else [`IMAGE_TIMEOUT`].
+pub(super) fn image_limit(project: Option<u64>, env: Option<&OsStr>) -> Result<u64> {
+    if let Some(seconds) = project {
+        return Ok(seconds);
+    }
+    let Some(env) = env else {
+        return Ok(IMAGE_TIMEOUT);
+    };
+    env.to_str()
+        .and_then(|text| text.parse().ok())
+        .with_context(|| {
+            format!(
+                "REPROBIT_IMAGE_TIMEOUT is `{}`, not a whole number of seconds",
+                env.display()
+            )
+        })
+}
+
+/// Builds the Wine image unless the client already has it. `image` is the
+/// project's `image-timeout`.
+pub(super) fn ensure_image(cli: &Path, image: Option<u64>) -> Result<()> {
     daemon_ready(cli)?;
-    let present = Command::new(cli)
+    let limit = image_limit(image, std::env::var_os("REPROBIT_IMAGE_TIMEOUT").as_deref())?;
+    let inspect = Command::new(cli)
         .args(["image", "inspect", WINE_IMAGE])
+        .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status()?;
+        .spawn()
+        .with_context(|| format!("cannot start {}", cli.display()))?;
+    let Some(present) = waited(inspect, DAEMON_TIMEOUT)? else {
+        bail!(
+            "`{} image inspect {WINE_IMAGE}` did not answer within {} seconds and was stopped; check that the container daemon is responding",
+            cli.display(),
+            DAEMON_TIMEOUT.as_secs()
+        );
+    };
     if present.success() {
         return Ok(());
     }
@@ -286,14 +327,16 @@ pub(super) fn ensure_image(cli: &Path) -> Result<()> {
         .args(["build", "--platform", "linux/386", "-t", WINE_IMAGE, "-"])
         .stdin(Stdio::piped())
         .stdout(ui::child_output())
-        .spawn()?;
-    if let Some(stdin) = child.stdin.as_mut() {
-        std::io::Write::write_all(stdin, WINE_DOCKERFILE.as_bytes())?;
+        .spawn()
+        .with_context(|| format!("cannot start {}", cli.display()))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        std::io::Write::write_all(&mut stdin, WINE_DOCKERFILE.as_bytes())?;
     }
-    drop(child.stdin.take());
-    ensure!(
-        child.wait()?.success(),
-        "cannot build the {WINE_IMAGE} image"
-    );
+    let Some(built) = waited(child, Duration::from_secs(limit))? else {
+        bail!(
+            "building the {WINE_IMAGE} image ran longer than {limit} seconds and was stopped; raise `[toolchain] image-timeout` or REPROBIT_IMAGE_TIMEOUT if it needs longer"
+        );
+    };
+    ensure!(built.success(), "cannot build the {WINE_IMAGE} image");
     Ok(())
 }

@@ -103,6 +103,23 @@ Given a container client that exits 1 on `run`, and one that never exits with `t
 When `rbit --json build` runs for each
 Then the client was asked to `rm -f` the container it was asked to `run`, by the same name
 
+## BUILD-11 Preparing the Container Image Is Bounded
+
+Before a Win32 compiler's first contained step, `image inspect` of the Wine image may take 15 seconds and building the image may take `[toolchain] image-timeout` seconds, else `REPROBIT_IMAGE_TIMEOUT` seconds, else 600; past either limit the client is stopped and the build fails with an error that names the limit.
+
+Given a project whose Win32 compiler runs in `docker`, a client whose `image inspect` fails and whose `build` never exits, and `image-timeout = 1`
+When `rbit --json build` runs
+Then it exits 2 within a few seconds, before any `run`
+
+Given a client whose `image inspect` never exits
+When `rbit --json build` runs
+Then it exits 2 within 15 seconds and a few more, before any `run`
+
+Given the same client with no `image-timeout`, and `REPROBIT_IMAGE_TIMEOUT=1`
+When `rbit --json build` runs
+Then it exits 2 within a few seconds, before any `run`
+And with `image-timeout = 1` and `REPROBIT_IMAGE_TIMEOUT=600` it also does
+
 ## BUILD-20 POSIX Roots for a Win32 Compiler in a Container
 
 A project whose `[paths]` are all POSIX paths gives a Win32 compiler in a container exactly those strings as its working directory and as `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}` and `${TEMP}`, with the stage and the toolchain placed at those literal paths and `z:` mapped to `/`.

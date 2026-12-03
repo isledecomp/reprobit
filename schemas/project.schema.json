@@ -447,6 +447,15 @@
           "description": "Catalog id of the compiler, such as `msvc-4.2` or `decompme/ps2/ee-gcc2.95.3-136`.",
           "type": "string"
         },
+        "image-timeout": {
+          "description": "Seconds building a container image, such as the Wine image a Win32\ncompiler runs in, may take; `REPROBIT_IMAGE_TIMEOUT`, else 600, when unset.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "runner": {
           "description": "`auto`, `native`, `wine`, `wibo`, or `docker`.",
           "type": "string",

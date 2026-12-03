@@ -163,10 +163,13 @@ impl Stage {
             self.wine_prefix(state)?;
         }
         if let Mode::Docker {
-            cli, windows: true, ..
+            cli,
+            windows: true,
+            image,
+            ..
         } = &self.mode
         {
-            ensure_image(cli)?;
+            ensure_image(cli, *image)?;
         }
         Ok(())
     }

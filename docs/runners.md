@@ -72,7 +72,8 @@ when there is no `docker`. Linux compilers run in `debian:bookworm-slim`, pinned
 on `linux/amd64` or `linux/386`. Win32 compilers run in a local `reprobit-wine:2` i386 image
 that `rbit` builds once from a Dockerfile it carries. On Apple Silicon both run under
 emulation: OrbStack and Docker Desktop provide it, and the first build pulls or builds the
-image.
+image. Building the Wine image may take `[toolchain] image-timeout` seconds, else
+`REPROBIT_IMAGE_TIMEOUT` seconds, else 600; past that it is stopped and the build fails.
 
 ## Wine and Wibo
 

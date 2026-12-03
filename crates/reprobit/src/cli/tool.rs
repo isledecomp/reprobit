@@ -209,7 +209,11 @@ fn run_tool(catalog: &Catalog, id: &str, args: &[String]) -> Result<Outcome> {
     let runner = project
         .as_ref()
         .map_or("auto", |loaded| loaded.project.toolchain.runner.as_str());
-    let mode = Mode::pick(&installed.tool.runs, runner)?;
+    let mode = Mode::pick(&installed.tool.runs, runner)?.image_timeout(
+        project
+            .as_ref()
+            .and_then(|loaded| loaded.project.toolchain.image_timeout),
+    );
     if !matches!(mode, Mode::Host) {
         return staged::run(&installed, &path, mode, project.as_ref(), &cwd, args);
     }
