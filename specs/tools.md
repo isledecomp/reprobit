@@ -58,3 +58,44 @@ On a Unix host, every command a tool's `bin` map names is executable after insta
 Given a zip archive written with no Unix modes whose `bin/cc` is a shell script, and a catalog entry with `bin = { cc = "bin/cc" }`
 When the tool is installed and `rbit tool run <tool>:cc` runs
 Then the script runs and exits 0
+
+## TOOLS-7 An `sdk` Entry Installs Library Archives and Reports Their Directories
+
+A catalog entry of kind `sdk` holds a library or SDK archive. `rbit tool install` unpacks it, like any tool, and reports its install root and the absolute `lib` and `include` directories its `lib` and `include` lists name, each relative to the root. An install fails, and leaves nothing behind, when a listed directory is not in the unpacked archive.
+
+Given an `sdk` entry whose zip holds `lib/libc.a` and `include/stdio.h`, with `lib = ["lib"]` and `include = ["include"]`
+When `rbit --json tool install <sdk>` runs
+Then the output names the install root, a `lib` list holding `<root>/lib` and an `include` list holding `<root>/include`
+When the entry lists `include = ["missing"]`
+Then the install exits 2 and the error names `missing`
+And the tool is not installed
+
+## TOOLS-8 An `sdk` Is Never Run
+
+An `sdk` has no commands. `rbit tool which`, `rbit tool run`, and a project step that names one of its files as a command are refused with an error that names the tool as an `sdk`, and an `sdk` entry with a `bin` map fails to install.
+
+Given an installed `sdk` that holds the file `bin/tool`
+When `rbit --json tool which <sdk>:tool` and `rbit --json tool run <sdk>:tool` run
+Then each exits 2 and the error contains `sdk`
+When an `sdk` entry has `bin = { tool = "bin/tool" }` and `rbit tool install` runs
+Then it exits 2 and the error contains `sdk`
+
+## TOOLS-9 A rar or 7z Archive Unpacks
+
+A `url` fetch unpacks a RAR (version 4 or 5) or a 7z archive by content, with the same `strip` and path rules as a zip: an entry that climbs out of the install with `..` or starts at a root is unpacked inside the install and never outside it.
+
+Given a 7z archive and a RAR archive that each hold `lib/a.lib` and `include/a.h`
+When each is installed as a tool
+Then the install holds `lib/a.lib` and `include/a.h` with the archive's bytes
+Given a 7z archive with an entry named `../escape.txt`
+When it is installed
+Then `escape.txt` is in the install and no `escape.txt` exists beside the install directory
+
+## TOOLS-10 The Built-in `sdk` Entries Are Pinned
+
+Every built-in `sdk` entry has `license = "proprietary"`, a `homepage`, a `version`, a `summary`, and one or more fetches, each with an `https` `url` and a 64-digit `sha256`, and none has a `bin` map. The catalog holds the 41 PS2 SDK archives of the archive.org item `ps2_sdks` under the ids `ps2-sdk/<name>`.
+
+Given the built-in catalog
+When its entries of kind `sdk` are listed
+Then there are at least 41, each with the fields above
+And each id starts with `ps2-sdk/` and each `url` starts with `https://archive.org/download/ps2_sdks/`
