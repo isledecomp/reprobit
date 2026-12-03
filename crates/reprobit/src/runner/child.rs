@@ -91,7 +91,7 @@ fn spawned<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Pend
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         // The receiver is gone once the step timed out; nobody wants the result.
-        let _ = sender.send(work());
+        drop(sender.send(work()));
     });
     receiver
 }
