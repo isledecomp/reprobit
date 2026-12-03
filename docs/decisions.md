@@ -105,7 +105,7 @@ project without its ISO, `build/` and `original/` (790 MB); "AoZ mini" is that c
 
 | Item | Re-test | Result |
 | --- | --- | --- |
-| 1 | `cargo test -p reprobit --test rbit -- build::` (BUILD-1, 2, 8, 10 with a fake container client) | Pass. With real Docker, `rbit build` on the AoZ copy ran its 209 steps one at a time at 24 to 35 s each (a bare `docker run` of `reprobit-wine:2` takes 7.75 s), so a full build takes over an hour; nothing hung. Killing `rbit` with `kill -9` mid-step left its container `reprobit-50129-0` behind, `Exited (0)`, and `docker ps -a` lists eight older `reprobit-*` containers, one `Created` and never started. Fixed by BUILD-26: the next build removes a container whose `rbit` died |
+| 1 | `cargo test -p reprobit --test rbit -- build::` (BUILD-1, 2, 8, 10 with a fake container client) | Pass. With real Docker, `rbit build` on the AoZ copy ran its steps one at a time, the steps watched taking 24 to 35 s each (a bare `docker run` of `reprobit-wine:2` takes 7.75 s); nothing hung. That run was killed before it finished, so its full-build time was not measured; the cold build below measured it. Killing `rbit` with `kill -9` mid-step left its container `reprobit-50129-0` behind, `Exited (0)`, and `docker ps -a` lists eight older `reprobit-*` containers, one `Created` and never started. Fixed by BUILD-26: the next build removes a container whose `rbit` died. A cold AoZ build with `rbit` from `6133e9c` (peer session `aoz-37`, 2026-12-03) printed "Built 209 steps (0 from cache)", exit 0, in 14 min 12 s; its 209 objects are byte-identical to those of AoZ's build whose `build/SLUS_207.22` checks `OK`, and `docker ps -a` then listed no `reprobit-*` container |
 | 2 | Two `rbit build` runs started one second apart on AoZ mini | Pass: the second printed "Waiting for another rbit build in this project to finish" and built after the first (BUILD-3 passes too) |
 | 3 | `[paths]` added to AoZ mini, then `rbit build` | Pass: "Built 3 steps (0 from cache)" (BUILD-4 passes too) |
 | 5 | AoZ mini, whose second and third steps run `decompme/ps2/mwcps2-3.0-011126:mwccps2.exe` and `decompme/ps2/mwcps2-3.0.1-020123:mwccps2.exe` | Pass: "Built 3 steps (0 from cache)" in 71.6 s, exit 0; no container left (BUILD-7 passes too) |
@@ -113,7 +113,7 @@ project without its ISO, `build/` and `original/` (790 MB); "AoZ mini" is that c
 | 7 | BUILD-5 tests | Pass |
 | 8 | `rbit locate SLUS_207.22` with the two SCE SDK trees only, then with the 54 archives `sdkmatch.py` searches (SDK, ee-gcc toolchains, CodeWarrior `MSLGCC_PS2.LIB`) | The first run gives "78/361 members linked"; the second gives 179 linked members, 990 functions. AoZ's `config/sdk.tsv` places 185 members by bytes. So most of the 38-vs-94 gap was the archive list. The 21 rows still missing are all CodeWarrior `MSLGCC_PS2.LIB` members, whose short functions `locate` calls `ambiguous`. Open |
 | 4, 11 | `rbit live`, `rbit compilers` | Both "unrecognized subcommand". Open |
-| 9, 10 | `rbit triage --help`, `rbit submit --help` | Triage ranks by its own distance; submit grades the claimed function only. Open |
+| 9, 10 | `rbit triage --help`, `rbit submit --help` | Triage ranks by its own distance (open, see the score hook). Item 10 fixed by WORK-9: `rbit submit` grades every function of the unit from the same compile and reports the others that changed grade; a submission that breaks a matched function gets the verdict `broke` and the claim stays open. `work::work_9_*` (3 tests) fail before the change and pass after; forcing the broken list empty fails all 3 |
 | 14 | The item 6 run | Reproduced: "Environment variable 'MWCIncludes' not found". Open |
 
 ## Compiler and Platform Facts Already in Core
@@ -136,3 +136,30 @@ parsed. A fact that picks one compiler's or one console's behaviour moves.
 | Wine runner image `reprobit-wine:2` | `runner.rs`, `runner/container.rs`, `runner/prefix.rs` | Stays: a runner runs a Windows program on any host, whatever the compiler |
 | i386 register renames, CodeView and DWARF rewrites, PE and OMF readers, MIPS relocation masks, the instruction-set table, console image formats | `rewrite.rs:33-50`, `rewrite/codeview.rs`, `rewrite/dwarf.rs`, `binary/normalize.rs`, `binary/omf.rs`, `binary/function.rs:52-72`, `decode.rs:11-42,117-143`, `scan/format.rs` | Stay: format facts |
 | splat symbol-map parsing | `score/carve.rs` | Stays as the default reader; a `symbols` hook add-on replaces it for other formats |
+
+## AoZ Tools and Their `rbit` Equivalents
+
+Items 12, 19 and 20 of [kernel-gaps.md](kernel-gaps.md): each AoZ tool that wraps `rbit` or
+repeats its work, read on 2026-12-03 from AoZ's `tools/` and from `rbit` on `0d8feaa`. "Pending"
+names a kernel item whose slice has not landed yet; its row is updated when it does.
+
+| AoZ tool | What it does | `rbit` equivalent, or why none |
+| --- | --- | --- |
+| `fncmp.py` | Compiles a source and compares one function with the game binary (`fncmp.py:1-10`) | `rbit score` and `rbit submit`; its addend and file-local data checks (`fncmp.py:47-62,141-165`) move to the `mips-elf-verdict` add-on (item 17, pending), and its linker-script check (`fncmp.py:208-215`) to the `mwccps2` add-on (item 16) |
+| `rbitproj.py` | Writes `reprobit.toml` steps and runs `rbit setup` and `rbit build` (`rbitproj.py:43-98`); lines 58-59 set `MWCIncludes` | `rbit onboard --template` writes the project (item 21, pending); `MWCIncludes` moves to the `mwccps2` add-on (item 14) |
+| `configure.py` | Writes `build.ninja` with compile, link, pack, check and `sdklink` rules (`configure.py:33-104`) | None, by decision (item 19): `rbit` writes no `build.ninja`. The compile rule already calls `rbit`; the link, pack and check rules run AoZ's own layout (`config/units.tsv`), which no other project shares, and `rbit import` reads a build graph (`compile_commands.json`) rather than writing one. A template may ship a `configure.py` of its own |
+| `srcmeta.py` | Reads a source's `// COMPILER:` and `// FLAGS:` lines | The source-metadata hook with the `mwccps2` add-on (item 16) |
+| `permute.py` | Runs decomp-permuter and parses `fncmp` output with a regex (`permute.py:202-209`) | `rbit permute`; the score hook gives it the add-on's measure (item 18, pending) |
+| `link.py` | Links `main` from objects, keeping the original bytes for each unmatched function, and checks addends, literals and file-local data while it links | Grading: `rbit score` against `reference-binary` and `reference-symbols` (SCORE spec, linked binary). Checks: the `mips-elf-verdict` add-on (item 17). The image itself stays AoZ's: it is a link step over AoZ's unit layout, which a project runs as a `[[step]]` or a ninja rule |
+| `live.py` | Serves a live progress treemap | The read-only progress view (item 4, pending) |
+| `draft.py` | Runs m2c with `-t mipsee-mwcc-c++` on `disasm.py --m2c` output, finding m2c in another checkout (`draft.py:24,29-34`) | `rbit tool run spimdisasm elfObjDisasm <object> <dir>` then `rbit tool run m2c -t mipsee-mwcc-c++ <dir>/<object>.text.s`, both catalog tools. On AoZ's `build/q/7dd6.o` this printed `PShadowVolume *__ct__13PShadowVolumeFv(PShadowVolume *this)` with its body; item 12 below |
+| `claimed.py` | Names the source whose `// FUNCTION:` tag claims an address, or lists duplicate claims | None, by decision: the `// FUNCTION:` tag is AoZ's own convention, so the check stays with it. `rbit claim` hands a function to a worker and keeps the work log |
+| `regress.py` | Lists `// FUNCTION:` tags that the last link did not place | `rbit score --regressions` lists functions that matched before and do not now. The link-placement part reads `link.py`'s `build/link.tsv` and stays with it |
+| `check.py` | Prints `PATH: OK` when the SHA-1 matches | `rbit verify` |
+| `sdkmatch.py`, `sdklink.py`, `tumap.py` | Place SDK archive members by bytes, check that placed members link unchanged, and assign functions to translation units | `rbit locate` places members (item 8, re-test above). `tumap.py`'s unit assignment reads AoZ's local-symbol blocks and `__FILE__` strings; `rbit onboard --split` splits by the splitter's rules instead, so `tumap.py` stays AoZ's |
+| `disasm.py`, `objdis.py` | Disassemble one function or a whole MIPS object | `rbit tool run spimdisasm` (catalog `spimdisasm==1.42.4`), as in the `draft.py` row; `rbit objdiff` writes the side-by-side view |
+
+| Item | Decision | Evidence |
+| --- | --- | --- |
+| 12 | m2c is a catalog tool, so no repo points at another checkout. The pinned revision `c632946b8cfb` already has the `mipsee` platform and the `mwcc` compiler with C++ (`m2c/options.py:41,80,85,131-132`) | `diff -rq` of its `m2c/` against OpenGodHand's `tools/ext/m2c/m2c`, the copy `draft.py` uses, lists no difference; `rbit tool run m2c -t mipsee-mwcc-c++ f.s` turned `add__Fii` into `s32 add__Fii(s32 arg0, s32 arg1)` with the comment `/* add (int, int) */`, exit 0 |
+| 19 | `rbit` writes no `build.ninja`; each repo keeps its own | See the `configure.py` row |
