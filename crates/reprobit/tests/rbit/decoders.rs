@@ -10,6 +10,7 @@ use object::{
 };
 use serde_json::Value;
 
+#[cfg(unix)]
 use super::permute::{permute_symbol, permute_world_of};
 use super::score::unit_world;
 use super::{World, succeeds};
@@ -421,6 +422,8 @@ fn decode_4_triage_counts_a_near_miss_on_every_architecture() {
     }
 }
 
+/// Unix only, like the `permute` tests: the fake permuter is a shell script.
+#[cfg(unix)]
 #[test]
 fn decode_4_the_permute_gate_passes_a_near_miss_on_every_architecture() {
     for target in &TARGETS {
