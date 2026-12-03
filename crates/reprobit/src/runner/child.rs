@@ -2,7 +2,8 @@
 
 use std::io::{Read, Write as _};
 use std::process::{Command, Output, Stdio};
-use std::thread::{self, JoinHandle};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
@@ -34,7 +35,7 @@ pub(crate) fn run(
     let writer = match stdin {
         Some(bytes) => {
             let mut pipe = child.stdin.take().context("child stdin")?;
-            Some(thread::spawn(move || pipe.write_all(&bytes)))
+            Some(spawned(move || pipe.write_all(&bytes)))
         }
         None => None,
     };
@@ -54,13 +55,21 @@ pub(crate) fn run(
         }
         thread::sleep(POLL);
     };
+    // The program has exited, but a background child may still hold its
+    // pipes, so each reader and the writer get only the time the step has left.
+    let (Some(stdout), Some(stderr)) = (received(&stdout, deadline)?, received(&stderr, deadline)?)
+    else {
+        return Ok(None);
+    };
     let output = Output {
         status,
-        stdout: joined(stdout)??,
-        stderr: joined(stderr)??,
+        stdout: stdout?,
+        stderr: stderr?,
     };
     if let Some(writer) = writer {
-        let written = joined(writer)?;
+        let Some(written) = received(&writer, deadline)? else {
+            return Ok(None);
+        };
         if status.success() {
             written?;
         }
@@ -68,15 +77,30 @@ pub(crate) fn run(
     Ok(Some(output))
 }
 
-fn drain(mut pipe: impl Read + Send + 'static) -> JoinHandle<std::io::Result<Vec<u8>>> {
-    thread::spawn(move || {
+/// What a helper thread sends back when it ends.
+type Pending<T> = Receiver<T>;
+
+fn drain(mut pipe: impl Read + Send + 'static) -> Pending<std::io::Result<Vec<u8>>> {
+    spawned(move || {
         let mut bytes = Vec::new();
         pipe.read_to_end(&mut bytes).map(|_| bytes)
     })
 }
 
-fn joined<T>(handle: JoinHandle<T>) -> Result<T> {
-    handle
-        .join()
-        .map_err(|_| anyhow!("a child pipe thread panicked"))
+fn spawned<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Pending<T> {
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        // The receiver is gone once the step timed out; nobody wants the result.
+        let _ = sender.send(work());
+    });
+    receiver
+}
+
+/// What a helper thread produced, or `None` when `deadline` passes first.
+fn received<T>(pending: &Pending<T>, deadline: Instant) -> Result<Option<T>> {
+    match pending.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        Ok(value) => Ok(Some(value)),
+        Err(RecvTimeoutError::Timeout) => Ok(None),
+        Err(RecvTimeoutError::Disconnected) => Err(anyhow!("a child pipe thread panicked")),
+    }
 }

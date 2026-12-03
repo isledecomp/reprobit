@@ -115,6 +115,30 @@ fn build_2_a_contained_steps_container_stops_with_it() {
     );
 }
 
+/// BUILD-8: a step whose program exits while a background child holds its
+/// output open is still stopped at the step's `timeout`.
+#[test]
+fn build_8_the_deadline_covers_what_the_step_holds_open() {
+    let world = installed(World::with_compiler(
+        b"#!/bin/sh\nsleep 30 &\nexit 0\n",
+        None,
+    ));
+    world.edit(
+        "reprobit.toml",
+        &project("", &format!("{COPY}\ntimeout = 2"), ""),
+    );
+    let started = Instant::now();
+    let run = world.rbit(&["build"]);
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "the step ran {:?}",
+        started.elapsed()
+    );
+    assert_eq!(run.code, 2, "{}\n{}", run.json, run.stderr);
+    let error = run.json["error"].as_str().expect("error text");
+    assert!(error.contains("compile.main"), "{error}");
+}
+
 /// BUILD-3: a second build waits for the first instead of sharing its stage.
 #[test]
 fn build_3_one_build_at_a_time_per_project() {
