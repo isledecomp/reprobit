@@ -5,8 +5,7 @@
 use std::fs;
 
 use object::{
-    Architecture, BinaryFormat, Endianness, SectionKind, SymbolFlags, SymbolKind, SymbolScope, elf,
-    write,
+    Architecture, BinaryFormat, Endianness, SymbolFlags, SymbolKind, SymbolScope, elf, write,
 };
 use serde_json::Value;
 
@@ -25,6 +24,8 @@ struct Target {
     thumb: bool,
     /// An MS-DOS OMF object rather than an ELF one.
     omf: bool,
+    /// The container, which picks the PowerPC set: ELF, or Mach-O for `AltiVec`.
+    format: BinaryFormat,
     /// Adds 1 to a register.
     base: &'static [u8],
     /// `base` adding 2.
@@ -38,7 +39,7 @@ struct Target {
     mnemonics: [&'static str; 2],
 }
 
-const TARGETS: [Target; 13] = [
+const TARGETS: [Target; 16] = [
     Target {
         name: "mipsel",
         architecture: Architecture::Mips,
@@ -46,6 +47,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 0,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x01, 0x00, 0x82, 0x24],
         immediate: &[0x02, 0x00, 0x82, 0x24],
         register: &[0x01, 0x00, 0x83, 0x24],
@@ -62,6 +64,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 0x0092_0000,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x01, 0x00, 0x82, 0x24],
         immediate: &[0x02, 0x00, 0x82, 0x24],
         register: &[0x01, 0x00, 0x83, 0x24],
@@ -75,11 +78,29 @@ const TARGETS: [Target; 13] = [
         e_flags: 0x00a2_0000,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x01, 0x00, 0x82, 0x24],
         immediate: &[0x02, 0x00, 0x82, 0x24],
         register: &[0x01, 0x00, 0x83, 0x24],
         ret: &0x0085_102c_u32.to_le_bytes(),
         mnemonics: ["addiu", "max"],
+    },
+    // The PS1's R3000 with its GTE, picked by a little-endian MIPS I object. It ends on
+    // `rtps`, which GNU as 2.47 with `-march=r3000` writes from `c2 0x180001`; the base MIPS
+    // set reads it as a bare coprocessor 2 word.
+    Target {
+        name: "r3000",
+        architecture: Architecture::Mips,
+        endian: Endianness::Little,
+        e_flags: 0,
+        thumb: false,
+        omf: false,
+        format: BinaryFormat::Elf,
+        base: &[0x01, 0x00, 0x82, 0x24],
+        immediate: &[0x02, 0x00, 0x82, 0x24],
+        register: &[0x01, 0x00, 0x83, 0x24],
+        ret: &0x4a18_0001_u32.to_le_bytes(),
+        mnemonics: ["addiu", "rtps"],
     },
     Target {
         name: "mips",
@@ -88,6 +109,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 0x2000_0000,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x24, 0x82, 0x00, 0x01],
         immediate: &[0x24, 0x82, 0x00, 0x02],
         register: &[0x24, 0x83, 0x00, 0x01],
@@ -101,11 +123,43 @@ const TARGETS: [Target; 13] = [
         e_flags: 0,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x38, 0x63, 0x00, 0x01],
         immediate: &[0x38, 0x63, 0x00, 0x02],
         register: &[0x38, 0x83, 0x00, 0x01],
         ret: &[0x4e, 0x80, 0x00, 0x20],
         mnemonics: ["addi", "blr"],
+    },
+    // The Xbox 360's Xenon from a 64-bit ELF and Mac OS X's AltiVec from Mach-O. Each ends on
+    // `vaddubm 2,3,4`, as `llvm-mc -mattr=+altivec -show-encoding` 23.1.6 writes it for
+    // `powerpc64-unknown-linux-gnu` and `powerpc-apple-darwin`; Gekko has no vector unit.
+    Target {
+        name: "xenon",
+        architecture: Architecture::PowerPc64,
+        endian: Endianness::Big,
+        e_flags: 0,
+        thumb: false,
+        omf: false,
+        format: BinaryFormat::Elf,
+        base: &[0x38, 0x63, 0x00, 0x01],
+        immediate: &[0x38, 0x63, 0x00, 0x02],
+        register: &[0x38, 0x83, 0x00, 0x01],
+        ret: &[0x10, 0x43, 0x20, 0x00],
+        mnemonics: ["addi", "vaddubm"],
+    },
+    Target {
+        name: "altivec",
+        architecture: Architecture::PowerPc,
+        endian: Endianness::Big,
+        e_flags: 0,
+        thumb: false,
+        omf: false,
+        format: BinaryFormat::MachO,
+        base: &[0x38, 0x63, 0x00, 0x01],
+        immediate: &[0x38, 0x63, 0x00, 0x02],
+        register: &[0x38, 0x83, 0x00, 0x01],
+        ret: &[0x10, 0x43, 0x20, 0x00],
+        mnemonics: ["addi", "vaddubm"],
     },
     Target {
         name: "arm",
@@ -114,6 +168,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 0x0500_0000,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x01, 0x00, 0x80, 0xe2],
         immediate: &[0x02, 0x00, 0x80, 0xe2],
         register: &[0x01, 0x10, 0x80, 0xe2],
@@ -127,6 +182,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 0x0500_0000,
         thumb: true,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x01, 0x30],
         immediate: &[0x02, 0x30],
         register: &[0x01, 0x31],
@@ -140,6 +196,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 0,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x00, 0x04, 0x00, 0x91],
         immediate: &[0x00, 0x08, 0x00, 0x91],
         register: &[0x01, 0x04, 0x00, 0x91],
@@ -154,6 +211,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 9,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x01, 0xe4],
         immediate: &[0x02, 0xe4],
         register: &[0x01, 0xe5],
@@ -168,6 +226,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 2,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0xe4, 0x01],
         immediate: &[0xe4, 0x02],
         register: &[0xe5, 0x01],
@@ -184,6 +243,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 0,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x83, 0xc0, 0x01],
         immediate: &[0x83, 0xc0, 0x02],
         register: &[0x83, 0xc1, 0x01],
@@ -197,6 +257,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 0,
         thumb: false,
         omf: false,
+        format: BinaryFormat::Elf,
         base: &[0x83, 0xc0, 0x01],
         immediate: &[0x83, 0xc0, 0x02],
         register: &[0x83, 0xc1, 0x01],
@@ -210,6 +271,7 @@ const TARGETS: [Target; 13] = [
         e_flags: 0,
         thumb: false,
         omf: true,
+        format: BinaryFormat::Elf,
         // `mov ax,1`, `mov ax,2`, `mov cx,1` and `ret`, per `ndisasm -b 16`. A 32-bit
         // decoder reads `b8` with a 4-byte immediate and swallows the next instruction.
         base: &[0xb8, 0x01, 0x00],
@@ -230,13 +292,17 @@ fn object_of(target: &Target, functions: &[(&str, &[&[u8]])]) -> Vec<u8> {
             .collect();
         return omf_object(&functions, None);
     }
-    let mut object = write::Object::new(BinaryFormat::Elf, target.architecture, target.endian);
-    object.flags = object::FileFlags::Elf {
-        os_abi: elf::ELFOSABI_NONE,
-        abi_version: 0,
-        e_flags: elf::FileFlags(target.e_flags),
-    };
-    let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
+    let mut object = write::Object::new(target.format, target.architecture, target.endian);
+    // Mach-O would prefix `_`; each target names its functions alike.
+    object.mangling = write::Mangling::None;
+    if target.format == BinaryFormat::Elf {
+        object.flags = object::FileFlags::Elf {
+            os_abi: elf::ELFOSABI_NONE,
+            abi_version: 0,
+            e_flags: elf::FileFlags(target.e_flags),
+        };
+    }
+    let text = object.section_id(write::StandardSection::Text);
     for (name, instructions) in functions {
         let code = instructions.concat();
         let value = object.append_section_data(text, &code, 4);
