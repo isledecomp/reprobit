@@ -40,7 +40,7 @@ fn minimum(dir: &Path, name: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn compare_turns_around_with_its_branch_mirrored() {
+fn compare_turns_around_with_branch_mirrored() {
     let dir = tempfile::tempdir().unwrap();
     let path = minimum(dir.path(), "f.obj");
     let output = exchange(&path, "2");
@@ -76,7 +76,7 @@ fn compare_turns_around_with_its_branch_mirrored() {
 }
 
 #[test]
-fn compare_keeps_its_order_when_later_instruction_reads_its_carry() {
+fn compare_keeps_order_when_later_instruction_reads_carry() {
     let dir = tempfile::tempdir().unwrap();
     // `jl +3` over `adc eax, 0`, which reads the carry the compare set.
     let path = object(
@@ -135,7 +135,7 @@ fn x87_load_and_product_trade_operands() {
 }
 
 #[test]
-fn x87_pair_keeps_its_operands_when_branch_enters_between_them() {
+fn x87_pair_keeps_operands_when_branch_enters_between_them() {
     let dir = tempfile::tempdir().unwrap();
     // `test eax, eax`, `je +4` to `fadd dword [eax]` after `fld dword [esp+4]`,
     // whose start moves when the operands, of different lengths, trade places.
@@ -199,7 +199,7 @@ fn equality_test_loads_either_slot() {
 }
 
 #[test]
-fn equality_test_keeps_its_slots_when_loaded_value_is_returned() {
+fn equality_test_keeps_slots_when_loaded_value_is_returned() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),

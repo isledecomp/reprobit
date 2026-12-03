@@ -79,7 +79,7 @@ fn decode_5_builder_reproduces_specifications_checksums() {
 
 /// DECODE-5
 #[test]
-fn decode_5_code_segment_and_its_public_name_are_read() {
+fn decode_5_code_segment_and_public_name_are_read() {
     let bytes = module(&[ledata(0, &[0x90, 0x90, 0xc3])]);
 
     let module = parse(&bytes).expect("module");
@@ -106,7 +106,7 @@ fn decode_5_code_segment_and_its_public_name_are_read() {
 
 /// DECODE-5
 #[test]
-fn decode_5_iterated_data_expands_its_nested_blocks() {
+fn decode_5_iterated_data_expands_nested_blocks() {
     let bytes = module(&[LIDATA_ALPHA_BETA.to_vec()]);
 
     let module = parse(&bytes).expect("module");
@@ -116,7 +116,7 @@ fn decode_5_iterated_data_expands_its_nested_blocks() {
 
 /// DECODE-5
 #[test]
-fn decode_5_data_records_fill_segment_at_their_offsets() {
+fn decode_5_data_records_fill_segment_at_offsets() {
     let bytes = module(&[ledata(4, &[0xaa]), ledata(0, &[0xbb, 0xcc])]);
 
     let module = parse(&bytes).expect("module");
@@ -137,7 +137,7 @@ fn decode_5_only_omf_header_makes_omf_object() {
 
 /// DECODE-6
 #[test]
-fn decode_6_fixup_is_relocation_as_wide_as_its_location() {
+fn decode_6_fixup_is_relocation_as_wide_as_location() {
     // call _g: e8 00 00; self-relative 16-bit offset at 1, frame by target, external 1.
     let fixupp = record(0x9c, &[0x84, 0x01, 0x56, 0x01]);
     let bytes = module(&[extdef(&["_g"]), ledata(0, &[0xe8, 0, 0, 0xc3]), fixupp]);

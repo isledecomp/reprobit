@@ -216,7 +216,7 @@ fn image_build_stops(
 
 /// BUILD-11: an image build past `image-timeout` stops the build before any step runs.
 #[test]
-fn build_11_image_build_past_its_limit_is_stopped() {
+fn build_11_image_build_past_limit_is_stopped() {
     let calls = image_build_stops(
         "image-timeout = 1",
         HANGING_BUILD,
@@ -330,7 +330,7 @@ fn build_9_container_that_is_present_is_not_retried() {
 /// BUILD-10: the container is removed after a timeout kill, a failed step and
 /// a successful one.
 #[test]
-fn build_10_no_container_outlives_its_step() {
+fn build_10_no_container_outlives_step() {
     let cases = [
         (
             1,

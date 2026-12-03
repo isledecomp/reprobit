@@ -35,7 +35,7 @@ fn calling() -> Handle {
 }
 
 #[test]
-fn addon_4_mips_function_decodes_to_its_ops() {
+fn addon_4_mips_function_decodes_to_ops() {
     let script = load(
         "function probe(h)
            local code = h:bytes('f')
@@ -64,7 +64,7 @@ fn addon_4_mips_function_decodes_to_its_ops() {
 }
 
 #[test]
-fn addon_4_x86_function_lists_its_relocations() {
+fn addon_4_x86_function_lists_relocations() {
     let script = load(
         "function probe(h)
            local rows = h:relocations('_f')

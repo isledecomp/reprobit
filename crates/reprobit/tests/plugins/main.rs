@@ -96,7 +96,7 @@ fn assert_none(problems: &[String]) {
 }
 
 #[test]
-fn skills_are_named_for_their_directory_and_described_briefly() {
+fn skills_are_named_for_directory_and_described_briefly() {
     let mut problems = Vec::new();
     let mut count = 0;
     for plugin in plugins() {
@@ -385,7 +385,7 @@ fn fnscore(log: &[&str], extra: &[&str]) -> (i32, String) {
 
 /// MATCH-1: the scorer refuses an attempt past the function's budget.
 #[test]
-fn match_1_scorer_stops_function_at_its_budget() {
+fn match_1_scorer_stops_function_at_budget() {
     let log: Vec<String> = (0..25).map(|at| format!("DIFF {}", 30 - at)).collect();
     let log: Vec<&str> = log.iter().map(String::as_str).collect();
 
@@ -418,7 +418,7 @@ fn match_2_scorer_stops_stalled_function() {
 
 /// MATCH-3: the scorer refuses an attempt once its timeout passed since the first timed one.
 #[test]
-fn match_3_scorer_stops_at_its_timeout() {
+fn match_3_scorer_stops_at_timeout() {
     let log = ["DIFF 5\t1000"];
 
     let (code, out) = fnscore(&log, &[]);
@@ -431,7 +431,7 @@ fn match_3_scorer_stops_at_its_timeout() {
 
 /// MATCH-4: each `STOP` names its reason, and `--stall` raises the stall limit.
 #[test]
-fn match_4_each_stop_names_its_reason() {
+fn match_4_each_stop_names_reason() {
     let budget: Vec<String> = (0..25).map(|at| format!("DIFF {}", 30 - at)).collect();
     let budget: Vec<&str> = budget.iter().map(String::as_str).collect();
     let (_, out) = fnscore(&budget, &[]);

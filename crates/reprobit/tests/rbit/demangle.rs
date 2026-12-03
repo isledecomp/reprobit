@@ -16,7 +16,7 @@ fn demangle(symbol: &str) -> Value {
 
 /// DEMANGLE-1
 #[test]
-fn demangle_1_const_method_names_its_nested_class() {
+fn demangle_1_const_method_names_nested_class() {
     let entry = demangle("what__Q23std9exceptionCFv");
     assert_eq!(entry["scheme"], "codewarrior");
     assert_eq!(entry["demangled"], "std::exception::what(void) const");

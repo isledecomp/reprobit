@@ -81,7 +81,7 @@ fn flags_1_removed_flag_is_found() {
 
 /// FLAGS-2: the sweep stops on its budget, a stall and its timeout, each typed.
 #[test]
-fn flags_2_sweep_stops_on_its_limits() {
+fn flags_2_sweep_stops_on_limits() {
     let world = needs_o2();
     let candidates = ["--flag", "-O1", "--flag", "-O3", "--flag", "-O2"];
     let stopped = |extra: &[&str], tried: u64, stop: &str| {

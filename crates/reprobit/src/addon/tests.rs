@@ -23,7 +23,7 @@ fn installed(script: &[u8]) -> tempfile::TempDir {
 }
 
 #[test]
-fn addon_1_script_that_matches_its_pin_is_read() {
+fn addon_1_script_that_matches_pin_is_read() {
     let dir = installed(SCRIPT);
     let tool = addon(Some("init.lua"), Some(&digest::bytes(SCRIPT)));
 

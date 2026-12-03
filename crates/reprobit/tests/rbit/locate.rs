@@ -138,7 +138,7 @@ fn locate_named(image: &[(&str, &[u8], Option<&str>)], archives: &[&Members<'_>]
 
 /// LOCATE-1: a function placed once is found at its address despite its filled relocation.
 #[test]
-fn locate_finds_function_placed_once_at_its_address() {
+fn locate_finds_function_placed_once_at_address() {
     let run = locate(&[]);
     let load = function(&run, "a.obj", "_load");
     assert_eq!(
@@ -149,7 +149,7 @@ fn locate_finds_function_placed_once_at_its_address() {
 
 /// LOCATE-2: a member is linked only when every function it defines is found.
 #[test]
-fn locate_counts_member_linked_only_when_all_its_functions_are_found() {
+fn locate_counts_member_linked_only_when_all_functions_are_found() {
     let run = locate(&["--all"]);
     assert_eq!(function(&run, "a.obj", "_two")["address"], 10);
     assert_eq!(function(&run, "b.obj", "_one")["status"], "absent");
@@ -309,7 +309,7 @@ fn locate_counts_copies_of_one_member_in_several_archives_once() {
 
 /// LOCATE-8: a function at several places is found where its member's other function puts it.
 #[test]
-fn locate_places_short_function_beside_its_members_other_function() {
+fn locate_places_short_function_beside_members_other_function() {
     let member: &Members<'_> = &[("m.obj", &[("_one", ONE, None), ("_zero", ZERO, None)])];
     let beside = [ZERO, &[0xcc], ONE, ZERO, &[0xcc]].concat();
     let run = locate_named(&[("_image", &beside, None)], &[member]);

@@ -59,7 +59,7 @@ fn stderr(output: &crate::Output) -> String {
 }
 
 #[test]
-fn value_moves_to_another_register_along_all_its_uses() {
+fn value_moves_to_another_register_along_all_uses() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -77,7 +77,7 @@ fn value_moves_to_another_register_along_all_its_uses() {
 }
 
 #[test]
-fn use_renamed_apart_from_its_definition_is_refused() {
+fn use_renamed_apart_from_definition_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -119,7 +119,7 @@ fn place_entered_from_outside_starts_with_original_values() {
 }
 
 #[test]
-fn register_caller_sees_must_keep_its_value() {
+fn register_caller_sees_must_keep_value() {
     let dir = tempfile::tempdir().unwrap();
     // Without `mov edx, 0`, the caller would see the doubled value in `edx`.
     let path = object(
@@ -257,7 +257,7 @@ fn guarded(ebp: bool) -> Vec<Vec<u8>> {
 }
 
 #[test]
-fn longer_base_takes_padding_and_its_branch_follows() {
+fn longer_base_takes_padding_and_branch_follows() {
     let dir = tempfile::tempdir().unwrap();
     let original = guarded(false);
     let parts: Vec<&[u8]> = original.iter().map(Vec::as_slice).collect();

@@ -23,7 +23,7 @@ fn docker(cli: PathBuf) -> Mode {
 }
 
 #[test]
-fn docker_is_ready_only_when_its_daemon_answers() {
+fn docker_is_ready_only_when_daemon_answers() {
     let directory = tempfile::tempdir().expect("temp dir");
     let up = directory.path().join("up");
     let down = directory.path().join("down");

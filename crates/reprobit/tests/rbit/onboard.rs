@@ -77,7 +77,7 @@ fn exists(world: &World, relative: &str) -> bool {
 }
 
 #[test]
-fn onboard_1_binary_becomes_project_with_its_reference_and_symbols() {
+fn onboard_1_binary_becomes_project_with_reference_and_symbols() {
     let elf = ps2_elf();
 
     let (world, found) = onboard("game.elf", &elf);
@@ -264,7 +264,7 @@ fn onboard_4_failed_split_fails_and_keeps_skeleton() {
 }
 
 #[test]
-fn onboard_4_split_past_its_timeout_is_stopped() {
+fn onboard_4_split_past_timeout_is_stopped() {
     let wait = if cfg!(windows) {
         "ping -n 30 127.0.0.1 >nul"
     } else {

@@ -350,7 +350,7 @@ fn decode_1_distance_weighs_edits_on_every_architecture() {
 
 /// DECODE-2
 #[test]
-fn decode_2_thumb_function_starts_at_its_even_address() {
+fn decode_2_thumb_function_starts_at_even_address() {
     let world = World::new();
     let thumb = &TARGETS[4];
     let reference = object_of(thumb, &[("f", &[thumb.base, thumb.base, thumb.ret])]);
@@ -452,7 +452,7 @@ fn call_object(opcode: u8, field: [u8; 2], target: &str) -> Vec<u8> {
 
 /// DECODE-5
 #[test]
-fn decode_5_omf_object_grades_each_public_function_of_its_code_segment() {
+fn decode_5_omf_object_grades_each_public_function_of_code_segment() {
     let world = World::new();
     let both = |change: &[u8]| {
         omf_object(
@@ -477,7 +477,7 @@ fn decode_5_omf_object_grades_each_public_function_of_its_code_segment() {
 
 /// DECODE-6
 #[test]
-fn decode_6_fixup_masks_its_field_and_changed_instruction_is_difference() {
+fn decode_6_fixup_masks_field_and_changed_instruction_is_difference() {
     let world = World::new();
     let reference = call_object(0xe8, [0x00, 0x00], "_g");
 

@@ -62,7 +62,7 @@ fn function_symbol(kind: u16, class: u8, aux: u8, size: u32) -> [u8; 36] {
 }
 
 #[test]
-fn external_function_takes_its_size_from_its_auxiliary_record() {
+fn external_function_takes_size_from_auxiliary_record() {
     assert_eq!(
         super::coff::function_size(&function_symbol(0x20, 2, 1, 12), 0),
         Some(12)
@@ -84,7 +84,7 @@ fn symbols_without_recorded_size_have_none() {
 }
 
 #[test]
-fn function_ends_at_its_size_then_next_symbol_then_its_section() {
+fn function_ends_at_size_then_next_symbol_then_section() {
     use super::coff::function_end;
     assert_eq!(function_end(4, Some(6), [8, 30], 40), 10);
     assert_eq!(function_end(4, None, [2, 4, 30, 8], 40), 8);

@@ -22,7 +22,7 @@ fn plain_lines_are_hex_with_or_without_prefix() {
 }
 
 #[test]
-fn malformed_line_names_its_number() {
+fn malformed_line_names_number() {
     for text in ["foo bar\n", "a b c d\n", "x = zz;\n", "1000 zz foo\n"] {
         let error = format!("{:#}", parse(text).expect_err(text));
         assert!(error.contains("line 1"), "{text:?}: {error}");

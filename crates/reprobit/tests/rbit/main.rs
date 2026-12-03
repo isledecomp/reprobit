@@ -236,7 +236,7 @@ fn installed_tools_live_under_home_and_can_be_removed() {
 }
 
 #[test]
-fn command_nested_in_app_bundle_is_found_by_its_name() {
+fn command_nested_in_app_bundle_is_found_by_name() {
     let world = World::new();
     let catalog = world.temp.path().join("catalog.toml");
     let text = fs::read_to_string(&catalog).expect("catalog");
@@ -296,7 +296,7 @@ fn catalog_lists_and_describes_tools() {
 }
 
 #[test]
-fn init_writes_project_and_ignores_its_state() {
+fn init_writes_project_and_ignores_state() {
     let world = World::new();
     let fresh = world.temp.path().join("fresh");
     let dir = fresh.to_string_lossy().into_owned();
@@ -606,7 +606,7 @@ fn step_may_not_read_reference() {
 }
 
 #[test]
-fn reference_that_does_not_match_its_pin_is_reported() {
+fn reference_that_does_not_match_pin_is_reported() {
     let world = World::new();
     world.edit(
         "reprobit.toml",

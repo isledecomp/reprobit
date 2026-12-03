@@ -217,7 +217,7 @@ fn stopped(run: &super::Run, tried: u64, stop: &str) {
 
 /// GRIND-2: grind stops at its budget with a typed reason.
 #[test]
-fn grind_2_stops_at_its_budget() {
+fn grind_2_stops_at_budget() {
     stopped(
         &grind_unmatched(&["--family", "forward", "--limit", "3"]),
         4,
@@ -242,7 +242,7 @@ fn grind_3_stops_stalled_search() {
 
 /// GRIND-4: grind stops at its timeout.
 #[test]
-fn grind_4_stops_at_its_timeout() {
+fn grind_4_stops_at_timeout() {
     stopped(
         &grind_unmatched(&["--family", "forward", "--timeout", "0"]),
         1,

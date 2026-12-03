@@ -29,7 +29,7 @@ pub(crate) fn put(file: &mut [u8], at: usize, bytes: &[u8]) {
 
 /// SCAN-1: tables and initial values are found in either byte order.
 #[test]
-fn scan_1_crypto_constants_are_found_with_their_byte_order() {
+fn scan_1_crypto_constants_are_found_with_byte_order() {
     let mut file = vec![0x11; 300];
     put(&mut file, 7, &AES_SBOX);
     let crc: Vec<u8> = [0_u32, 0x7707_3096, 0xee0e_612c, 0x9909_51ba]
@@ -145,7 +145,7 @@ fn strings(found: &Value) -> Vec<(u64, String, String)> {
 
 /// SCAN-3: printable runs in ASCII and UTF-16LE, at least `--min` characters long.
 #[test]
-fn scan_3_strings_carry_their_offset_and_encoding() {
+fn scan_3_strings_carry_offset_and_encoding() {
     let mut file = vec![1];
     file.extend(b"hello\x02abc\x03");
     let wide = file.len();
@@ -180,7 +180,7 @@ fn scan_4_limit_keeps_first_strings_and_counts_all() {
 
 /// SCAN-5: an ELF's DWARF, `.mdebug` and `.comment` lines are listed by kind.
 #[test]
-fn scan_5_elf_lists_its_debug_sections() {
+fn scan_5_elf_lists_debug_sections() {
     use object::{Architecture, BinaryFormat, Endianness, SectionKind, write};
     let mut elf = write::Object::new(BinaryFormat::Elf, Architecture::Mips, Endianness::Little);
     let info = elf.add_section(Vec::new(), b".debug_info".to_vec(), SectionKind::Debug);
@@ -205,7 +205,7 @@ fn scan_5_elf_lists_its_debug_sections() {
 
 /// SCAN-5: a PE's `CodeView` record gives the PDB path the linker wrote.
 #[test]
-fn scan_5_pe_names_its_pdb() {
+fn scan_5_pe_names_pdb() {
     let mut file = pe_importing(&["CreateFileA"]);
     let optional = 0x58;
     let (entry, record) = (0x1100_u32, 0x1120_u32);

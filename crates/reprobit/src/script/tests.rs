@@ -10,7 +10,7 @@ fn load(source: &str) -> Script {
 }
 
 #[test]
-fn addon_1_script_returns_its_proposals_as_json() {
+fn addon_1_script_returns_proposals_as_json() {
     let script = load("function propose(symbol) return { { 'schedule', symbol } } end");
 
     let value = script.call("propose", "_f").expect("propose runs");
@@ -65,7 +65,7 @@ fn addon_2_precompiled_chunk_is_refused() {
 }
 
 #[test]
-fn addon_3_endless_loop_stops_on_its_budget() {
+fn addon_3_endless_loop_stops_on_budget() {
     let script = load("function spin() while true do end end");
     script.set_limits(Limits {
         instructions: 10_000,

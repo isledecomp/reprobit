@@ -49,7 +49,7 @@ fn scan_7_r5900_elf_is_ps2_and_type_0xff80_is_irx() {
 }
 
 #[test]
-fn scan_7_dol_lists_its_text_section_and_entry() {
+fn scan_7_dol_lists_text_section_and_entry() {
     let mut dol = vec![0; 0x120];
     be32(&mut dol, 0x00, 0x100);
     be32(&mut dol, 0x48, 0x8000_3100);
@@ -126,7 +126,7 @@ fn crc16(bytes: &[u8]) -> u16 {
 }
 
 #[test]
-fn scan_7_ds_rom_lists_arm9_arm7_and_its_overlays() {
+fn scan_7_ds_rom_lists_arm9_arm7_and_overlays() {
     let mut rom = vec![0; 0x280];
     put(&mut rom, 0, b"TESTGAME");
     // ARM9 at 0x200, ARM7 at 0x220, each 0x20 bytes.
@@ -174,7 +174,7 @@ fn scan_7_ds_rom_lists_arm9_arm7_and_its_overlays() {
 }
 
 #[test]
-fn scan_7_pe_coff_and_macho_name_their_platform_where_bytes_show_one() {
+fn scan_7_pe_coff_and_macho_name_platform_where_bytes_show_one() {
     let object = |format, architecture| {
         let mut file = write::Object::new(format, architecture, Endianness::Little);
         let text = file.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);

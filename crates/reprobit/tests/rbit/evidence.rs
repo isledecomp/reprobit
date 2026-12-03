@@ -41,7 +41,7 @@ fn evidence_world_for(g: &[u8], reference_g: &[u8], linked_matches: bool) -> Wor
 
 /// EVIDENCE-1: only the exact function is recorded, with its proof.
 #[test]
-fn evidence_1_each_verified_function_records_its_proof() {
+fn evidence_1_each_verified_function_records_proof() {
     let world = evidence_world(TWO, false);
 
     let run = world.rbit(&["verify"]);
@@ -99,7 +99,7 @@ fn evidence_2_no_progress_before_verification() {
 
 /// EVIDENCE-2: a reloc function counts once every target is identical.
 #[test]
-fn evidence_2_identical_target_verifies_its_reloc_functions() {
+fn evidence_2_identical_target_verifies_reloc_functions() {
     let world = evidence_world(ZERO, true);
 
     let run = world.rbit(&["verify"]);

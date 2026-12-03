@@ -27,7 +27,7 @@ fn schedule(path: &Path, order: &str) -> crate::Output {
 }
 
 #[test]
-fn independent_load_moves_and_its_relocation_moves_with_it() {
+fn independent_load_moves_and_relocation_moves_with_it() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(dir.path(), "f.obj", &[&LOAD, &SET_ECX, &RET], &[1], None);
     let output = schedule(&path, "1,0,2");
@@ -64,7 +64,7 @@ fn order_that_breaks_dependence_is_refused_and_object_is_kept() {
 }
 
 #[test]
-fn end_of_fpo_prologue_keeps_its_place() {
+fn end_of_fpo_prologue_keeps_place() {
     let dir = tempfile::tempdir().unwrap();
     let code: [&[u8]; 5] = [&SET_ECX, &SET_EDX, &LOAD, &SET_EBX, &RET];
     let free = object(dir.path(), "free.obj", &code, &[11], None);
@@ -141,7 +141,7 @@ const LOAD_ARGUMENT: [u8; 4] = [0x8b, 0x44, 0x24, 0x18];
 const LOAD_ARGUMENT_PUSHED: [u8; 4] = [0x8b, 0x44, 0x24, 0x1c];
 
 #[test]
-fn stack_load_crosses_push_and_its_displacement_follows_slot() {
+fn stack_load_crosses_push_and_displacement_follows_slot() {
     let dir = tempfile::tempdir().unwrap();
     let path = object(
         dir.path(),
@@ -163,7 +163,7 @@ fn stack_load_crosses_push_and_its_displacement_follows_slot() {
 }
 
 #[test]
-fn stack_load_of_pushed_slot_keeps_its_place() {
+fn stack_load_of_pushed_slot_keeps_place() {
     let dir = tempfile::tempdir().unwrap();
     // `mov eax, [esp]` after `push edx` reads the value just pushed.
     let load_top: [u8; 3] = [0x8b, 0x04, 0x24];
@@ -180,7 +180,7 @@ fn stack_load_of_pushed_slot_keeps_its_place() {
 }
 
 #[test]
-fn rebased_displacement_that_outgrows_its_encoding_is_refused() {
+fn rebased_displacement_that_outgrows_encoding_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     // `mov eax, [esp+0x7c]` needs 0x80 below a push, which a disp8 cannot hold.
     let load_far: [u8; 4] = [0x8b, 0x44, 0x24, 0x7c];
@@ -281,7 +281,7 @@ fn no_load_through_another_register_crosses_push_once_call_may_see_stack_address
 }
 
 #[test]
-fn propose_matches_stack_load_by_its_slot() {
+fn propose_matches_stack_load_by_slot() {
     let dir = tempfile::tempdir().unwrap();
     let built = object(
         dir.path(),

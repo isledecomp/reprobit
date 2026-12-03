@@ -55,7 +55,7 @@ fn text(reply: &Value) -> String {
 
 /// MCP-1: the result arrives once, as compact JSON text.
 #[test]
-fn mcp_reply_carries_its_result_once() {
+fn mcp_reply_carries_result_once() {
     let world = World::new();
     let dir = world.project().to_string_lossy().into_owned();
     let replies = session(

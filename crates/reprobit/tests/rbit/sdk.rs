@@ -43,7 +43,7 @@ fn listed(row: &serde_json::Value, key: &str) -> Vec<String> {
 
 /// TOOLS-7: installing an `sdk` reports its root and the lib and include directories it lists.
 #[test]
-fn tools_7_sdk_install_reports_its_lib_and_include_directories() {
+fn tools_7_sdk_install_reports_lib_and_include_directories() {
     let world = World::new();
     let archive = mirror(&world, "sdk.zip");
     archives::zip(&archive, &SDK_FILES);
@@ -221,7 +221,7 @@ fn tools_11_hard_link_to_missing_file_fails_install() {
 
 /// TOOLS-12: a `.deb` unpacks its `data.tar.xz` below `strip`, symlinks included.
 #[test]
-fn tools_12_debian_package_unpacks_its_data() {
+fn tools_12_debian_package_unpacks_data() {
     let world = World::new();
     let deb = mirror(&world, "tool.deb");
     // Windows makes a tar symlink only with a privilege the test runner may lack.
@@ -284,7 +284,7 @@ fn strip_last(world: &World, strip: &str) {
 
 /// TOOLS-13: a product `.pkg` unpacks its component's gzip cpio payload below `strip`.
 #[test]
-fn tools_13_macos_package_unpacks_its_payloads() {
+fn tools_13_macos_package_unpacks_payloads() {
     use archives::CpioEntry::{File, Symlink};
     let world = World::new();
     let pkg = mirror(&world, "tool.pkg");

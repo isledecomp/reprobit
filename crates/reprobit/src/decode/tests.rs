@@ -18,7 +18,7 @@ fn r5900_reads_parallel_add() {
 }
 
 #[test]
-fn r5900_parallel_adds_differ_in_their_destination_register() {
+fn r5900_parallel_adds_differ_in_destination_register() {
     let (one, other) = (0x7085_1008_u32.to_le_bytes(), 0x7085_1808_u32.to_le_bytes());
     let one = decode(PS2, &one).remove(0);
     let other = decode(PS2, &other).remove(0);
@@ -70,7 +70,7 @@ fn gte_reads_perspective_transform() {
 }
 
 #[test]
-fn gekko_paired_adds_differ_in_their_destination_register() {
+fn gekko_paired_adds_differ_in_destination_register() {
     let gekko = Isa::PowerPc(Ppc::Gekko);
     let (one, other) = (0x1022_182a_u32.to_be_bytes(), 0x1082_182a_u32.to_be_bytes());
     let one = decode(gekko, &one).remove(0);
@@ -82,7 +82,7 @@ fn gekko_paired_adds_differ_in_their_destination_register() {
 }
 
 #[test]
-fn gekko_quantized_loads_differ_only_in_their_offset() {
+fn gekko_quantized_loads_differ_only_in_offset() {
     let gekko = Isa::PowerPc(Ppc::Gekko);
     let (one, other) = (0xe023_0008_u32.to_be_bytes(), 0xe023_000c_u32.to_be_bytes());
     let one = decode(gekko, &one).remove(0);
@@ -154,7 +154,7 @@ fn isa_of(format: BinaryFormat, architecture: Architecture, endian: Endianness) 
 }
 
 #[test]
-fn each_object_names_its_instruction_set() {
+fn each_object_names_instruction_set() {
     use Architecture as A;
     use BinaryFormat as F;
     use Endianness as E;

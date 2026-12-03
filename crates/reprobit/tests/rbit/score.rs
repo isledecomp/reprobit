@@ -335,7 +335,7 @@ fn score_forget_drops_regressed_function_from_record() {
 }
 
 #[test]
-fn objdiff_config_points_at_each_unit_and_its_build_command_works() {
+fn objdiff_config_points_at_each_unit_and_build_command_works() {
     let reference = object(&[("_f", ZERO, None)]);
     let world = unit_world(&reference, &reference);
     succeeds(&world.rbit(&["setup"]));
@@ -806,7 +806,7 @@ fn score_9_linked_score_feeds_regression_gate() {
 
 /// SCORE-10: a linked reference needs its map and excludes an object reference.
 #[test]
-fn score_10_linked_reference_needs_its_map() {
+fn score_10_linked_reference_needs_map() {
     for (name, project) in [
         (
             "no map",

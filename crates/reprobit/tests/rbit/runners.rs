@@ -107,7 +107,7 @@ fn project(extra: &str, steps: &str) -> String {
 
 /// BUILD-7: a step of a second tool that needs a container runs in one, with its own install mounted.
 #[test]
-fn build_7_second_tool_runs_in_its_own_container() {
+fn build_7_second_tool_runs_in_own_container() {
     let world = world();
     world.edit(
         "reprobit.toml",

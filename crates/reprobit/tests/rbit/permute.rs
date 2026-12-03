@@ -156,7 +156,7 @@ fn permute_2_score_without_rebuilt_match_is_not_found() {
 
 /// PERMUTE-3: the permuter stops on its budget, a stall and its timeout, each typed.
 #[test]
-fn permute_3_permuter_stops_on_its_limits() {
+fn permute_3_permuter_stops_on_limits() {
     let world = permute_world(&adds_two());
 
     let budget = permute(&world, None, &["--limit", "2", "--timeout", "30"]);

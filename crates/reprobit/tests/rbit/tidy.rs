@@ -70,7 +70,7 @@ fn status_of<'a>(run: &'a Run, before: &str) -> &'a Value {
 
 /// TIDY-1: the listing names each extern's class, method, kind, owners and calls.
 #[test]
-fn tidy_1_lists_each_mangled_extern_with_its_class_owners_and_calls() {
+fn tidy_1_lists_each_mangled_extern_with_class_owners_and_calls() {
     let world = tidy_world(ONE, ONE);
 
     let run = world.rbit(&["tidy"]);

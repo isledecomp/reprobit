@@ -100,7 +100,7 @@ fn survey_names_kind_of_each_form_and_why_some_stay() {
 }
 
 #[test]
-fn calls_lists_each_call_with_its_line_and_counts_other_uses() {
+fn calls_lists_each_call_with_line_and_counts_other_uses() {
     let files = texts(&[(
         "a.cpp",
         "extern \"C\" void Add__6PArrayFPv(void*, void*);\nvoid f(void* p) {\n    Add__6PArrayFPv(p,\n        p);\n    void* q = (void*)Add__6PArrayFPv;\n    p->Add__6PArrayFPv(1);\n}\n",
@@ -337,7 +337,7 @@ fn constructor_on_existing_storage_is_refused() {
 }
 
 #[test]
-fn destructor_call_keeps_its_null_test_and_gains_braces() {
+fn destructor_call_keeps_null_test_and_gains_braces() {
     let files = texts(&[
         ("a.h", ARRAY),
         (
