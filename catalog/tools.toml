@@ -43,6 +43,15 @@ option = "PSYQ"
 matches = "gcc"
 option = "GCC"
 
+# Other stems a compiler name may hold for a family `rbit scan` names, so
+# `rbit scan --draft` matches the name. A later catalog replaces a family's list.
+[compiler-stems]
+gcc = ["egcs"]
+mwcc = ["mwcps2"]
+watcom = ["wcc"]
+borland = ["bcc"]
+msvc = ["msc"]
+
 # --- Compilers -------------------------------------------------------------
 
 [tools."msvc-4.2"]

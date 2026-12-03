@@ -1,6 +1,7 @@
 //! A `reprobit.toml` proposed from a scan: the catalog compilers for the file's platform that
 //! match a compiler the file names, and one target whose reference is the file itself.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Serialize;
@@ -38,28 +39,23 @@ impl Draft {
     }
 }
 
-/// Other stems a catalog compiler name may hold for `family`, beside the family itself.
-fn aliases(family: &str) -> &'static [&'static str] {
-    match family {
-        "gcc" => &["egcs"],
-        "mwcc" => &["mwcps2"],
-        "watcom" => &["wcc"],
-        "borland" => &["bcc"],
-        "msvc" => &["msc"],
-        _ => &[],
-    }
-}
-
 /// `name` is a build of `compiler`: it holds a stem of its family and its version, with or
 /// without the dots, as the catalog spells versions both ways (`gcc2.95.2`, `mwcc_233_144`).
-fn matches(name: &str, compiler: &Compiler) -> bool {
+/// `stems` is the catalog's `[compiler-stems]`, the other stems a family's names may hold.
+fn matches(name: &str, compiler: &Compiler, stems: &BTreeMap<String, Vec<String>>) -> bool {
     let Some(version) = &compiler.version else {
         return false;
     };
     let name = name.to_lowercase();
     let dotless: String = version.chars().filter(char::is_ascii_digit).collect();
     std::iter::once(compiler.name)
-        .chain(aliases(compiler.name).iter().copied())
+        .chain(
+            stems
+                .get(compiler.name)
+                .into_iter()
+                .flatten()
+                .map(String::as_str),
+        )
         .any(|stem| name.contains(stem))
         && (name.contains(version.as_str()) || (dotless.len() > 1 && name.contains(&dotless)))
 }
@@ -111,7 +107,11 @@ pub(crate) fn draft(
     let mut candidates: Vec<String> = platform
         .into_iter()
         .flat_map(|platform| compilers(catalog, platform))
-        .filter(|(_, name)| named.iter().any(|compiler| matches(name, compiler)))
+        .filter(|(_, name)| {
+            named
+                .iter()
+                .any(|compiler| matches(name, compiler, &catalog.compiler_stems))
+        })
         .map(|(id, _)| id)
         .collect();
     candidates.sort();

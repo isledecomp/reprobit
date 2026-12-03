@@ -148,3 +148,11 @@ Then `draft` has platform `win32`, no `compiler`, no `candidates`, and a `toml` 
 Given any file
 When `rbit scan` runs on it without `--draft`
 Then it has no `draft`
+
+## SCAN-11 Compiler Name Stems Come From the Catalog
+
+A catalog compiler's name may spell its family another way, such as `mwcps2` for `mwcc`. The catalog's `[compiler-stems]` table maps a family `rbit scan` names to the other stems a compiler name may hold, and a later catalog's list for a family replaces the earlier one. `rbit` holds no stem of its own.
+
+Given a catalog compiler `xcc2.95.2` tagged `ps2`, and a PS2 ELF whose `.comment` holds `GCC: (GNU) 2.95.2`
+When `rbit scan --draft` runs with a catalog whose `[compiler-stems]` maps `gcc` to `["xcc"]`
+Then `draft.candidates` holds `xcc2.95.2`, and without that entry it does not

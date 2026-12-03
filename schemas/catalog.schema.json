@@ -12,6 +12,17 @@
       },
       "default": {}
     },
+    "compiler-stems": {
+      "description": "Other stems a compiler name may hold for a family `rbit scan` names, such as `mwcps2`\nfor `mwcc`, so `rbit scan --draft` matches it.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "default": {}
+    },
     "splat-compilers": {
       "description": "splat's `compiler` option per compiler, first match wins, for `rbit onboard`.",
       "type": "array",

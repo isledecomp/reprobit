@@ -33,6 +33,10 @@ pub(crate) struct Catalog {
     /// splat's `compiler` option per compiler, first match wins, for `rbit onboard`.
     #[serde(default, rename = "splat-compilers")]
     pub(crate) splat_compilers: Vec<SplatCompiler>,
+    /// Other stems a compiler name may hold for a family `rbit scan` names, such as `mwcps2`
+    /// for `mwcc`, so `rbit scan --draft` matches it.
+    #[serde(default, rename = "compiler-stems")]
+    pub(crate) compiler_stems: BTreeMap<String, Vec<String>>,
 }
 
 /// The splitter `rbit onboard` configures for some platforms.
@@ -258,6 +262,7 @@ impl Catalog {
                 // First match wins, so a later catalog's entries go in front.
                 catalog.splitters.splice(0..0, extra.splitters);
                 catalog.splat_compilers.splice(0..0, extra.splat_compilers);
+                catalog.compiler_stems.extend(extra.compiler_stems);
             }
         }
         Ok(catalog)

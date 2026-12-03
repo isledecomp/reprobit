@@ -88,3 +88,38 @@ fn scan_10_with_no_named_compiler_draft_leaves_compiler_to_choose() {
 fn scan_10_without_flag_there_is_no_draft() {
     assert_eq!(scan_as("game.elf", &ps2_gcc_elf(), &[]).get("draft"), None);
 }
+
+/// The `draft.candidates` of `rbit scan --draft` on a PS2 GCC 2.95.2 ELF, with a catalog
+/// that adds the ps2 compiler `xcc2.95.2` and `stems`, a `[compiler-stems]` table or nothing.
+fn candidates_with_stems(stems: &str) -> Value {
+    let world = World::new();
+    let catalog = world.temp.path().join("catalog.toml");
+    let entry = format!(
+        "\n[tools.\"xcc2.95.2\"]\nkind = \"compiler\"\nversion = \"2.95.2\"\nruns = \"host\"\n\
+         tags = [\"ps2\"]\nbin = {{ cc = \"cc\" }}\n{stems}"
+    );
+    fs::write(
+        &catalog,
+        fs::read_to_string(&catalog).expect("catalog") + &entry,
+    )
+    .expect("catalog");
+    fs::write(world.project().join("game.elf"), ps2_gcc_elf()).expect("binary");
+    succeeds(&world.rbit(&["scan", "game.elf", "--limit", "0", "--draft"]))["draft"]["candidates"]
+        .clone()
+}
+
+#[test]
+fn scan_11_catalog_stem_lets_compiler_name_match_family() {
+    let listed = |candidates: &Value| {
+        candidates
+            .as_array()
+            .expect("candidates")
+            .iter()
+            .any(|id| id == "xcc2.95.2")
+    };
+
+    assert!(listed(&candidates_with_stems(
+        "\n[compiler-stems]\ngcc = [\"xcc\"]\n"
+    )));
+    assert!(!listed(&candidates_with_stems("")));
+}
