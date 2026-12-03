@@ -47,7 +47,7 @@ bedrock_asset := "bedrock-" + replace(os(), "macos", "darwin") + "-" + replace(r
 # One copy per release, shared by every checkout and worktree; a source build stays in its own checkout.
 bedrock_bin := if bedrock_version == "source" { justfile_directory() / "bin" / "bedrock" } else { cache_directory() / "bedrock" / bedrock_version / bedrock_asset }
 # The lefthook release that runs the git hooks lefthook.yml lists.
-lefthook_version := "2.2.2"
+lefthook_version := "2.2.4"
 lefthook_asset := "lefthook_" + lefthook_version + "_" + replace(replace(os(), "macos", "MacOS"), "linux", "Linux") + "_" + replace(arch(), "aarch64", "arm64")
 lefthook_bin := cache_directory() / "lefthook" / lefthook_version / "lefthook"
 

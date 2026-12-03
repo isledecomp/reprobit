@@ -28,13 +28,13 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install --no-self-update
       # kache caches compiled crates and keeps its store in the GitHub Actions cache.
-      - uses: kunobi-ninja/kache-action@ad7317540dcdd71c904f7a60a87b620a0c0e67ed # v1
+      - uses: kunobi-ninja/kache-action@061011817fd04b0e460f79d6bb3c115b1fc8f029 # v1
         with:
-          version: v2.0.0
+          version: v2.4.0
           # The comment needs pull-requests: write; the job summary shows the same.
           pr-comment: "false"
       # uv runs the pinned lizard that bedrock guard bounds sizes with.
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: just@1.59.0,cargo-deny@0.20.2,uv@0.13.7
+          tool: just@1.59.0,cargo-deny@0.22.2,uv@0.13.12
       - run: just rust::verify
