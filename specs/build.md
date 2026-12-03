@@ -182,12 +182,16 @@ Then the build and temp directories exist in the stage after the sources are cop
 
 ## BUILD-26 Containers of a Dead `rbit` Are Removed
 
-A container named `reprobit-<pid>-<n>` is left behind when its `rbit` is killed mid-step. Before a build's first contained step, `rbit` lists the containers whose names start `reprobit-` (`ps -a --filter name=^reprobit- --format {{.Names}}`) and removes (`rm -f`) each whose pid names no live process on this host; a container of a live process is left alone. The listing may take 15 seconds; a failed or stopped sweep never fails the build, and a sweep that works prints nothing.
+A container named `reprobit-<pid>-<n>` is left behind when its `rbit` is killed mid-step. Before a build's first contained step, `rbit` lists the containers whose names start `reprobit-` (`ps -a --filter name=^reprobit- --format {{.Names}}`) and removes (`rm -f`) each whose pid names no live process on this host; a container of a live process is left alone. Only `kill`'s "No such process" marks a pid dead; a pid `kill -0` may not signal counts as live. The listing may take 15 seconds; a failed or stopped sweep never fails the build, and a sweep that works prints nothing.
 
 Given a container client whose `ps` lists `reprobit-999999-0` and `reprobit-<pid of a live process>-0`
 When `rbit --json build` runs
 Then the client was asked to `rm -f reprobit-999999-0`
 And it was not asked to `rm -f` the live process's container
+
+Given a container client whose `ps` lists `reprobit-1-0`, and pid 1 a live process that `kill -0` may not signal ("Operation not permitted"), as a sandboxed `rbit` sees every process it did not start
+When `rbit --json build` runs
+Then the client was not asked to `rm -f reprobit-1-0`
 
 Given a container client whose `ps` exits 1
 When `rbit --json build` runs

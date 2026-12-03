@@ -377,6 +377,21 @@ fn build_26_dead_rbits_container_is_removed() {
     assert!(ps < first_run, "{calls:?}");
 }
 
+/// BUILD-26: a container whose pid `kill -0` may not signal, as a sandbox answers for every
+/// process it did not start, is kept.
+#[test]
+fn build_26_unsignalable_pid_counts_as_live() {
+    let (_, calls) = docker_build(20, "case \"$1\" in ps) echo reprobit-1-0;; esac\nexit 0\n");
+    assert!(
+        calls.iter().any(|call| call.starts_with("ps ")),
+        "{calls:?}"
+    );
+    assert!(
+        !calls.contains(&"rm -f reprobit-1-0".to_owned()),
+        "{calls:?}"
+    );
+}
+
 /// BUILD-26: a sweep whose listing fails leaves the build unharmed.
 #[test]
 fn build_26_failed_listing_does_not_fail_build() {
