@@ -135,7 +135,7 @@ fn with_addon() -> World {
 /// TOOLS-15: `--kind` keeps the entries of one kind, refuses an unknown one, and the MCP
 /// `tool_list` takes the same `kind`.
 #[test]
-fn tools_15_list_takes_a_kind() {
+fn tools_15_list_takes_kind() {
     let world = with_addon();
     let listed = rows(&world.rbit(&["tool", "list", "--kind", "addon"]));
     assert!(listed.iter().all(|(_, kind)| kind == "addon"), "{listed:?}");
