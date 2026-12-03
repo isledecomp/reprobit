@@ -114,3 +114,24 @@ project without its ISO, `build/` and `original/` (790 MB); "AoZ mini" is that c
 | 4, 11 | `rbit live`, `rbit compilers` | Both "unrecognized subcommand". Open |
 | 9, 10 | `rbit triage --help`, `rbit submit --help` | Triage ranks by its own distance; submit grades the claimed function only. Open |
 | 14 | The item 6 run | Reproduced: "Environment variable 'MWCIncludes' not found". Open |
+
+## Compiler and Platform Facts Already in Core
+
+Each fact `crates/reprobit/src` held on `87290de`, and whether it moves to an add-on or a
+template. "Format" means an object-file, debug-format or instruction-set fact the engine needs
+to read any binary at all; those stay, because a hook receives objects the engine has already
+parsed. A fact that picks one compiler's or one console's behaviour moves.
+
+| Fact | Where | Decision |
+| --- | --- | --- |
+| Demangling schemes tried in order: CodeWarrior, MSVC, Itanium | `demangle.rs:1-7`, crate `reprobit-cwdemangle` | Stays. Each scheme claims only names spelled its way, so the reader picks no compiler; `tidy`, `triage`, `objdiff` and `scan` read names through it, and a Lua demangler per add-on would parse the same names five times |
+| CodeWarrior operator names (`__nw__`, `__nwa__`, ...) | `tidy.rs:105-143`, `tidy/decls.rs:6,71` | Stays, with the demangler it reads |
+| PS2 scalar and pointer sizes | `tidy/plan.rs:456-475` | Moves: a platform fact. The size table belongs to the platform template's project, read by `tidy` |
+| GCC and MSVC flag spellings for `rbit flags` | `flags.rs:19-43` | Moves: the candidate flags belong to the compiler's catalog entry or its add-on; the families stay as the fallback until each compiler entry lists its own |
+| Force-include argument (`/FI{}`, `-include {}`) | `catalog.rs:84-85` | Stays: it is a catalog field, and the code holds only its doc examples |
+| Producer-string families (`GCC`, `clang`, ...) | `scan/names.rs:62-81` | Stays: `scan` reports what a binary's own strings say, a format fact |
+| splat `compiler` names and the splitter per platform | `onboard.rs:12-18`, `onboard.rs:71-84` | Moves to templates (item 21): a template names its splitter and splat compiler |
+| MSVC-era class naming in the prelude generator | `project/prelude.rs:40-43` | Stays: a naming choice that keeps earlier findings valid, not a compiler behaviour |
+| Wine runner image `reprobit-wine:2` | `runner.rs`, `runner/container.rs`, `runner/prefix.rs` | Stays: a runner runs a Windows program on any host, whatever the compiler |
+| i386 register renames, CodeView and DWARF rewrites, PE and OMF readers, MIPS relocation masks, the instruction-set table, console image formats | `rewrite.rs:33-50`, `rewrite/codeview.rs`, `rewrite/dwarf.rs`, `binary/normalize.rs`, `binary/omf.rs`, `binary/function.rs:52-72`, `decode.rs:11-42,117-143`, `scan/format.rs` | Stay: format facts |
+| splat symbol-map parsing | `score/carve.rs` | Stays as the default reader; a `symbols` hook add-on replaces it for other formats |
