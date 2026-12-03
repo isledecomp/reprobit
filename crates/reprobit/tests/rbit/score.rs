@@ -899,7 +899,7 @@ fn snapshot(dir: &std::path::Path) -> Vec<(std::path::PathBuf, u64, std::time::S
 /// SCORE-14: while another build holds the project lock, `rbit progress` returns at once
 /// and changes nothing under the state directory.
 #[test]
-fn score_14_progress_ignores_the_build_lock() {
+fn score_14_progress_ignores_build_lock() {
     let reference = object(&[("_kept", ZERO, None)]);
     let world = unit_world(&reference, &object(&[("_kept", ZERO, None)]));
     succeeds(&world.rbit(&["setup"]));
