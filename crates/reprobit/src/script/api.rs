@@ -23,8 +23,10 @@
 //! - `handle:symbols()` lists `{name, address, size, kind}`, and
 //!   `handle:sections()` lists `{name, address, size, kind}`.
 //! - `handle:bytes(symbol)` returns the function's bytes as a string, and
-//!   `handle:relocations(symbol)` lists its `{offset, target, kind, raw}`
-//!   (`offset` within the function, `raw` the format's own type number); each
+//!   `handle:relocations(symbol)` lists its `{offset, target, kind, raw, addend}`
+//!   (`offset` within the function, `raw` the format's own type number, `addend`
+//!   the explicit addend of a RELA entry, or `nil` where the format keeps it in
+//!   the relocated field, which the script reads from `handle:bytes`); each
 //!   is `nil, reason` for a symbol the object lacks.
 
 use std::sync::Arc;
@@ -79,9 +81,22 @@ fn found<T>(result: anyhow::Result<T>) -> (Option<T>, Option<String>) {
     }
 }
 
-/// The relocations inside `symbol`: offset within the function, target name,
-/// normalised kind and the format's type number.
-fn relocations(bytes: &[u8], symbol: &str) -> anyhow::Result<Vec<(u64, String, String, u32)>> {
+/// One relocation inside a function.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Reloc {
+    /// Offset within the function.
+    offset: u64,
+    target: String,
+    /// Normalised kind.
+    kind: String,
+    /// The format's type number.
+    raw: u32,
+    /// The explicit addend, or `None` where the field holds it.
+    addend: Option<i64>,
+}
+
+/// The relocations inside `symbol`.
+fn relocations(bytes: &[u8], symbol: &str) -> anyhow::Result<Vec<Reloc>> {
     let file = object::File::parse(bytes).context("in the object")?;
     let (_, section, start) = defined(&file, symbol)?;
     let end = start + u64::try_from(function(bytes, symbol)?.bytes.len())?;
@@ -106,12 +121,13 @@ fn relocations(bytes: &[u8], symbol: &str) -> anyhow::Result<Vec<(u64, String, S
                 object::RelocationFlags::MachO { r_type, .. } => u32::from(r_type.0),
                 _ => 0,
             };
-            (
-                offset - start,
-                target.unwrap_or_default(),
-                word(&relocation.kind()),
+            Reloc {
+                offset: offset - start,
+                target: target.unwrap_or_default(),
+                kind: word(&relocation.kind()),
                 raw,
-            )
+                addend: (!relocation.has_implicit_addend()).then(|| relocation.addend()),
+            }
         })
         .collect();
     found.sort();
@@ -162,12 +178,20 @@ impl UserData for Handle {
             match found(relocations(this.bytes(), &symbol)) {
                 (Some(found), _) => {
                     let list = lua.create_table()?;
-                    for (offset, target, kind, raw) in found {
+                    for Reloc {
+                        offset,
+                        target,
+                        kind,
+                        raw,
+                        addend,
+                    } in found
+                    {
                         let row = lua.create_table()?;
                         row.set("offset", offset)?;
                         row.set("target", target)?;
                         row.set("kind", kind)?;
                         row.set("raw", raw)?;
+                        row.set("addend", addend)?;
                         list.push(row)?;
                     }
                     Ok((Some(list), None))

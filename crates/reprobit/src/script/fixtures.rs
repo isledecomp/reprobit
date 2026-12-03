@@ -63,6 +63,54 @@ pub(crate) fn object(
     object.write().expect("the object is written")
 }
 
+/// An ELF object holding the function `name`, with one relocation of ELF type `typ` at
+/// `offset` against the undefined symbol `target` and the addend `addend`.
+pub(crate) fn elf_relocated(
+    architecture: Architecture,
+    endianness: Endianness,
+    name: &str,
+    code: &[u8],
+    (offset, target, typ, addend): (u64, &str, u32, i64),
+) -> Vec<u8> {
+    let mut object = Object::new(BinaryFormat::Elf, architecture, endianness);
+    let text = object.add_section(Vec::new(), b".text".to_vec(), SectionKind::Text);
+    object.append_section_data(text, code, 4);
+    object.add_symbol(Symbol {
+        name: name.as_bytes().to_vec(),
+        value: 0,
+        size: code.len() as u64,
+        kind: SymbolKind::Text,
+        scope: SymbolScope::Linkage,
+        weak: false,
+        section: SymbolSection::Section(text),
+        flags: SymbolFlags::None,
+    });
+    let symbol = object.add_symbol(Symbol {
+        name: target.as_bytes().to_vec(),
+        value: 0,
+        size: 0,
+        kind: SymbolKind::Unknown,
+        scope: SymbolScope::Unknown,
+        weak: false,
+        section: SymbolSection::Undefined,
+        flags: SymbolFlags::None,
+    });
+    object
+        .add_relocation(
+            text,
+            Relocation {
+                offset,
+                symbol,
+                addend,
+                flags: RelocationFlags::Elf {
+                    r_type: object::elf::RelocationType(typ),
+                },
+            },
+        )
+        .expect("the relocation is added");
+    object.write().expect("the object is written")
+}
+
 /// An i386 COFF object holding the function `name`.
 pub(crate) fn coff(name: &str, code: &[u8], relocations: &[(u64, &str, u16)]) -> Vec<u8> {
     object(

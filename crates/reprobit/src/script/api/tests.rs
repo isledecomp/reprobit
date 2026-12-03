@@ -107,6 +107,49 @@ fn addon_4_x86_function_lists_relocations() {
     assert_eq!(value["why"], json!(true));
 }
 
+/// `R_X86_64_PLT32` and `R_MIPS_26`.
+const X86_64_PLT32: u32 = 4;
+const MIPS_26: u32 = 4;
+
+#[test]
+fn addon_17_rela_relocation_carries_explicit_addend() {
+    let object = fixtures::elf_relocated(
+        Architecture::X86_64,
+        Endianness::Little,
+        "f",
+        &[0xe8, 0, 0, 0, 0, 0xc3],
+        (1, "g", X86_64_PLT32, 12),
+    );
+    let script = load("function probe(h) return h:relocations('f') end");
+
+    let rows = script
+        .call("probe", Handle::new(object))
+        .expect("probe runs");
+
+    assert_eq!(rows[0]["target"], json!("g"));
+    assert_eq!(rows[0]["addend"], json!(12));
+}
+
+#[test]
+fn addon_17_rel_relocation_has_no_addend() {
+    let object = fixtures::elf_relocated(
+        Architecture::Mips,
+        Endianness::Big,
+        "f",
+        &[0x0c, 0, 0, 0, 0x03, 0xe0, 0x00, 0x08, 0, 0, 0, 0],
+        (0, "g", MIPS_26, 0),
+    );
+    let script = load(
+        "function probe(h) local r = h:relocations('f')[1] return { none = r.addend == nil, target = r.target } end",
+    );
+
+    let value = script
+        .call("probe", Handle::new(object))
+        .expect("probe runs");
+
+    assert_eq!(value, json!({"none": true, "target": "g"}));
+}
+
 #[test]
 fn addon_4_symbols_sections_and_function_bytes_are_listed() {
     let script = load(
