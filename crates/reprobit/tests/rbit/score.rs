@@ -831,3 +831,92 @@ fn score_10_linked_reference_needs_map() {
         );
     }
 }
+
+/// SCORE-13: `rbit progress` lists each unit's matched and total functions from the latest
+/// project-wide score, and says so when none was recorded.
+#[test]
+fn score_13_progress_shows_latest_score() {
+    let reference = object(&[
+        ("_kept", ZERO, None),
+        ("_same", ONE, None),
+        ("_changed", ONE, None),
+    ]);
+    let world = unit_world(
+        &reference,
+        &object(&[
+            ("_kept", ZERO, None),
+            ("_same", ONE, None),
+            ("_changed", TWO, None),
+        ]),
+    );
+
+    let unscored = world.rbit(&["progress"]);
+    assert_eq!(unscored.code, 0, "{}", unscored.stderr);
+    assert_eq!(unscored.json["recorded"], false, "{}", unscored.json);
+    assert_eq!(
+        unscored.json["message"], "no score recorded yet; run `rbit score`",
+        "{}",
+        unscored.json
+    );
+
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+    assert_eq!(world.rbit(&["score"]).code, 1);
+
+    let shown = succeeds(&world.rbit(&["progress"])).clone();
+    assert_eq!(shown["recorded"], true, "{shown}");
+    assert_eq!(
+        (
+            &shown["units"][0]["unit"],
+            &shown["units"][0]["matched"],
+            &shown["units"][0]["total"]
+        ),
+        (&"compile.main".into(), &2.into(), &3.into()),
+        "{shown}"
+    );
+    assert_eq!((&shown["matched"], &shown["total"]), (&2.into(), &3.into()));
+}
+
+/// Every file under `dir` with its length and modification time.
+fn snapshot(dir: &std::path::Path) -> Vec<(std::path::PathBuf, u64, std::time::SystemTime)> {
+    let mut files = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        for entry in fs::read_dir(&next).expect("dir") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let meta = fs::metadata(&path).expect("meta");
+                files.push((path, meta.len(), meta.modified().expect("mtime")));
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+/// SCORE-14: while another build holds the project lock, `rbit progress` returns at once
+/// and changes nothing under the state directory.
+#[test]
+fn score_14_progress_ignores_the_build_lock() {
+    let reference = object(&[("_kept", ZERO, None)]);
+    let world = unit_world(&reference, &object(&[("_kept", ZERO, None)]));
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+    succeeds(&world.rbit(&["score"]));
+
+    let state = world.project().join(".reprobit");
+    let lock = fs::File::options()
+        .write(true)
+        .open(state.join("lock"))
+        .expect("lock file");
+    lock.lock().expect("hold the lock");
+    let before = snapshot(&state);
+
+    let shown = succeeds(&world.rbit(&["progress"])).clone();
+
+    assert_eq!(shown["matched"], 1, "{shown}");
+    assert_eq!(snapshot(&state), before);
+    drop(lock);
+}

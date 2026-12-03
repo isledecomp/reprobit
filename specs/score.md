@@ -119,3 +119,23 @@ Then `_copy` carries `twin` naming `_done`, and `_two` carries no `twin`
 Given a project whose unit's reference defines `_kept` and `_dup` with the same bytes
 When `rbit score` grades a build of it that defines only `_kept`
 Then `_dup` carries `twin` with the unit `compile.main` and the name `_kept`
+
+## SCORE-13 Progress Shows the Latest Score
+
+`rbit progress [DIR]` prints, for each unit, the matched and total functions of the latest project-wide `rbit score`, and the project totals. `rbit score` records that result in `score.json` in the state directory; `rbit progress` only reads it. With no score recorded it exits 0 and says `no score recorded yet; run rbit score`.
+
+Given a project whose project-wide `rbit score` graded one unit's three functions, two matching
+When `rbit progress --json` runs
+Then it lists that unit with `matched` 2 and `total` 3, and the totals are 2 and 3
+
+Given a project that was never scored
+When `rbit progress` runs
+Then it exits 0 and prints `no score recorded yet; run rbit score`
+
+## SCORE-14 Progress Never Builds or Locks
+
+`rbit progress` starts no build, takes no lock, and writes no file.
+
+Given another `rbit build` holds the project lock
+When `rbit progress` runs
+Then it returns at once and no file under the state directory changes

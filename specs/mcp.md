@@ -26,7 +26,7 @@ Each tool declares `readOnlyHint`, and a tool that deletes what it cannot rebuil
 
 Given the tool list
 When an agent reads its annotations
-Then `status`, `diff`, `locate` and `space` are read-only, `score` and `setup` are not, and `gc` and `tool_remove` are destructive
+Then `status`, `progress`, `diff`, `locate` and `space` are read-only, `score` and `setup` are not, and `gc` and `tool_remove` are destructive
 
 ## MCP-4 A Chosen Set of Tools
 

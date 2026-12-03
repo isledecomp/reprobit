@@ -10,6 +10,7 @@ use anyhow::{Context, Result, bail};
 
 use super::Outcome;
 use super::objdiff::units;
+use super::progress;
 use super::project::newest_build;
 use crate::project::{Loaded, MATCHED, Step};
 use crate::score::{self, Grade, Summary};
@@ -99,7 +100,12 @@ pub(super) fn score(request: &Request) -> Result<Outcome> {
 fn project(loaded: &Loaded, request: &Request) -> Result<Summary> {
     let mut scored = graded(loaded, &request.symbols, None)?;
     remember(&loaded.root.join(MATCHED), &mut scored, request.forget)?;
-    Ok(score::total(scored))
+    let summary = score::total(scored);
+    // A score of chosen symbols covers part of the project, so it is no progress snapshot.
+    if request.symbols.is_empty() {
+        progress::record(&loaded.state(), &summary)?;
+    }
+    Ok(summary)
 }
 
 /// Every unit's functions, or `symbols` of them, built in `build`, else in the newer of the

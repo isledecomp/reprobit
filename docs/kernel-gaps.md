@@ -18,7 +18,7 @@ platform and compiler. No compiler or platform knowledge goes into core.
 | 1 | `[R]` No step timeout and no check that the Docker child is gone: three `rbit -q build` "hung for 22 min at ~95% CPU each"; a scratch compile hung over 8 minutes | BUILD-1, BUILD-2, BUILD-8, BUILD-10 |
 | 2 | `[R]` No build lock: two `rbit build` runs in one project race on the build stage, as AoZ's live server's build and a full build did | BUILD-3 |
 | 3 | The step cache key leaves out `[paths]`: probes got "1 from cache" after `[paths]` changed | BUILD-4 |
-| 4 | `[R]` No read-only progress view: `rbit live` is unrecognized, so AoZ's `tools/live.py` runs its own ninja, which races the main build | none |
+| 4 | `[R]` No read-only progress view: `rbit live` is unrecognized, so AoZ's `tools/live.py` runs its own ninja, which races the main build | SCORE-13, SCORE-14 |
 | 5 | A `[[step]]` naming a second compiler from `toolchain.tools` "ran natively and failed with exit 126" (per step; the per-source `// COMPILER:` item is separate) | BUILD-7 |
 | 6 | `rbit tool run <compiler>` refuses ("runs in a container; call it from a project step"), so AoZ builds a throwaway project per compile, about 5.6 s each | none |
 | 7 | Steps have no cwd option, so relative paths in `args` fail with "Path not found" | BUILD-5 |

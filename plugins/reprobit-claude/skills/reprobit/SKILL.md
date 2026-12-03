@@ -35,6 +35,9 @@ the step should equal. Then:
   changed immediate, 5 per changed register, 60 per moved instruction, 100 per inserted or
   deleted one), and `max_distance`. Work on the smallest `distance` first; it falls as a
   function nears a match.
+- `rbit --json progress` shows matched and total functions per unit from the latest
+  `rbit score`. It builds nothing and takes no lock, so it is safe while a build runs; with
+  no score yet it says `no score recorded yet; run rbit score`.
 - `rbit --json score <reference.obj> <built.obj> --symbol <name>` grades two objects directly.
 - `rbit objdiff` writes `objdiff.json`, so objdiff's GUI and `objdiff-cli report generate`
   open the same units and rebuild through `rbit build --object`.

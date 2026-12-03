@@ -169,13 +169,16 @@ fn mcp_tools_declare_what_they_change() {
             .find(|tool| tool["name"] == name)
             .map_or(Value::Null, |tool| tool["annotations"][key].clone())
     };
-    let read_only: Vec<Value> = ["status", "diff", "locate", "space", "score", "setup"]
+    let names = [
+        "status", "progress", "diff", "locate", "space", "score", "setup",
+    ];
+    let read_only: Vec<Value> = names
         .iter()
         .map(|name| hint(name, "readOnlyHint"))
         .collect();
     assert_eq!(
         read_only,
-        [true, true, true, true, false, false].map(Value::from)
+        [true, true, true, true, true, false, false].map(Value::from)
     );
     assert_eq!(
         (

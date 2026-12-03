@@ -38,6 +38,12 @@ pub(super) const TOOLS: &[Spec] = &[
         &[DIR],
     ),
     (
+        "progress",
+        &["progress"],
+        "Matched and total functions per unit from the latest project-wide score; builds nothing.",
+        &[DIR],
+    ),
+    (
         "setup",
         &["setup"],
         "Install the project's compiler and tools, and pin them in reprobit.lock.",

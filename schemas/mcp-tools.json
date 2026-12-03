@@ -18,6 +18,23 @@
   },
   {
     "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Matched and total functions per unit from the latest project-wide score; builds nothing.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "progress"
+  },
+  {
+    "annotations": {
       "readOnlyHint": false
     },
     "description": "Install the project's compiler and tools, and pin them in reprobit.lock.",

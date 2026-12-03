@@ -67,6 +67,7 @@ rbit build                             # incremental build
 rbit diff                              # where the build differs from the original
 rbit verify                            # cold build, byte comparison, trust report
 rbit score                             # per-function grades: exact, reloc, different, missing
+rbit progress                          # matched/total functions per unit from the last score; builds nothing
 rbit score --regressions               # fail only when a function that matched before stopped
 rbit objdiff                           # write objdiff.json for objdiff and objdiff-cli report
 rbit locate game.elf libsdk.a          # which library functions the binary links, and where

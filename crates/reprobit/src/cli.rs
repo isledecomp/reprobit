@@ -15,6 +15,7 @@ mod demangle;
 mod locate;
 mod objdiff;
 mod onboard;
+mod progress;
 mod project;
 mod scan;
 mod score;
@@ -62,6 +63,12 @@ pub(crate) enum Command {
     },
     /// Install the project's compiler and tools, then pin them in reprobit.lock.
     Setup {
+        /// Project directory.
+        #[arg(default_value = ".")]
+        dir: PathBuf,
+    },
+    /// Show matched and total functions per unit from the latest `rbit score`; builds nothing.
+    Progress {
         /// Project directory.
         #[arg(default_value = ".")]
         dir: PathBuf,
@@ -461,6 +468,17 @@ pub(crate) fn run(command: Command) -> Result<Outcome> {
     Ok(outcome)
 }
 
+/// The JSON schema of `project` or `catalog`.
+fn schema(name: &str) -> Result<Outcome> {
+    let schema = match name {
+        "project" => schemars::schema_for!(Project),
+        "catalog" => schemars::schema_for!(Catalog),
+        other => bail!("no schema {other}; use project or catalog"),
+    };
+    let text = serde_json::to_string_pretty(&schema)?;
+    Ok(done(serde_json::to_value(&schema)?, text))
+}
+
 fn dispatch(command: Command) -> Result<Outcome> {
     match command {
         Command::Init {
@@ -470,6 +488,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
         } => project::init(&dir, &compiler, name),
         Command::Setup { dir } => project::setup(&Loaded::open(&dir)?),
         Command::Status { dir } => status::status(&dir),
+        Command::Progress { dir } => progress::progress(&dir),
         Command::Build { dir, object } => project::build(&Loaded::open(&dir)?, object.as_deref()),
         Command::Verify { dir } => project::verify(&Loaded::open(&dir)?),
         Command::Diff { dir } => project::diff(&Loaded::open(&dir)?),
@@ -548,15 +567,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
             images,
             dry_run,
         } => space::gc(&dir, keep_days, images, dry_run),
-        Command::Schema { name } => {
-            let schema = match name.as_str() {
-                "project" => schemars::schema_for!(Project),
-                "catalog" => schemars::schema_for!(Catalog),
-                other => bail!("no schema {other}; use project or catalog"),
-            };
-            let text = serde_json::to_string_pretty(&schema)?;
-            Ok(done(serde_json::to_value(&schema)?, text))
-        }
+        Command::Schema { name } => schema(&name),
         #[cfg(feature = "mcp")]
         Command::Mcp { .. } => {
             bail!("`rbit mcp` serves on stdin; it cannot run as a nested command")
