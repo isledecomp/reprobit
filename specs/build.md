@@ -180,7 +180,7 @@ Given `[paths]` of `/work/src`, `/work/src/build` and a temp root of `/work/src/
 When `rbit build` stages the project
 Then the build and temp directories exist in the stage after the sources are copied
 
-## BUILD-26 Containers of a Dead rbit Are Removed
+## BUILD-26 Containers of a Dead `rbit` Are Removed
 
 A container named `reprobit-<pid>-<n>` is left behind when its `rbit` is killed mid-step. Before a build's first contained step, `rbit` lists the containers whose names start `reprobit-` (`ps -a --filter name=^reprobit- --format {{.Names}}`) and removes (`rm -f`) each whose pid names no live process on this host; a container of a live process is left alone. The listing may take 15 seconds; a failed or stopped sweep never fails the build, and a sweep that works prints nothing.
 
