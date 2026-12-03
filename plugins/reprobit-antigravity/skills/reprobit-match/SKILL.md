@@ -37,8 +37,9 @@ When the lead hands you a claim id instead of a scorer command, submit each atte
 done, `broke` means this function matches but `others.broken` lists functions of the same unit
 that matched before and no longer do (a unit's functions are graded together), so fix those and
 submit again, `near` or `different` carries `distance` (the `N` to drive down), `repeat` means
-change something first, and `stop` ends the job as a draft. `rbit claim` already gave you
-the assembly, data, callers, a matched twin and earlier attempts.
+change something first, and `stop` ends the job as a draft. `--as <tree path>` compiles the
+source as if it sat at that project-relative path, without touching the tree.
+`rbit claim` already gave you the assembly, data, callers, a matched twin and earlier attempts.
 
 The built object is under the build directory, such as `.reprobit/stage/build/obj/<file>.o`
 after `build` and `.reprobit/verify/build/obj/<file>.o` after `verify`.

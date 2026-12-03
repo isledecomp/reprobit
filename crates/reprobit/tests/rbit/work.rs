@@ -1,4 +1,4 @@
-//! WORK-1 to WORK-8: a worker claims a function, gets its context, and submits source for
+//! WORK-1 to WORK-11: a worker claims a function, gets its context, and submits source for
 //! a typed verdict.
 
 use std::fs;
@@ -6,8 +6,8 @@ use std::fs;
 use serde_json::{Value, json};
 
 use super::score::{
-    LOAD, ONE, RETURN, SET_ONE, SET_TWO, SPLAT_MAP, TWO, ZERO, linked_world, mips_object, object,
-    unit_world,
+    LOAD, ONE, RETURN, SET_ONE, SET_TWO, SPLAT_MAP, TWO, UNIT_PROJECT, ZERO, linked_world,
+    mips_object, object, unit_world,
 };
 use super::{Run, World, succeeds};
 
@@ -439,4 +439,170 @@ fn work_9_text_output_says_broke() {
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains("BROKE"), "{text}");
     assert!(text.contains("_kept"), "{text}");
+}
+
+/// A unit whose compiler "compiles" the bytes it finds at `lib/part.obj` in the stage, so
+/// only a source staged there changes the object.
+fn part_world() -> World {
+    let world = unbuilt_part_world();
+    succeeds(&world.rbit(&["build"]));
+    world
+}
+
+/// `part_world` before its first build, so the step cache is empty.
+fn unbuilt_part_world() -> World {
+    let script: &[u8] = b"#!/bin/sh\ncp \"$(dirname \"$1\")/lib/part.obj\" \"$2\"\n";
+    let world = World::with_compiler(script, None);
+    world.edit(
+        "reprobit.toml",
+        &UNIT_PROJECT.replace(
+            "inputs = [\"source/main.c\"]",
+            "inputs = [\"source/main.c\", \"source/lib/part.obj\"]",
+        ),
+    );
+    let project = world.project();
+    fs::create_dir_all(project.join("lib")).expect("lib dir");
+    fs::write(project.join("main.c"), b"unused").expect("main");
+    fs::write(
+        project.join("lib/part.obj"),
+        object(&[("_near", TWO, None)]),
+    )
+    .expect("part");
+    fs::write(
+        project.join("reference/main.obj"),
+        object(&[("_near", ONE, None)]),
+    )
+    .expect("reference");
+    succeeds(&world.rbit(&["setup"]));
+    world
+}
+
+fn submit_as(world: &World, claim: &Value, source: &[u8], tree: &[&str]) -> Run {
+    let id = claim["claim"].as_str().expect("claim id");
+    fs::write(world.project().join("attempt.c"), source).expect("attempt");
+    let mut args = vec!["submit", "--claim", id, "--source", "attempt.c"];
+    args.extend(tree);
+    world.rbit(&args)
+}
+
+/// WORK-10: `--as` stages the source at a tree path in place of the file there.
+#[test]
+fn work_10_submission_compiles_at_a_tree_path() {
+    let world = part_world();
+    let held = claim(&world, &["--name", "_near"]);
+    let fixed = object(&[("_near", ONE, None)]);
+
+    // Without `--as` the source replaces main.c, which this compiler never reads.
+    let plain = submit_as(&world, &held, &fixed, &[]);
+    assert_ne!(verdict(&plain), "exact", "{}", plain.json);
+
+    let placed = submit_as(&world, &held, &fixed, &["--as", "lib/part.obj"]);
+    assert_eq!(
+        verdict(&placed),
+        "exact",
+        "{} {}",
+        placed.json,
+        placed.stderr
+    );
+
+    let project = world.project();
+    assert_eq!(
+        fs::read(project.join("lib/part.obj")).expect("part"),
+        object(&[("_near", TWO, None)])
+    );
+    assert_eq!(fs::read(project.join("main.c")).expect("main"), b"unused");
+}
+
+/// WORK-10: a path that leaves the project is a usage error and compiles nothing.
+#[test]
+fn work_10_path_outside_the_project_is_refused() {
+    let world = part_world();
+    let held = claim(&world, &["--name", "_near"]);
+    let before = logged(&world);
+    for bad in ["../escape.c", "/tmp/escape.c", "reference/main.obj"] {
+        let run = submit_as(&world, &held, b"x", &["--as", bad]);
+        assert_eq!(run.code, 2, "{bad}: {} {}", run.json, run.stderr);
+    }
+    assert_eq!(logged(&world), before);
+}
+
+/// WORK-10: the same bytes for another path are not a repeat.
+#[test]
+fn work_10_repeat_is_per_path() {
+    let world = part_world();
+    let held = claim(&world, &["--name", "_near"]);
+    let source = object(&[("_near", TWO, None)]);
+    submit_as(&world, &held, &source, &["--as", "lib/part.obj"]);
+    let again = submit_as(&world, &held, &source, &["--as", "lib/part.obj"]);
+    assert_eq!(verdict(&again), "repeat");
+    let other = submit_as(&world, &held, &source, &[]);
+    assert_ne!(verdict(&other), "repeat", "{}", other.json);
+}
+
+/// Every file below `dir` outside `.reprobit`, with its bytes.
+fn files_below(dir: &std::path::Path, root: &std::path::Path, out: &mut Vec<(String, Vec<u8>)>) {
+    for entry in fs::read_dir(dir).expect("dir").flatten() {
+        let path = entry.path();
+        if path.file_name().is_some_and(|name| name == ".reprobit") {
+            continue;
+        }
+        if path.is_dir() {
+            files_below(&path, root, out);
+        } else {
+            let name = path.strip_prefix(root).expect("below root");
+            out.push((name.display().to_string(), fs::read(&path).expect("file")));
+        }
+    }
+}
+
+/// The project's files outside the state directory, and the step cache's entries.
+fn snapshot(world: &World) -> (Vec<(String, Vec<u8>)>, Vec<String>) {
+    let root = world.project();
+    let mut files = Vec::new();
+    files_below(&root, &root, &mut files);
+    files.retain(|(name, _)| name != "attempt.c");
+    files.sort();
+    let mut cache: Vec<String> = fs::read_dir(root.join(".reprobit/cache"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    cache.sort();
+    (files, cache)
+}
+
+/// WORK-11: scratch compiles leave the project's files, the step cache and the header scan
+/// as they were: the next build restores every step from the cache.
+#[test]
+fn work_11_scratch_build_leaves_header_scan_alone() {
+    // No build yet: any cache entry or file after the submissions is theirs.
+    let world = unbuilt_part_world();
+    let held = claim(&world, &["--name", "_near"]);
+    let before = snapshot(&world);
+    assert!(before.1.is_empty(), "a cache entry before any build");
+    let scratch = object(&[("_near", ONE, None)]);
+    submit_as(&world, &held, &scratch, &["--as", "lib/part.obj"]);
+    submit_as(&world, &held, &scratch, &["--as", "lib/new.h"]);
+    submit_as(&world, &held, &object(&[("_near", ZERO, None)]), &[]);
+    assert_eq!(snapshot(&world), before);
+    // The first build finds nothing a scratch compile left, and writes the real object.
+    let build = world.rbit(&["build"]);
+    assert_eq!(
+        succeeds(&build)["steps"][0]["cached"],
+        false,
+        "{}",
+        build.json
+    );
+    assert_eq!(
+        fs::read(world.project().join(".reprobit/stage/build/obj/main.obj")).expect("object"),
+        object(&[("_near", TWO, None)])
+    );
+    let again = world.rbit(&["build"]);
+    assert_eq!(
+        succeeds(&again)["steps"][0]["cached"],
+        true,
+        "{}",
+        again.json
+    );
 }

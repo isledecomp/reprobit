@@ -424,7 +424,86 @@ fn stop_reason(claim: &work::Claim, lines: &[Value]) -> Option<&'static str> {
     }
 }
 
-pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome> {
+/// The tree path `--as` names, normalized to `/` separators.
+///
+/// # Errors
+///
+/// A usage error for an absolute path, one that climbs out of the project, an empty one, or
+/// one naming a reference file, which no stage may hold.
+fn tree_path(loaded: &Loaded, given: &str) -> Result<String> {
+    let usage = |message: String| anyhow::Error::new(crate::failure::Usage(message));
+    let path = Path::new(given);
+    if given.is_empty()
+        || path.is_absolute()
+        || given.starts_with(['/', '\\'])
+        || path
+            .components()
+            .any(|part| !matches!(part, std::path::Component::Normal(_)))
+    {
+        return Err(usage(format!(
+            "--as {given} must be a path below the project, without `..` or a leading `/`"
+        )));
+    }
+    let tree = given.replace('\\', "/");
+    let references = loaded
+        .project
+        .targets
+        .iter()
+        .map(|target| &target.reference)
+        .chain(loaded.project.steps.iter().flat_map(|step| {
+            [&step.reference_object, &step.reference_binary]
+                .into_iter()
+                .flatten()
+        }));
+    for reference in references {
+        if reference.trim_start_matches("./") == tree {
+            return Err(usage(format!(
+                "--as {given} names a reference; a stage may never hold one"
+            )));
+        }
+    }
+    Ok(tree)
+}
+
+/// What `rbit submit` asks for.
+#[derive(Debug, clap::Args)]
+pub(crate) struct SubmitArgs {
+    /// Project directory.
+    #[arg(default_value = ".")]
+    dir: PathBuf,
+    /// The id `rbit claim` returned.
+    #[arg(long)]
+    claim: String,
+    /// The unit's whole source file, as the worker rewrote it.
+    #[arg(long)]
+    source: PathBuf,
+    /// Stage the source at this project-relative path, in place of the file there, so the
+    /// compiler sees it at that path; default the step's own source. The tree is never written.
+    #[arg(long = "as")]
+    at: Option<String>,
+}
+
+/// Write `text` at `staged` in the stage, replacing what is there.
+fn place(staged: &Path, text: &[u8]) -> Result<()> {
+    if let Some(parent) = staged.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    // A stage copy, never the tree: a link from an earlier stage must not carry the write out.
+    if staged.symlink_metadata().is_ok() {
+        fs::remove_file(staged)?;
+    }
+    fs::write(staged, text)?;
+    Ok(())
+}
+
+pub(super) fn submit(args: &SubmitArgs) -> Result<Outcome> {
+    let loaded = &Loaded::open(&args.dir)?;
+    let (id, source) = (args.claim.as_str(), args.source.as_path());
+    let at = args
+        .at
+        .as_deref()
+        .map(|given| tree_path(loaded, given))
+        .transpose()?;
     let state = loaded.state();
     let (claim, open) = work::find(&state, id)?;
     if !open {
@@ -453,7 +532,12 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
     }
     let text = read(source)?;
     let hash = digest::bytes(&text);
-    if lines.iter().any(|line| line["source"] == hash.as_str()) {
+    let placed = at.as_deref().map(Value::from);
+    if lines.iter().any(|line| {
+        line["source"] == hash.as_str()
+            && line.get("as").cloned().unwrap_or(Value::Null)
+                == placed.clone().unwrap_or(Value::Null)
+    }) {
         return Ok(verdict(
             json!({ "verdict": "repeat", "attempts": lines.len() }),
             format!("REPEAT {}: this source was already scored\n", key.name),
@@ -470,10 +554,14 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
         &compiler,
         &state.join("work").join("stage").join(id),
     )?;
-    fs::write(stage.source().join(file), &text)?;
+    let staged = stage.source().join(at.as_deref().unwrap_or(file));
+    place(&staged, &text)?;
     let compiled = build::run_step(loaded, &catalog, &compiler, &stage, &step, &headers, false);
     stage.finish();
     let mut line = json!({ "unit": key.unit, "name": key.name, "claim": id, "source": hash, "at": work::now() });
+    if let Some(tree) = &at {
+        line["as"] = json!(tree);
+    }
     let result = if let Err(error) = compiled {
         json!({ "verdict": "error", "message": format!("{error:#}") })
     } else {
@@ -495,10 +583,15 @@ pub(super) fn submit(loaded: &Loaded, id: &str, source: &Path) -> Result<Outcome
     }
     let mut json = result;
     json["attempts"] = json!(lines.len() + 1);
+    report(json, &key.name)
+}
+
+/// The verdict `json` as the outcome of a submit for `name`, with a text summary.
+fn report(json: Value, name: &str) -> Result<Outcome> {
     let mut text = format!(
         "{} {}{}\n",
         json["verdict"].as_str().unwrap_or_default().to_uppercase(),
-        key.name,
+        name,
         json["distance"]
             .as_u64()
             .map_or_else(String::new, |distance| format!(", distance {distance}"))

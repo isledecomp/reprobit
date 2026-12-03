@@ -26,6 +26,9 @@ runs counts against the limits, since its `compile.sh` builds through `rbit`. An
 proves nothing.
 
 Workers run `rbit triage`, `rbit claim` and `rbit submit --claim ID --source FILE`.
+`submit --as PATH` stages the source at the project-relative tree path `PATH`, in place of the
+file there, so the compiler sees it at that path; the tree is never written, and the build is
+never cached. A path outside the project is a usage error.
 `submit` answers with a typed `verdict`: `exact`, `reloc`, `near` or `different` with
 `distance`, `repeat`, `error`, `broke`, or `stop` once the claim's attempts, stall or time run out.
 A unit's functions are graded together, so `submit` grades every function of the unit from
@@ -260,7 +263,7 @@ line and returns that command's JSON once, as compact text.
 | `space`, `gc` | `rbit space` and `rbit gc` with `dir`, `keep_days`, and for `gc` `images` and `dry_run` |
 | `grind` | `rbit grind` with `step`, `symbol`, `reference_object`, `family`, `limit`, `stall`, `timeout`, `accept` |
 | `flags` | `rbit flags` with `step`, `symbol`, `reference_object`, `flag`, `limit`, `stall`, `timeout`, `accept`: one flag change per compile, saved only with `accept` and only when the unit keeps its matches |
-| `triage`, `claim`, `submit` | The worker loop; `claim` takes `unit`, `name`, `timeout`, `attempts` and `stall` |
+| `triage`, `claim`, `submit` | The worker loop; `claim` takes `unit`, `name`, `timeout`, `attempts` and `stall`; `submit` takes `claim`, `source` and optional `as` |
 | `tool_list`, `tool_info`, `tool_install`, `tool_remove` | The catalog commands |
 | `schema` | `rbit schema project` or `catalog` |
 

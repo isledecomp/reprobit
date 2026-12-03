@@ -363,6 +363,13 @@ pub(super) const TOOLS: &[Spec] = &[
                 true,
                 "Absolute path of the unit's whole source file, as rewritten.",
             ),
+            (
+                "as",
+                Arg::Flag,
+                "string",
+                false,
+                "Project-relative tree path to stage the source at, in place of the file there; default the step's own source. The tree is never written.",
+            ),
         ],
     ),
     (

@@ -130,3 +130,26 @@ Then the verdict is `broke` with `claimed` `exact`, `others.broken` is `["_kept"
 Given the same unit
 When a source that builds `_near` exactly and `_kept` as the reference is submitted
 Then the verdict is `exact`, `others.broken_count` is 0, and the claim closes
+
+## WORK-10 A Submission Compiles at a Tree Path
+
+`rbit submit --as PATH` stages the submitted source at the project-relative `PATH` in the claim's stage, in place of the file at `PATH`, so the compile command sees the source at that path; without `--as` it replaces the step's own source, as before. The real tree is never written. `PATH` may not be absolute, climb out of the project with `..`, or name a target's reference. A source already submitted for `PATH` is a `repeat`; the same bytes submitted for another path, or none, are not.
+
+Given a step that compiles `main.c` and reads `lib/part.obj`, where `lib/part.obj` builds `_near` wrongly
+When a source that builds `_near` exactly is submitted with `--as lib/part.obj`
+Then the verdict is `exact`, and `lib/part.obj` and `main.c` in the project hold their earlier bytes
+
+Given the same source submitted without `--as`
+Then the verdict is not `exact`
+
+Given `--as ../escape.c` or an absolute path
+When a source is submitted
+Then `rbit` exits with a usage error and compiles nothing
+
+## WORK-11 A Scratch Build Leaves the Header Scan Alone
+
+A compile of a submitted source adds nothing to the project's header scan and the step cache, and leaves no file in the project outside the state directory.
+
+Given a built project whose steps are cached
+When a source is submitted, with or without `--as`
+Then the project's files outside the state directory are unchanged, the step cache holds the same entries, and the next `rbit build` restores every step from the cache

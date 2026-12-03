@@ -422,6 +422,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "as": {
+          "description": "Project-relative tree path to stage the source at, in place of the file there; default the step's own source. The tree is never written.",
+          "type": "string"
+        },
         "claim": {
           "description": "The id claim returned.",
           "type": "string"

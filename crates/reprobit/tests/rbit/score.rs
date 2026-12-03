@@ -162,7 +162,7 @@ fn score_passes_when_named_functions_match_and_rejects_unknown_ones() {
     );
 }
 
-const UNIT_PROJECT: &str = r#"
+pub(crate) const UNIT_PROJECT: &str = r#"
 name = "units"
 
 [toolchain]

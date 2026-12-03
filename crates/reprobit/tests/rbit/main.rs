@@ -102,7 +102,7 @@ impl World {
     }
 
     /// A world whose fake compiler is `script`, pinned with `sha256` or its real digest.
-    fn with_compiler(script: &[u8], sha256: Option<&str>) -> Self {
+    pub(crate) fn with_compiler(script: &[u8], sha256: Option<&str>) -> Self {
         let temp = tempfile::tempdir().expect("temp dir");
         let mirror = temp.path().join("mirror");
         fs::create_dir_all(&mirror).expect("mirror dir");

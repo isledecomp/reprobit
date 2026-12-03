@@ -243,17 +243,7 @@ pub(crate) enum Command {
     Claim(work::ClaimArgs),
     /// Compile a source for a claimed function in a stage of the claim's own and print the
     /// verdict: exact, reloc, near, different, missing, error, repeat, or stop.
-    Submit {
-        /// Project directory.
-        #[arg(default_value = ".")]
-        dir: PathBuf,
-        /// The id `rbit claim` returned.
-        #[arg(long)]
-        claim: String,
-        /// The unit's whole source file, as the worker rewrote it.
-        #[arg(long)]
-        source: PathBuf,
-    },
+    Submit(work::SubmitArgs),
     /// After a source edit, drop each saved prelude the build no longer needs.
     Repair {
         /// Project directory.
@@ -551,9 +541,7 @@ fn dispatch(command: Command) -> Result<Outcome> {
         } => onboard::onboard(&binary, &dir, split.then_some(timeout)),
         Command::Triage { dir, limit } => work::triage(&Loaded::open(&dir)?, limit),
         Command::Claim(args) => work::claim(&args),
-        Command::Submit { dir, claim, source } => {
-            work::submit(&Loaded::open(&dir)?, &claim, &source)
-        }
+        Command::Submit(args) => work::submit(&args),
         Command::Repair { dir } => project::repair(&Loaded::open(&dir)?),
         Command::Import { database, dir } => project::import(&database, &dir),
         Command::Clean { dir, all } => project::clean(&Loaded::open(&dir)?, all),
