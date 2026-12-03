@@ -91,6 +91,17 @@ Given a 7z archive with an entry named `../escape.txt`
 When it is installed
 Then `escape.txt` is in the install and no `escape.txt` exists beside the install directory
 
+## TOOLS-11 A Tar Hard Link Names a File in the Install
+
+A tar entry that hard-links to another entry is unpacked as a second name for that entry's file inside the install, wherever `rbit` runs from; a hard link to a file the install does not hold fails the install and names the link.
+
+Given a tar archive holding `bin/flex++` and a hard link `bin/flex` to it
+When it is installed as a tool
+Then the install holds `bin/flex` and `bin/flex++`, both with the file's bytes
+Given a tar archive whose hard link `bin/bad` names `missing.txt`, which the archive does not hold
+When it is installed
+Then the install fails, naming `bin/bad`
+
 ## TOOLS-10 The Built-in `sdk` Entries Are Pinned
 
 Every built-in `sdk` entry has `license = "proprietary"`, a `homepage`, a `version`, a `summary`, and one or more fetches, each with an `https` `url` and a 64-digit `sha256`, and none has a `bin` map. The catalog holds the 41 PS2 SDK archives of the archive.org item `ps2_sdks` under the ids `ps2-sdk/<name>`.

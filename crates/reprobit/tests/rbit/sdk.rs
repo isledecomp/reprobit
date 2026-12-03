@@ -182,3 +182,39 @@ fn tools_9_a_climbing_7z_entry_stays_inside_the_install() {
     assert!(root.join("escape.txt").is_file());
     assert!(!root.parent().expect("parent").join("escape.txt").exists());
 }
+
+/// TOOLS-11: a tar hard link becomes a second name for its file inside the install.
+#[test]
+fn tools_11_a_tar_hard_link_names_a_file_in_the_install() {
+    let world = World::new();
+    let tar = mirror(&world, "sdk.tar");
+    archives::tar(
+        &tar,
+        &[("bin/flex++", b"scanner")],
+        &[("bin/flex", "bin/flex++")],
+    );
+    add_archive(&world, "lib-tar", "kind = \"sdk\"\n", &tar);
+
+    let json = succeeds(&world.rbit(&["tool", "install", "lib-tar"])).clone();
+
+    let root = Path::new(json[0]["path"].as_str().expect("root"));
+    assert_eq!(
+        fs::read(root.join("bin/flex++")).expect("flex++"),
+        b"scanner"
+    );
+    assert_eq!(fs::read(root.join("bin/flex")).expect("flex"), b"scanner");
+}
+
+/// TOOLS-11: a tar hard link to a file the install does not hold fails the install.
+#[test]
+fn tools_11_a_hard_link_to_a_missing_file_fails_the_install() {
+    let world = World::new();
+    let tar = mirror(&world, "sdk.tar");
+    archives::tar(&tar, &[("ok.txt", b"y")], &[("bin/bad", "missing.txt")]);
+    add_archive(&world, "lib-tar", "kind = \"sdk\"\n", &tar);
+
+    let run = world.rbit(&["tool", "install", "lib-tar"]);
+
+    assert_ne!(run.code, 0, "{}", run.json);
+    assert!(run.stderr.contains("bin/bad"), "{}", run.stderr);
+}

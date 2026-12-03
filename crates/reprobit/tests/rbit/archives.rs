@@ -16,6 +16,26 @@ pub(crate) fn zip(path: &Path, files: &[(&str, &[u8])]) {
     zip.finish().expect("zip");
 }
 
+/// An uncompressed tar of `files`, then of `links`: hard links as (name, target).
+pub(crate) fn tar(path: &Path, files: &[(&str, &[u8])], links: &[(&str, &str)]) {
+    let mut tar = tar::Builder::new(fs::File::create(path).expect("tar"));
+    for (name, bytes) in files {
+        let mut header = tar::Header::new_ustar();
+        header.set_size(bytes.len() as u64);
+        header.set_mode(0o644);
+        tar.append_data(&mut header, name, *bytes)
+            .expect("tar entry");
+    }
+    for (name, target) in links {
+        let mut header = tar::Header::new_ustar();
+        header.set_entry_type(tar::EntryType::Link);
+        header.set_size(0);
+        tar.append_link(&mut header, name, target)
+            .expect("tar link");
+    }
+    tar.finish().expect("tar");
+}
+
 /// A 7z of `files`, whose names the writer does not check.
 pub(crate) fn sevenz(path: &Path, files: &[(&str, &[u8])]) {
     let mut writer = sevenz_rust2::ArchiveWriter::create(path).expect("7z");

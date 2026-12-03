@@ -243,7 +243,9 @@ fn untar(reader: impl Read, into: &Path, strip: &str) -> Result<()> {
         } else if kind.is_file() {
             let mode = entry.header().mode().unwrap_or(0o644);
             write_entry(&target, &mut entry, mode)?;
-        } else if kind.is_symlink() || kind.is_hard_link() {
+        } else if kind.is_hard_link() {
+            hard_link(&entry, into, strip, &target, &path)?;
+        } else if kind.is_symlink() {
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent)?;
             }
@@ -251,6 +253,37 @@ fn untar(reader: impl Read, into: &Path, strip: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Unpacks the hard link `entry`, named `path` in the archive, at `target`. Its source
+/// is an archive path, so it resolves under `into` by the same `strip` rules, never
+/// against the working directory as `Entry::unpack` would.
+fn hard_link<R: Read>(
+    entry: &tar::Entry<'_, R>,
+    into: &Path,
+    strip: &str,
+    target: &Path,
+    path: &Path,
+) -> Result<()> {
+    let source = entry
+        .link_name()?
+        .and_then(|name| stripped(&name, strip))
+        .map(|relative| into.join(relative))
+        .filter(|source| source.is_file())
+        .with_context(|| {
+            format!(
+                "hard link {} names no file the archive unpacked before it",
+                path.display()
+            )
+        })?;
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    if target.exists() {
+        fs::remove_file(target)?;
+    }
+    fs::hard_link(&source, target)
+        .with_context(|| format!("cannot link {} to {}", target.display(), source.display()))
 }
 
 /// The entry path below `strip`, or `None` when it is outside it or escapes
