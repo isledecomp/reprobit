@@ -148,7 +148,7 @@ impl Status {
 
 /// Runs one command line of the removed binary against the checker:
 /// `rewrite <object> <rewrite>...` (five words each, written back only when all succeed),
-/// `propose <built> <reference> <symbol>` and `equivalent <built> <reference> <symbol>`.
+/// and `equivalent <built> <reference> <symbol>`.
 pub(crate) fn addon(args: &[&str]) -> Output {
     match run(args) {
         Ok(stdout) => Output {
@@ -176,14 +176,6 @@ fn run(args: &[&str]) -> anyhow::Result<String> {
             std::fs::write(object, bytes)?;
             Ok(String::new())
         }
-        ["propose", built, reference, symbol] => {
-            let proposals = reprobit_check::propose(
-                &std::fs::read(built)?,
-                &std::fs::read(reference)?,
-                symbol,
-            )?;
-            Ok(serde_json::to_string(&proposals)?)
-        }
         ["equivalent", built, reference, symbol] => {
             let verdict = match reprobit_check::equivalent(
                 &std::fs::read(built)?,
@@ -195,6 +187,6 @@ fn run(args: &[&str]) -> anyhow::Result<String> {
             };
             Ok(verdict.to_string())
         }
-        _ => anyhow::bail!("usage: rewrite | propose | equivalent, then its arguments"),
+        _ => anyhow::bail!("usage: rewrite | equivalent, then its arguments"),
     }
 }

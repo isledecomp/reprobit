@@ -123,47 +123,6 @@ fn run_that_branch_enters_in_middle_is_refused() {
 }
 
 #[test]
-fn propose_reorders_and_renames_run_at_once() {
-    let dir = tempfile::tempdir().unwrap();
-    let built = object(
-        dir.path(),
-        "built.obj",
-        &[&FIRST_EAX, &SECOND_ECX, &ADD, &RET],
-        &[],
-        None,
-    );
-    let reference = object(
-        dir.path(),
-        "reference.obj",
-        &[&SECOND_EAX, &FIRST_ECX, &ADD, &RET],
-        &[],
-        None,
-    );
-    let output = addon(&[
-        "propose",
-        built.to_str().unwrap(),
-        reference.to_str().unwrap(),
-        "_f",
-    ]);
-    assert!(output.status.success(), "{}", stderr(&output));
-    let proposals: Vec<Vec<String>> = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        proposals,
-        vec![vec![
-            "region",
-            "--symbol",
-            "_f",
-            "--rewrite",
-            "1,0,2/0:eax:ecx,1:ecx:eax"
-        ]]
-    );
-    let mut args = vec!["rewrite", built.to_str().unwrap()];
-    args.extend(proposals[0].iter().map(String::as_str));
-    assert!(addon(&args).status.success());
-    assert_eq!(function(&built), function(&reference));
-}
-
-#[test]
 fn stores_to_separate_stack_slots_trade_places() {
     let dir = tempfile::tempdir().unwrap();
     // `mov [esp+4], eax` and `mov [esp+8], ecx`

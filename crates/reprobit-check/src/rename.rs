@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::{Context, Result, bail, ensure};
 use iced_x86::{Code, Encoder, Instruction, InstructionInfoFactory, OpKind, Register};
 
-use crate::coff::{Coff, Function};
+use crate::coff::Function;
 use crate::correspond::{self, GENERAL, Point, explicit, footprint};
 use crate::layout;
 use crate::schedule::Location;
@@ -56,43 +56,6 @@ pub(crate) fn parse(text: &str) -> Result<Map> {
             .insert(register(from)?, register(to)?);
     }
     Ok(map)
-}
-
-/// Writes `map` as `parse` reads it.
-pub(crate) fn format(map: &Map) -> String {
-    map.iter()
-        .flat_map(|(index, renames)| {
-            renames
-                .iter()
-                .map(move |(from, to)| format!("{index}:{from:?}:{to:?}").to_lowercase())
-        })
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-/// The rename that turns `symbol`, `built` in `object`, into `reference`
-/// when they differ only in the registers their operands name and the
-/// padding after them, checked by applying it.
-pub(crate) fn derive(
-    object: &[u8],
-    symbol: &str,
-    built: &Function,
-    reference: &[u8],
-) -> Option<Map> {
-    let (ours, theirs) = (body(&built.bytes).ok()?, body(reference).ok()?);
-    if ours.len() != theirs.len() {
-        return None;
-    }
-    let mut map = Map::new();
-    for (index, (our, their)) in ours.iter().zip(&theirs).enumerate() {
-        let renames = between(our, their)?;
-        if !renames.is_empty() {
-            map.insert(index, renames);
-        }
-    }
-    let renamed = apply(object, built, &map).ok()?;
-    let renamed = Coff::parse(&renamed).ok()?.function(symbol).ok()?.bytes;
-    (!map.is_empty() && renamed == reference).then_some(map)
 }
 
 /// The instructions of `bytes` without the padding after them.

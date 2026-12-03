@@ -63,23 +63,6 @@ pub(crate) struct Instruction {
     displacement: Option<(usize, usize, i64)>,
 }
 
-impl Instruction {
-    /// The stack slot an `[esp+d]` operand names, which is what a
-    /// proposal matches instead of its displacement.
-    pub(crate) fn slot(&self) -> Option<i64> {
-        self.displacement.map(|(_, _, value)| self.depth + value)
-    }
-
-    /// The bytes with the displacement field cleared.
-    pub(crate) fn shape(&self) -> Vec<u8> {
-        let mut bytes = self.bytes.clone();
-        if let Some((at, width, _)) = self.displacement {
-            bytes[at..at + width].fill(0);
-        }
-        bytes
-    }
-}
-
 /// A decoded instruction, its displacement field, and the registers and
 /// memory it uses.
 type Raw = (Decoded, (usize, usize), Vec<UsedRegister>, Vec<UsedMemory>);

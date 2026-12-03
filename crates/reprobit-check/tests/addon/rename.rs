@@ -14,10 +14,6 @@ use super::{addon, entered, function, object};
 const LOAD_EDX: [u8; 4] = [0x8b, 0x54, 0x24, 0x04];
 /// `mov ecx, [esp+4]`
 const LOAD_ECX: [u8; 4] = [0x8b, 0x4c, 0x24, 0x04];
-/// `mov ecx, [esp+8]`
-const LOAD_ECX_SECOND: [u8; 4] = [0x8b, 0x4c, 0x24, 0x08];
-/// `mov edx, [esp+8]`
-const LOAD_EDX_SECOND: [u8; 4] = [0x8b, 0x54, 0x24, 0x08];
 /// `add edx, edx`
 const DOUBLE_EDX: [u8; 2] = [0x03, 0xd2];
 /// `add ecx, ecx`
@@ -173,62 +169,6 @@ fn value_that_merges_from_two_paths_moves_only_when_both_move() {
     assert_eq!(function(&both).0, branching([true; 3]).concat());
 }
 
-#[test]
-fn propose_finds_registers_that_trade_places() {
-    let dir = tempfile::tempdir().unwrap();
-    // `sub ecx, edx` and `sub edx, ecx`, then `mov eax, ecx` and `mov eax, edx`.
-    let built = object(
-        dir.path(),
-        "built.obj",
-        &[
-            &LOAD_ECX,
-            &LOAD_EDX_SECOND,
-            &[0x2b, 0xca],
-            &RETURN_ECX,
-            &CLEAR_EDX,
-            &RET,
-        ],
-        &[],
-        None,
-    );
-    let reference = object(
-        dir.path(),
-        "reference.obj",
-        &[
-            &LOAD_EDX,
-            &LOAD_ECX_SECOND,
-            &[0x2b, 0xd1],
-            &RETURN_EDX,
-            &CLEAR_EDX,
-            &RET,
-        ],
-        &[],
-        None,
-    );
-    let output = addon(&[
-        "propose",
-        built.to_str().unwrap(),
-        reference.to_str().unwrap(),
-        "_f",
-    ]);
-    assert!(output.status.success(), "{}", stderr(&output));
-    let proposals: Vec<Vec<String>> = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        proposals,
-        vec![vec![
-            "rename",
-            "--symbol",
-            "_f",
-            "--map",
-            "0:ecx:edx,1:edx:ecx,2:ecx:edx,2:edx:ecx,3:ecx:edx"
-        ]]
-    );
-    let mut args = vec!["rewrite", built.to_str().unwrap()];
-    args.extend(proposals[0].iter().map(String::as_str));
-    assert!(addon(&args).status.success());
-    assert_eq!(function(&built), function(&reference));
-}
-
 /// `mov ebx, [esp+4]` / `xor eax, eax` / `test ebx, ebx` / `je` over
 /// `mov eax, [ebx]` / `xor ebx, ebx` / `xor ebp, ebp` / `ret` / `int3`, or with `ebp` and no padding.
 fn guarded(ebp: bool) -> Vec<Vec<u8>> {
@@ -366,42 +306,4 @@ fn longer_function_without_padding_moves_what_follows_it() {
     assert_eq!(offsets, [13]);
     let fpo = file.section_by_name(".debug$F").unwrap();
     assert_eq!(fpo.data().unwrap()[4], 12, "FPO data holds the new size");
-}
-
-#[test]
-fn propose_finds_rename_that_changes_length() {
-    let dir = tempfile::tempdir().unwrap();
-    let (ours, theirs) = (guarded(false), guarded(true));
-    let built = object(
-        dir.path(),
-        "built.obj",
-        &ours.iter().map(Vec::as_slice).collect::<Vec<_>>(),
-        &[],
-        None,
-    );
-    let reference = object(
-        dir.path(),
-        "reference.obj",
-        &theirs.iter().map(Vec::as_slice).collect::<Vec<_>>(),
-        &[],
-        None,
-    );
-    let output = addon(&[
-        "propose",
-        built.to_str().unwrap(),
-        reference.to_str().unwrap(),
-        "_f",
-    ]);
-    assert!(output.status.success(), "{}", stderr(&output));
-    let proposals: Vec<Vec<String>> = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(
-        proposals,
-        vec![vec![
-            "rename",
-            "--symbol",
-            "_f",
-            "--map",
-            "0:ebx:ebp,2:ebx:ebp,4:ebx:ebp"
-        ]]
-    );
 }
