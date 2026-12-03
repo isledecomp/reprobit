@@ -26,6 +26,7 @@ mod errors;
 mod evidence;
 #[cfg(unix)]
 mod flags;
+mod hooks;
 mod locate;
 mod mcp;
 mod onboard;

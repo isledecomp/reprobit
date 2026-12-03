@@ -8,7 +8,7 @@
 //! `reference` is decided by `reprobit_check::equivalent` alone.
 
 use anyhow::Result;
-use mlua::{FromLua, Lua, Value};
+use mlua::{FromLua, IntoLua, Lua, Value};
 
 use crate::script::Script;
 use crate::script::api::Handle;
@@ -72,6 +72,59 @@ impl FromLua for Proposals {
             ))),
         }
     }
+}
+
+/// What a verdict hook is asked about one function the engine graded a match.
+pub(crate) struct VerdictInput {
+    pub(crate) symbol: String,
+    /// `exact` or `reloc`.
+    pub(crate) grade: &'static str,
+    pub(crate) built: Handle,
+    /// The reference object, for a step with a `reference-object`.
+    pub(crate) reference: Option<Handle>,
+    /// The reference function's bytes, carved from the binary for a `reference-binary` step.
+    pub(crate) reference_bytes: Vec<u8>,
+    /// Where the reference bytes were carved, for a `reference-binary` step.
+    pub(crate) address: Option<u64>,
+}
+
+impl IntoLua for VerdictInput {
+    fn into_lua(self, lua: &Lua) -> mlua::Result<Value> {
+        let input = lua.create_table()?;
+        input.set("symbol", self.symbol)?;
+        input.set("grade", self.grade)?;
+        input.set("built", self.built)?;
+        input.set("reference", self.reference)?;
+        input.set("reference_bytes", lua.create_string(self.reference_bytes)?)?;
+        input.set("address", self.address)?;
+        Ok(Value::Table(input))
+    }
+}
+
+/// What `verdict` returned: `nil` to agree, or the reason to demote.
+struct Reason(Option<String>);
+
+impl FromLua for Reason {
+    fn from_lua(value: Value, _: &Lua) -> mlua::Result<Self> {
+        match value {
+            Value::Nil => Ok(Self(None)),
+            Value::String(reason) => Ok(Self(Some(reason.to_string_lossy()))),
+            other => Err(mlua::Error::runtime(format!(
+                "verdict returned {}, not nil or a string reason",
+                other.type_name()
+            ))),
+        }
+    }
+}
+
+/// Calls `script`'s `verdict` and returns its reason to demote, if it gives one.
+///
+/// # Errors
+///
+/// When the script fails or stops, or returns something but `nil` or a string.
+pub(crate) fn verdict(script: &Script, input: VerdictInput) -> Result<Option<String>> {
+    let Reason(reason) = script.call_as("verdict", input)?;
+    Ok(reason)
 }
 
 /// Words in one rewrite: `<name> --symbol <symbol> <flag> <value>`.

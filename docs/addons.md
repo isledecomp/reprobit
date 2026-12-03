@@ -52,7 +52,7 @@ takes a path and no file is in reach.
 | `handle:symbols()` | a list of `{name, address, size, kind}` |
 | `handle:sections()` | a list of `{name, address, size, kind}` |
 | `handle:bytes(symbol)` | the function's bytes as a Lua string, or `nil` and a reason |
-| `handle:relocations(symbol)` | a list of `{offset, target, kind, raw}`, or `nil` and a reason |
+| `handle:relocations(symbol)` | a list of `{offset, target, kind, raw, addend}`, or `nil` and a reason |
 
 - **`rbit.decode(target, bytes)`**: `target` is a handle, which names the object's own
   architecture, or an instruction set's name. Each row has `offset`, `bytes` (the instruction's
@@ -88,7 +88,9 @@ takes a path and no file is in reach.
 - **`handle:bytes(symbol)`, `handle:relocations(symbol)`**: `offset` is within the function,
   `target` is the target's name, `kind` is the normalised kind and `raw` is the format's own
   type number. Rows are sorted. A symbol the object lacks gives `nil` and the reason, so check
-  the first value.
+  the first value. `addend` is the explicit addend of a RELA-style relocation, a signed integer
+  that is `0` where the format stores one; it is `nil` where the format keeps the addend in the
+  relocated bytes (REL), so read those from `handle:bytes`.
 
 ## Sandbox
 
@@ -129,6 +131,42 @@ changes them:
 
 The rewrite kinds the checker certifies are `schedule`, `rename`, `exchange` and `region`,
 described below. A script cannot add a kind.
+
+## Hooks
+
+A project lists add-ons under `[hooks]` to judge its matches. Each id must also be in
+`toolchain.tools`; a listed tool that is not an add-on, or is not there, refuses the project.
+
+```toml
+[hooks]
+verdict = ["mips-elf-verdict"]
+```
+
+`verdict` is the only key; `score`, `source` and `symbols` are refused as unknown. After the
+engine grades a function `exact` or `reloc`, each verdict add-on global `verdict(input)` is
+called with a table:
+
+| Field | Value |
+| --- | --- |
+| `symbol` | the function name |
+| `grade` | `"exact"` or `"reloc"` |
+| `built` | a handle of the built object |
+| `reference` | a handle of the reference object; `nil` for a step graded against a linked binary |
+| `reference_bytes` | the reference function bytes as a string |
+| `address` | the function address in the linked binary, or `nil` for a reference object |
+
+A linked reference binary holds no per-function symbols, so the host carves the function out by
+the step symbol map and passes its bytes and address instead of a handle.
+
+`verdict` returns `nil` to agree, or a string reason. A reason demotes the function to
+`different` and is recorded in the `hook` field of its score row, which appears only then. The
+hook can only demote: it is not called for a `different` or `missing` function, and a value it
+returns cannot raise a grade. A hook that errors, stops at a limit, or returns anything but `nil`
+or a string fails the run, naming the add-on, rather than passing the function.
+
+Grading in `rbit score`, `verify`, `tidy` and the work queue goes through the hooks, so they agree.
+The commands that grade a candidate on their own, `accept`, `permute`, `grind` and `flags`,
+do not yet call them.
 
 ## A Worked Example
 

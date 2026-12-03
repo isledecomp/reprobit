@@ -26,6 +26,10 @@
         "type": "string"
       }
     },
+    "hooks": {
+      "description": "Add-ons that judge the project's matches.",
+      "$ref": "#/$defs/Hooks"
+    },
     "name": {
       "description": "A short name for reports.",
       "type": "string"
@@ -126,6 +130,21 @@
         "target",
         "run"
       ]
+    },
+    "Hooks": {
+      "description": "The add-ons a project lists at the engine's hook points. Each id must be in\n`toolchain.tools`. The engine knows no compiler or platform; an add-on holds those facts.",
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "description": "Add-ons whose `verdict(input)` may demote a function graded `exact` or `reloc`.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "Paths": {
       "description": "Compiler-visible roots.",

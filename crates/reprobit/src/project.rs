@@ -57,6 +57,25 @@ pub(crate) struct Project {
     /// Behaviour checks for recompiled targets, whose bytes differ by design.
     #[serde(default, rename = "check", skip_serializing_if = "Vec::is_empty")]
     pub(crate) checks: Vec<Check>,
+    /// Add-ons that judge the project's matches.
+    #[serde(default, skip_serializing_if = "Hooks::is_empty")]
+    pub(crate) hooks: Hooks,
+}
+
+/// The add-ons a project lists at the engine's hook points. Each id must be in
+/// `toolchain.tools`. The engine knows no compiler or platform; an add-on holds those facts.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub(crate) struct Hooks {
+    /// Add-ons whose `verdict(input)` may demote a function graded `exact` or `reloc`.
+    #[serde(default)]
+    pub(crate) verdict: Vec<String>,
+}
+
+impl Hooks {
+    fn is_empty(&self) -> bool {
+        self.verdict.is_empty()
+    }
 }
 
 /// One command run once against a target's reference and once against its
@@ -414,6 +433,12 @@ impl Loaded {
                 }
             }
             produced.extend(step.outputs.iter().map(String::as_str));
+        }
+        for id in &project.hooks.verdict {
+            ensure!(
+                project.toolchain.tools.contains(id),
+                "hooks.verdict names {id}, which is not in toolchain.tools"
+            );
         }
         for target in &project.targets {
             ensure!(

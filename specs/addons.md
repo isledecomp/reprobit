@@ -55,7 +55,7 @@ Then the call fails with the script's message, not a stop
 
 ## ADDON-4 A Script Lists an Object Only Through a Handle
 
-A script reaches an object only through a handle `rbit` made from bytes it read. A handle lists its symbols and sections (`name`, `address`, `size`, `kind`), a function's bytes as a Lua string, and a function's relocations (`offset`, `target`, `kind`).
+A script reaches an object only through a handle `rbit` made from bytes it read. A handle lists its symbols and sections (`name`, `address`, `size`, `kind`), a function's bytes as a Lua string, and a function's relocations (`offset`, `target`, `kind`, `raw`, `addend`).
 
 Given a handle on an i386 COFF function that calls `_g` and reads `_data`
 When a script asks for the function's relocations
@@ -178,3 +178,44 @@ Then the rewrite is saved as `{addon, args: ["schedule", ...]}` and the function
 Given an add-on with `equivalent = true` and a function that encodes one instruction differently
 When `rbit verify` runs
 Then the function is reported in `equivalent`, and one the checker does not prove is not
+
+## ADDON-15 A Project Names the Add-ons That Judge Its Matches in a `[hooks]` Table
+
+`reprobit.toml` may hold a `[hooks]` table, with no key `rbit` does not know. Its `verdict` is a list of add-on ids. Each id must be in `toolchain.tools` and of kind `addon`, and a project that lists one that is not is refused before anything is graded, naming the id. The engine holds the hook point and each add-on holds the compiler or platform fact; no compiler or platform name is in the engine. The keys `score`, `source` and `symbols` are not defined yet, so `rbit` refuses them as unknown keys until a requirement defines each.
+
+Given a project whose `[hooks]` lists `verdict = ["nope"]` and whose `toolchain.tools` lacks `nope`
+When `rbit score` runs
+Then it fails, naming `nope`, and grades nothing
+
+Given a project whose `[hooks]` lists `verdict = ["fake-cc"]`, a catalog tool that is not an add-on
+When `rbit score` runs
+Then it fails, naming `fake-cc` and its kind
+
+## ADDON-16 A Verdict Hook Only Demotes a Match
+
+After `rbit` grades a function `exact` or `reloc`, it calls each verdict add-on's `verdict(input)` with a table `{symbol, grade, built, reference, reference_bytes, address}`: `grade` is `"exact"` or `"reloc"`, `built` is a handle on the built object, `reference_bytes` is the reference function's bytes as a string, and `reference` (a handle on the reference object) is set when the step names a `reference-object`, while `address` (where the bytes were carved) is set when the step names a `reference-binary`. It returns `nil` to agree or a string reason, and a reason demotes the function to `different`, with the reason in the `hook` field of its score row. A function graded `different` or `missing` is never passed to a hook, and what a hook returns for one is never read, so a hook cannot promote. A hook that fails or stops at a limit fails the run, naming the add-on. One owner applies the hooks to every grade a project's units get, so `rbit score`, `rbit verify`, `rbit tidy` and the work queue agree.
+
+Given a verdict add-on that returns "addend differs" for `exact` `_f`, and a built object identical to its reference
+When `rbit score --json` runs
+Then `_f` is `different` with `hook` "addend differs", and the run exits 1
+And `rbit score --regressions` exits 1 for a function the record held as matched
+
+Given a verdict add-on that fails if it is called for any grade but `exact` or `reloc`, and a function graded `different`
+When `rbit score` runs
+Then the function stays `different` with no `hook`, and the run does not fail
+
+Given a verdict add-on that errors
+When `rbit score` runs
+Then the run fails, naming the add-on and the script's message
+
+## ADDON-17 A Relocation Row Carries Its Addend
+
+`handle:relocations(symbol)` rows carry `addend`: the explicit addend of a RELA entry, as a signed integer, and `nil` where the format keeps the addend in the relocated field (REL), since which bits of the field hold it is the architecture's and so the script's to read.
+
+Given an ELF x86-64 object whose relocation has the addend 12
+When a script reads `relocations` of the function
+Then the row's `addend` is 12
+
+Given an ELF MIPS object, whose relocations are REL
+When a script reads `relocations` of the function
+Then the row's `addend` is `nil`

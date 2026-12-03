@@ -20,8 +20,10 @@ use crate::script::{Limits, Script};
 use crate::{digest, tools};
 
 mod lua;
+mod verdict;
 
 pub(crate) use lua::Report;
+pub(crate) use verdict::{Judge, Reference};
 
 /// The file an add-on's script must be.
 const ENTRY: &str = "init.lua";
@@ -107,6 +109,11 @@ impl Addon {
     /// The add-on, with each call of its script bounded by `limits`.
     pub(crate) fn with_limits(self, limits: Limits) -> Self {
         Self { limits, ..self }
+    }
+
+    /// The add-on's script, loaded under its limits.
+    fn script(&self) -> Result<Script> {
+        Ok(Script::load(&self.source, ENTRY, self.limits)?)
     }
 
     /// The add-on's catalog id.

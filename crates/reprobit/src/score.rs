@@ -56,6 +56,9 @@ pub(crate) struct Scored {
     /// does not match.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) twin: Option<Twin>,
+    /// Why a verdict hook demoted a match to `different`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) hook: Option<String>,
     /// The reference's bytes outside its relocated fields, and those fields: equal shapes
     /// compile from the same source.
     #[serde(skip)]
@@ -77,8 +80,22 @@ impl Scored {
             max_distance: None,
             regressed: false,
             twin: None,
+            hook: None,
             shape: Vec::new(),
         }
+    }
+
+    /// Whether the function matches its reference.
+    pub(crate) fn matched(&self) -> bool {
+        matches!(self.grade, Grade::Exact | Grade::Reloc)
+    }
+
+    /// Grades a match `different` for `reason`. The instructions still agree, so the distance
+    /// stays, but the function never counts as a full match.
+    pub(crate) fn demote(&mut self, reason: String) {
+        self.grade = Grade::Different;
+        self.matching_percent = self.matching_percent.min(99.99);
+        self.hook = Some(reason);
     }
 
     /// A function that differs by at most a tenth of its distance from an empty one, or,
@@ -186,15 +203,25 @@ pub(crate) fn score_linked(
             continue;
         }
         let got = binary::function(built, &name).context("in the built object")?;
-        let size = match place.size {
-            Some(size) => size,
-            None => u64::try_from(got.bytes.len())?,
-        };
-        let wanted = carve::carve(&image, place.address, size)
+        let wanted = carved(&image, place, &got)
             .with_context(|| format!("carving {name} from the reference binary"))?;
         scored.push(compared(name, &wanted, Some(got), isa, true));
     }
     Ok(total(scored))
+}
+
+/// The reference bytes at `place` in the linked binary `image`; `got`'s length stands in
+/// when the map gives no size.
+pub(crate) fn carved(
+    image: &object::File<'_>,
+    place: &carve::Place,
+    got: &Function,
+) -> Result<Function> {
+    let size = match place.size {
+        Some(size) => size,
+        None => u64::try_from(got.bytes.len())?,
+    };
+    carve::carve(image, place.address, size)
 }
 
 /// `name` graded: `wanted` against `got`, or missing when the build lacks it. A
@@ -255,6 +282,7 @@ fn missing(name: String, wanted: &Function, isa: Option<Isa>) -> Scored {
         max_distance,
         regressed: false,
         twin: None,
+        hook: None,
         shape: shape(wanted),
     }
 }
@@ -274,7 +302,7 @@ fn shape(function: &Function) -> Vec<u8> {
 
 /// Names a matched twin for each function of `scored` that does not match.
 fn pair_twins(scored: &mut [Scored]) {
-    let matched = |item: &Scored| matches!(item.grade, Grade::Exact | Grade::Reloc);
+    let matched = Scored::matched;
     let mut donors: HashMap<&[u8], Twin> = HashMap::new();
     for item in scored
         .iter()

@@ -12,6 +12,7 @@ use super::Outcome;
 use super::objdiff::units;
 use super::progress;
 use super::project::newest_build;
+use crate::addon::{Judge, Reference};
 use crate::project::{Loaded, MATCHED, Step};
 use crate::score::{self, Grade, Summary};
 
@@ -127,9 +128,10 @@ pub(super) fn graded(
             "no step names a reference-object or reference-binary; pass two objects, or add `reference-object` to each compile step"
         );
     }
+    let judge = Judge::open(loaded)?;
     let mut scored = Vec::new();
     for step in linked {
-        scored.extend(linked_unit(loaded, step, symbols, build)?);
+        scored.extend(linked_unit(loaded, &judge, step, symbols, build)?);
     }
     for unit in units {
         let reference = read(&loaded.root.join(&unit.reference))?;
@@ -149,7 +151,10 @@ pub(super) fn graded(
             if !symbols.is_empty() && names.is_empty() {
                 continue;
             }
-            score::score(&reference, &read(&built)?, &names, isa)?.symbols
+            let object = read(&built)?;
+            let mut graded = score::score(&reference, &object, &names, isa)?.symbols;
+            judge.demote(&mut graded, &object, &Reference::Object(&reference))?;
+            graded
         } else {
             score::unbuilt(&reference, isa)?
                 .into_iter()
@@ -174,6 +179,7 @@ pub(super) fn graded(
 /// not built yet has no functions to name, so it grades nothing.
 fn linked_unit(
     loaded: &Loaded,
+    judge: &Judge,
     step: &Step,
     symbols: &[String],
     build: Option<&Path>,
@@ -186,15 +192,21 @@ fn linked_unit(
         return Ok(Vec::new());
     };
     let map = symbol_map(loaded, map)?;
-    let mut graded = score::score_linked(
-        &read(&loaded.root.join(binary))?,
-        &map,
-        &read(&build.join(&object))?,
-        symbols,
-        step.isa(),
-    )
-    .with_context(|| format!("step {}", step.id))?
-    .symbols;
+    let image = read(&loaded.root.join(binary))?;
+    let built = read(&build.join(&object))?;
+    let mut graded = score::score_linked(&image, &map, &built, symbols, step.isa())
+        .with_context(|| format!("step {}", step.id))?
+        .symbols;
+    judge
+        .demote(
+            &mut graded,
+            &built,
+            &Reference::Linked {
+                image: &image,
+                map: &map,
+            },
+        )
+        .with_context(|| format!("step {}", step.id))?;
     for item in &mut graded {
         item.unit = Some(step.id.clone());
     }
@@ -219,25 +231,29 @@ pub(super) fn unit_graded(
     symbols: &[String],
 ) -> Result<Vec<score::Scored>> {
     let built = read(built)?;
+    let judge = Judge::open(loaded)?;
     let graded = if let Some(reference) = &step.reference_object {
-        score::score(
-            &read(&loaded.root.join(reference))?,
-            &built,
-            symbols,
-            step.isa(),
-        )?
+        let reference = read(&loaded.root.join(reference))?;
+        let mut graded = score::score(&reference, &built, symbols, step.isa())?.symbols;
+        judge.demote(&mut graded, &built, &Reference::Object(&reference))?;
+        graded
     } else if let (Some(binary), Some(map)) = (&step.reference_binary, &step.reference_symbols) {
-        score::score_linked(
-            &read(&loaded.root.join(binary))?,
-            &symbol_map(loaded, map)?,
+        let image = read(&loaded.root.join(binary))?;
+        let map = symbol_map(loaded, map)?;
+        let mut graded = score::score_linked(&image, &map, &built, symbols, step.isa())?.symbols;
+        judge.demote(
+            &mut graded,
             &built,
-            symbols,
-            step.isa(),
-        )?
+            &Reference::Linked {
+                image: &image,
+                map: &map,
+            },
+        )?;
+        graded
     } else {
         bail!("step {} names no reference to grade against", step.id);
     };
-    Ok(graded.symbols)
+    Ok(graded)
 }
 
 /// The symbol map at `map`, relative to the project.
