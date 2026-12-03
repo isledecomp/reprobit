@@ -413,3 +413,15 @@ Then `_f` is `different` with a `hook` reason naming `_sym`
 Given the same project with a reference object in place of the linked image
 When a hook reads `input.symbol_address`
 Then it is `nil`
+
+## ADDON-41 The `mips-elf-verdict` Add-on Scores a Function by Its Differing Words
+
+The add-on `mips-elf-verdict` also holds `score(input)`, so one add-on can be listed under both `[hooks] verdict` and `[hooks] score` and `rbit triage` ranks by the measure the verdict uses. It returns the count of 4-byte words in which the built function differs from the reference, as AoZ's `fncmp.py` counts them. A word counts as equal when the bytes are the same, or when it holds a relocation of the built function and the instruction is the same apart from the relocated field. A word counts as differing when a relocation or local-data mismatch that the verdict reports sits at its offset, whatever its bytes. A word that only one side has counts as differing. The input is the one ADDON-16 and ADDON-19 give: both functions' bytes and the built function's relocations are in it already, so the engine adds nothing.
+
+Given two functions graded `different`, where the engine's distance ranks `_q` before `_p`, and `_p` differs in 1 word while `_q` differs in 2
+When `rbit triage` runs with `mips-elf-verdict` as the project's score
+Then it lists `_p` before `_q`, and without the hook it lists `_q` before `_p`
+
+Given a function whose only difference from its reference is the addend of a LO16 relocation
+When `mips-elf-verdict` scores it as a score hook
+Then the score is 1

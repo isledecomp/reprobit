@@ -8,6 +8,9 @@
 -- there it checks only the address bits: a HI16 or LO16 relocation against a symbol the
 -- step's symbol map places at an address (a linker-script symbol, say) must resolve to the
 -- field the linked word holds.
+--
+-- It is also a score hook, so one add-on listed under both hooks ranks by what the verdict
+-- uses: the count of differing words, a mismatch the verdict reports counting at its word.
 
 -- R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_GPREL16, the types whose
 -- field the engine masks.
@@ -110,14 +113,15 @@ local function rows(handle, symbol)
   return code, byOffset, found
 end
 
--- Why a HI16 or LO16 field of the linked reference differs from what the built relocation
--- resolves to against the map's address, or nil. The linked word's immediate is compared
--- with the field: (S + 0x8000) >> 16 for HI16, S plus the sign-extended built immediate for
--- LO16, both in 16 bits. The engine has already matched every other bit of the word.
-local function linkedFieldDiffers(input)
+-- Records why the linked reference differs from what each HI16 or LO16 relocation against a
+-- symbol of the step's map resolves to, by the relocation's offset. The linked word's
+-- immediate is compared with the field: (S + 0x8000) >> 16 for HI16, S plus the sign-extended
+-- built immediate for LO16, both in 16 bits. The engine has already matched every other bit
+-- of the word.
+local function linkedFieldProblems(input, add)
   local code, _, built = rows(input.built, input.symbol)
   if code == nil then
-    return nil
+    return
   end
   for _, relocation in ipairs(built) do
     local kind = relocation.raw
@@ -134,54 +138,135 @@ local function linkedFieldDiffers(input)
           field = (address + have.immediate) % 0x10000
         end
         if want.immediate % 0x10000 ~= field then
-          return string.format("%s bits at +0x%x are 0x%04x, but %s at 0x%x resolves to 0x%04x",
-            relocation.target, offset, want.immediate % 0x10000, relocation.target, address, field)
+          add(offset, string.format("%s bits at +0x%x are 0x%04x, but %s at 0x%x resolves to 0x%04x",
+            relocation.target, offset, want.immediate % 0x10000, relocation.target, address, field))
         end
       end
     end
   end
+end
+
+-- Why the built relocation `have` differs from the reference's `want`, or nil.
+local function relocationDiffers(input, have, want, builtCode, referenceCode, builtSymbols,
+                                 referenceSymbols)
+  local offset = want.offset
+  if have == nil or have.raw ~= want.raw then
+    return string.format("relocation at +0x%x differs in kind", offset)
+  end
+  local haveAddend = addend(input.built, builtCode, have)
+  local wantAddend = addend(input.reference, referenceCode, want)
+  if haveAddend ~= wantAddend then
+    return string.format("relocation at +0x%x has addend %s, the original %s", offset,
+      tostring(haveAddend), tostring(wantAddend))
+  end
+  if isLocalLabel(want.target) or isLocalLabel(have.target) then
+    return labelDiffers(input, have, want, offset, builtSymbols, referenceSymbols)
+  end
   return nil
 end
 
-function verdict(input)
+-- Every mismatch of the built function with the reference, in the order the verdict reports
+-- them, as `{offset, reason}` rows; none where a function cannot be read.
+local function problems(input)
+  local list = {}
+  local function add(offset, reason)
+    list[#list + 1] = { offset = offset, reason = reason }
+  end
   if input.reference == nil then
-    if input.symbol_address == nil then
-      return nil
+    if input.symbol_address ~= nil then
+      linkedFieldProblems(input, add)
     end
-    return linkedFieldDiffers(input)
+    return list
   end
   local builtCode, built, builtList = rows(input.built, input.symbol)
   local referenceCode, reference, referenceList = rows(input.reference, input.symbol)
   if builtCode == nil or referenceCode == nil then
-    return nil
+    return list
   end
   local builtSymbols = symbolsByName(input.built)
   local referenceSymbols = symbolsByName(input.reference)
 
   for _, want in ipairs(referenceList) do
-    local offset = want.offset
-    local have = built[offset]
-    if have == nil or have.raw ~= want.raw then
-      return string.format("relocation at +0x%x differs in kind", offset)
-    end
-    local haveAddend = addend(input.built, builtCode, have)
-    local wantAddend = addend(input.reference, referenceCode, want)
-    if haveAddend ~= wantAddend then
-      return string.format("relocation at +0x%x has addend %s, the original %s", offset,
-        tostring(haveAddend), tostring(wantAddend))
-    end
-    if isLocalLabel(want.target) or isLocalLabel(have.target) then
-      local reason = labelDiffers(input, have, want, offset, builtSymbols, referenceSymbols)
-      if reason ~= nil then
-        return reason
-      end
+    local reason = relocationDiffers(input, built[want.offset], want, builtCode, referenceCode,
+      builtSymbols, referenceSymbols)
+    if reason ~= nil then
+      add(want.offset, reason)
     end
   end
   for _, have in ipairs(builtList) do
-    local offset = have.offset
-    if reference[offset] == nil then
-      return string.format("relocation at +0x%x has no original", offset)
+    if reference[have.offset] == nil then
+      add(have.offset, string.format("relocation at +0x%x has no original", have.offset))
     end
   end
-  return nil
+  return list
+end
+
+function verdict(input)
+  local first = problems(input)[1]
+  if first == nil then
+    return nil
+  end
+  return first.reason
+end
+
+-- Whether two instruction words are one instruction apart from their immediate.
+local function sameShape(handle, left, right)
+  local a, b = rbit.decode(handle, left)[1], rbit.decode(handle, right)[1]
+  if a == nil or b == nil or a.op ~= b.op or #a.registers ~= #b.registers then
+    return false
+  end
+  for index, register in ipairs(a.registers) do
+    if register ~= b.registers[index] then
+      return false
+    end
+  end
+  return true
+end
+
+-- Whether the word at `offset` of the built function reads as the reference's, a word under a
+-- relocation of the built function matching apart from the field the relocation patches.
+local function wordMatches(input, builtCode, referenceCode, relocations, offset)
+  local have, want = builtCode:sub(offset + 1, offset + 4), referenceCode:sub(offset + 1, offset + 4)
+  if have == want then
+    return true
+  end
+  local relocation = relocations[offset]
+  if relocation == nil or #have < 4 or #want < 4 then
+    return false
+  end
+  local kind = relocation.raw
+  if kind == WORD then
+    return true
+  end
+  if kind == JUMP or kind == HI16 or kind == LO16 or kind == GPREL16 then
+    return sameShape(input.built, have, want)
+  end
+  return false
+end
+
+-- How many 4-byte words differ, as AoZ's fncmp counts them: a word that differs once the
+-- relocated field is masked, or at which a relocation or local-data mismatch sits. A word
+-- one function has and the other lacks differs.
+function score(input)
+  local builtCode, relocations = rows(input.built, input.symbol)
+  local referenceCode = input.reference_bytes
+  if input.reference ~= nil then
+    referenceCode = input.reference:bytes(input.symbol)
+  end
+  if builtCode == nil or referenceCode == nil then
+    return 0
+  end
+  local flagged = {}
+  for _, problem in ipairs(problems(input)) do
+    flagged[problem.offset - problem.offset % 4] = true
+  end
+  local words = math.floor(math.max(#builtCode, #referenceCode) / 4)
+  local count = 0
+  for index = 0, words - 1 do
+    local offset = index * 4
+    if flagged[offset] or not wordMatches(input, builtCode, referenceCode, relocations, offset) then
+      count = count + 1
+    end
+  end
+  return count
 end

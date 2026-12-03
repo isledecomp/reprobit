@@ -11,7 +11,7 @@ use object::{
 };
 
 use super::hooks::hook_key;
-use super::score::{LINKED_PROJECT, linked_image, unit_world};
+use super::score::{LINKED_PROJECT, linked_image, mips_object_with, unit_world};
 use super::{Run, World, succeeds};
 
 /// The catalog add-on `mips-elf-verdict`, as the repository ships it.
@@ -203,4 +203,82 @@ end"#;
         run.stderr
     );
     assert!(row(&run, "_f").get("hook").is_none(), "{}", run.json);
+}
+
+/// `addiu a1, a0, 4`: the same word as `ADDIU_4` with another destination register.
+const ADDIU_OTHER_REGISTER: &[u8] = &[4, 0, 0x85, 0x24];
+/// `addiu a0, a0, 4` and `addiu a0, a0, 8`.
+const ADDIU_4: &[u8] = &[4, 0, 0x84, 0x24];
+const ADDIU_8: &[u8] = &[8, 0, 0x84, 0x24];
+
+/// A built MIPS world with `mips-elf-verdict` as the verdict and, when `scored`, the score.
+fn mips_world(reference: &[u8], built: &[u8], scored: bool) -> World {
+    let world = unit_world(reference, built);
+    world.addon(MIPS_ELF_VERDICT, "");
+    let text = fs::read_to_string(world.project().join("reprobit.toml")).expect("project");
+    let score = if scored {
+        "score = \"fake-addon\"\n"
+    } else {
+        ""
+    };
+    world.edit(
+        "reprobit.toml",
+        &format!("{text}\n[hooks]\nverdict = [\"fake-addon\"]\n{score}"),
+    );
+    succeeds(&world.rbit(&["setup"]));
+    succeeds(&world.rbit(&["build"]));
+    world
+}
+
+/// `_p` differs from its reference in one word, by a register, which the engine weighs more;
+/// `_q` differs in two words, by immediates.
+fn ranked_objects() -> (Vec<u8>, Vec<u8>) {
+    let reference = mips_object_with(&[
+        ("_p", ADDIU_4, None),
+        ("_q", &[ADDIU_4, ADDIU_4].concat(), None),
+    ]);
+    let built = mips_object_with(&[
+        ("_p", ADDIU_OTHER_REGISTER, None),
+        ("_q", &[ADDIU_8, ADDIU_8].concat(), None),
+    ]);
+    (reference, built)
+}
+
+fn listed(run: &Run) -> Vec<&str> {
+    run.json["functions"]
+        .as_array()
+        .expect("functions")
+        .iter()
+        .map(|item| item["name"].as_str().expect("a name"))
+        .collect()
+}
+
+/// ADDON-41: triage follows the word count with the hook, and the engine's order without it.
+#[test]
+fn addon_41_triage_ranks_by_differing_words() {
+    let (reference, built) = ranked_objects();
+
+    let plain = mips_world(&reference, &built, false).rbit(&["triage"]);
+    assert_eq!(listed(&plain), ["_q", "_p"], "{}", plain.json);
+
+    let run = mips_world(&reference, &built, true).rbit(&["triage"]);
+
+    succeeds(&run);
+    assert_eq!(listed(&run), ["_p", "_q"], "{}", run.json);
+    let scored = mips_world(&reference, &built, true).rbit(&["score"]);
+    assert_eq!(row(&scored, "_p")["score"], 1, "{}", scored.json);
+    assert_eq!(row(&scored, "_q")["score"], 2, "{}", scored.json);
+}
+
+/// ADDON-41: a mismatch the verdict reports counts as one differing word.
+#[test]
+fn addon_41_relocation_mismatch_counts_one_word() {
+    let target = Some(("_data", object::elf::R_MIPS_LO16));
+    let reference = mips_object_with(&[("_f", ADDIU_4, target)]);
+    let built = mips_object_with(&[("_f", ADDIU_8, target)]);
+
+    let run = mips_world(&reference, &built, true).rbit(&["score"]);
+
+    assert_eq!(row(&run, "_f")["grade"], "different", "{}", run.json);
+    assert_eq!(row(&run, "_f")["score"], 1, "{} {}", run.json, run.stderr);
 }

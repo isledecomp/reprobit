@@ -203,6 +203,14 @@ linked word's immediate must equal the field, `(S + 0x8000) >> 16` for HI16 and 
 built immediate for LO16, in 16 bits, as AoZ's `fncmp.py` does. A target the map does not list is
 not checked.
 
+The same add-on is a `score` hook, so listing it under both `verdict` and `score` makes
+`rbit triage` rank by the measure the verdict uses. Its `score(input)` counts the 4-byte words in
+which the built function differs from the reference, as AoZ's `fncmp.py` does: a word under a
+relocation of the built function is equal when the instruction is the same apart from the
+relocated field, a word at which the verdict reports a relocation or local-data mismatch counts
+whatever its bytes, and a word only one function has counts. The input already carries both
+functions' bytes and the built function's relocations, so the engine passes nothing more.
+
 ### The `source` Hook
 
 ```toml

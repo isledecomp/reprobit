@@ -955,11 +955,11 @@ homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/addons
 license = "LGPL-3.0-only"
 tags = ["mips", "elf"]
 entry = "init.lua"
-verify = { "init.lua" = "695522356fd26664634da2a9f4a52caab0c0ec969b5f75c02ceab9bc502b921b" }
+verify = { "init.lua" = "25442ca28feda39c85daa0b4f4acf54c494740647477b085ab947595a576213a" }
 
 [[tools."mips-elf-verdict".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/addons/mips-elf-verdict/init.lua"
-sha256 = "695522356fd26664634da2a9f4a52caab0c0ec969b5f75c02ceab9bc502b921b"
+sha256 = "25442ca28feda39c85daa0b4f4acf54c494740647477b085ab947595a576213a"
 as = "init.lua"
 
 [tools."splat-symbols"]
