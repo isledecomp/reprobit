@@ -12,7 +12,7 @@ Then each file under `catalog/templates/<id>/` is pinned in `verify` and in a fe
 
 ## TEMPLATE-2 Onboard Starts a Project From a Template
 
-`rbit onboard <binary> --template <id>` installs the template from the catalog and writes `reprobit.toml` as `name = "<binary stem>"`, then the template's `reprobit.toml`, then the `[[target]]` for the copied binary with its SHA-256; it copies each other template file except `template.toml` into the project; it reports `template`. The compiler the scan drafted is not used. An id that is not a template fails, and nothing is written.
+`rbit onboard <binary> --template <id>` installs the template from the catalog and writes `reprobit.toml` as `name = "<binary stem>"`, then the template's `reprobit.toml`, then the `[[target]]` for the copied binary with its SHA-256 (TEMPLATE-10 says when it is a comment); it copies each other template file except `template.toml` into the project; it reports `template`. The compiler the scan drafted is not used. An id that is not a template fails, and nothing is written.
 
 Given a catalog template whose `reprobit.toml` sets `compiler = "fake-cc"` and a note file `NOTES.md`, and the PS2 ELF `game.elf`
 When `rbit onboard game.elf --dir out --template fake-template` runs
@@ -85,3 +85,23 @@ Then `hooks.source` is `["mwccps2"]`, `toolchain.tools` holds `mwccps2`, the cat
 Given the shipped `ps2-prodg-eegcc` template
 When its files are read
 Then `toolchain.compiler` is `decompme/ps2/ee-gcc2.95.3-136` and `NOTES.md` names `ee-gcc2.9-991111`
+
+## TEMPLATE-10 A Templated Target Is Live Only When a Step Produces It
+
+`rbit setup` refuses a `[[target]]` whose artifact no step writes. Onboard writes the template's `[[target]]` as is when a `[[step]]` of the skeleton lists the artifact (the binary's file name) in `outputs`; otherwise it writes the same lines commented out under a note that says to uncomment them once a step writes the artifact, so the project is valid until its link step exists.
+
+Given a template whose skeleton has no step that outputs `game.elf`
+When `rbit onboard game.elf --dir out --template tpl` runs
+Then `out/reprobit.toml` parses with no `target`, and holds the lines `# [[target]]` and `# reference = "reference/game.elf"`
+
+Given a template whose skeleton has a step with `outputs = ["game.elf"]`
+When the same command runs
+Then `out/reprobit.toml` parses with a target whose artifact is `game.elf`
+
+## TEMPLATE-11 The mwccps2 Template Names a Splat Compiler Splat Knows
+
+The `splat-compiler` of `ps2-mwccps2-cpp` is `MWCCPS2`, which splat defines in `src/splat/util/compiler.py` (`MWCCPS2 = Compiler("MWCCPS2", uses_include_asm=False)`, read from splat's main branch), and the `ps2-prodg-eegcc` one is `EEGCC`, defined beside it.
+
+Given the shipped `ps2-mwccps2-cpp` template and the PS2 ELF
+When `rbit onboard --template` runs
+Then `splat.yaml` sets `compiler: MWCCPS2` under `options`

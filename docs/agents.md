@@ -49,7 +49,9 @@ map, an m2ctx-style context file and the splat or dtk config the platform needs,
 what is left in `next`; `--split` runs the splitter under `--timeout`. `--template ID` starts
 from a catalog template (`rbit tool list --kind template`) instead: its `reprobit.toml`
 skeleton, with its compiler, `[[step]]` patterns and `[paths]`, replaces the drafted
-compiler, and its notes are copied into the project. See [specs/templates.md](../specs/templates.md).
+compiler, and its notes are copied into the project. The `[[target]]` is written as a comment
+when no step of the skeleton writes its artifact, because `rbit setup` refuses such a target;
+uncomment it once a link step exists. See [specs/templates.md](../specs/templates.md).
 
 `rbit` decodes instructions on every architecture `Isa::of` selects from an object: x86 (32-
 and 64-bit, and 16-bit from MS-DOS OMF objects), MIPS with the PS1 GTE, PS2 R5900 and PSP

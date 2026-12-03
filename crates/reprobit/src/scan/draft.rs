@@ -25,17 +25,47 @@ pub(crate) struct Draft {
     /// The `[[target]]` table of `toml`.
     #[serde(skip)]
     target: String,
+    /// The file name the target's artifact has.
+    #[serde(skip)]
+    artifact: String,
 }
 
 impl Draft {
     /// The `reprobit.toml` text with `skeleton`, a template's, in place of the drafted
-    /// toolchain.
+    /// toolchain. The `[[target]]` is live when a `[[step]]` of `skeleton` writes its artifact
+    /// and commented out otherwise, as `rbit setup` refuses a target no step writes.
     pub(crate) fn toml_from(&self, skeleton: &str) -> String {
-        format!(
-            "name = {}\n\n{skeleton}\n{}",
-            quote(&self.name),
-            self.target
-        )
+        let produced = skeleton
+            .parse::<toml::Table>()
+            .ok()
+            .and_then(|table| table.get("step").and_then(toml::Value::as_array).cloned())
+            .is_some_and(|steps| {
+                steps.iter().any(|step| {
+                    step.get("outputs")
+                        .and_then(toml::Value::as_array)
+                        .is_some_and(|outputs| {
+                            outputs
+                                .iter()
+                                .any(|output| output.as_str() == Some(self.artifact.as_str()))
+                        })
+                })
+            });
+        let target = if produced {
+            self.target.clone()
+        } else {
+            let mut commented = format!(
+                "# No step writes {artifact} yet, and `rbit setup` refuses a target that no step\n\
+                 # writes. Uncomment this once a [[step]] lists {artifact} in `outputs`.\n",
+                artifact = self.artifact
+            );
+            for line in self.target.lines() {
+                commented.push_str("# ");
+                commented.push_str(line);
+                commented.push('\n');
+            }
+            commented
+        };
+        format!("name = {}\n\n{skeleton}\n{target}", quote(&self.name))
     }
 }
 
@@ -149,5 +179,6 @@ pub(crate) fn draft(
         candidates,
         toml,
         target,
+        artifact,
     }
 }

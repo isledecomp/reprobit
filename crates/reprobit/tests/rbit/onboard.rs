@@ -347,6 +347,9 @@ fn fake_template(world: &World, id: &str, files: &[(&str, &str)]) {
 
 const FAKE_SKELETON: &str = "[toolchain]\ncompiler = \"fake-cc\"\n";
 
+/// A skeleton whose one step writes `game.elf`, the artifact of a target for `game.elf`.
+const LINKED_SKELETON: &str = "[toolchain]\ncompiler = \"fake-cc\"\n\n[[step]]\nid = \"link\"\nprogram = \"fake-cc\"\nargs = []\ninputs = []\noutputs = [\"game.elf\"]\n";
+
 /// TEMPLATE-2: `--template` writes the template's skeleton between the name and the target.
 #[test]
 fn template_2_onboard_starts_project_from_template() {
@@ -355,7 +358,7 @@ fn template_2_onboard_starts_project_from_template() {
         &world,
         "fake-template",
         &[
-            ("reprobit.toml", FAKE_SKELETON),
+            ("reprobit.toml", LINKED_SKELETON),
             ("template.toml", "splitter = \"splat\"\n"),
             ("NOTES.md", "read me\n"),
         ],
@@ -449,11 +452,8 @@ fn template_3_template_names_splitter() {
     assert!(exists(&world, "splat.yaml"));
 }
 
-/// TEMPLATE-6: the shipped `ps2-mwccps2-cpp` template puts its worker brief and mwcc rules in
-/// the project.
-#[test]
-fn template_6_onboard_writes_worker_brief() {
-    let world = World::new();
+/// Adds the shipped `ps2-mwccps2-cpp` files to the world's catalog as `shipped-mwccps2`.
+fn shipped_mwccps2(world: &World) {
     let shipped =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog/templates/ps2-mwccps2-cpp");
     let files: Vec<(String, String)> = fs::read_dir(&shipped)
@@ -472,7 +472,15 @@ fn template_6_onboard_writes_worker_brief() {
         .iter()
         .map(|(name, body)| (name.as_str(), body.as_str()))
         .collect();
-    fake_template(&world, "shipped-mwccps2", &borrowed);
+    fake_template(world, "shipped-mwccps2", &borrowed);
+}
+
+/// TEMPLATE-6: the shipped `ps2-mwccps2-cpp` template puts its worker brief and mwcc rules in
+/// the project.
+#[test]
+fn template_6_onboard_writes_worker_brief() {
+    let world = World::new();
+    shipped_mwccps2(&world);
     fs::write(world.project().join("game.elf"), ps2_elf()).expect("binary");
 
     succeeds(&world.rbit(&[
@@ -495,4 +503,60 @@ fn template_6_onboard_writes_worker_brief() {
         assert!(brief.contains(marker), "BRIEF.md lacks {marker}");
     }
     assert_ne!(read(&world, "MWCC-RULES.md").trim(), "");
+}
+
+/// TEMPLATE-10: a target no step writes is a comment, so `rbit setup` accepts the project.
+#[test]
+fn template_10_target_without_producing_step_is_commented() {
+    let (world, _) = templated("game.elf", &ps2_elf(), "");
+
+    let text = read(&world, "reprobit.toml");
+    let project: toml::Table = text.parse().expect("project");
+    assert!(!project.contains_key("target"), "{text}");
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(lines.contains(&"# [[target]]"), "{text}");
+    assert!(
+        lines.contains(&"# reference = \"reference/game.elf\""),
+        "{text}"
+    );
+}
+
+/// TEMPLATE-10: a target a step writes stays live.
+#[test]
+fn template_10_target_with_producing_step_is_live() {
+    let world = World::new();
+    fake_template(
+        &world,
+        "tpl",
+        &[("reprobit.toml", LINKED_SKELETON), ("template.toml", "")],
+    );
+    fs::write(world.project().join("game.elf"), ps2_elf()).expect("binary");
+
+    succeeds(&world.rbit(&["onboard", "game.elf", "--dir", "out", "--template", "tpl"]));
+
+    let project: toml::Table = read(&world, "reprobit.toml").parse().expect("project");
+    assert_eq!(project["target"][0]["artifact"].as_str(), Some("game.elf"));
+}
+
+/// TEMPLATE-11: the shipped mwccps2 template names the splat compiler splat defines.
+#[test]
+fn template_11_mwccps2_template_names_mwccps2_splat_compiler() {
+    let world = World::new();
+    shipped_mwccps2(&world);
+    fs::write(world.project().join("game.elf"), ps2_elf()).expect("binary");
+
+    succeeds(&world.rbit(&[
+        "onboard",
+        "game.elf",
+        "--dir",
+        "out",
+        "--template",
+        "shipped-mwccps2",
+    ]));
+
+    assert!(
+        read(&world, "splat.yaml")
+            .lines()
+            .any(|line| line == "  compiler: MWCCPS2")
+    );
 }
