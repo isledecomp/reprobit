@@ -31,13 +31,14 @@ struct Target {
     immediate: &'static [u8],
     /// `base` writing another register.
     register: &'static [u8],
+    /// The last instruction: a return, or for a MIPS core one only that core decodes.
     ret: &'static [u8],
     /// The words of `base` and `ret` as the decoder spells them; SH has no text API, so its
     /// lines are the variant names.
     mnemonics: [&'static str; 2],
 }
 
-const TARGETS: [Target; 11] = [
+const TARGETS: [Target; 13] = [
     Target {
         name: "mipsel",
         architecture: Architecture::Mips,
@@ -50,6 +51,35 @@ const TARGETS: [Target; 11] = [
         register: &[0x01, 0x00, 0x83, 0x24],
         ret: &[0x08, 0x00, 0xe0, 0x03],
         mnemonics: ["addiu", "jr"],
+    },
+    // The PS2's EE and the PSP's Allegrex, picked by the ELF's machine flags. Each ends on a
+    // word only its core decodes: `paddw v0,a0,a1` and `max v0,a0,a1`, as GNU as 2.47 with
+    // `-march=r5900` and `-march=allegrex` writes them; the base MIPS set reads other words.
+    Target {
+        name: "r5900",
+        architecture: Architecture::Mips,
+        endian: Endianness::Little,
+        e_flags: 0x0092_0000,
+        thumb: false,
+        omf: false,
+        base: &[0x01, 0x00, 0x82, 0x24],
+        immediate: &[0x02, 0x00, 0x82, 0x24],
+        register: &[0x01, 0x00, 0x83, 0x24],
+        ret: &0x7085_1008_u32.to_le_bytes(),
+        mnemonics: ["addiu", "paddw"],
+    },
+    Target {
+        name: "allegrex",
+        architecture: Architecture::Mips,
+        endian: Endianness::Little,
+        e_flags: 0x00a2_0000,
+        thumb: false,
+        omf: false,
+        base: &[0x01, 0x00, 0x82, 0x24],
+        immediate: &[0x02, 0x00, 0x82, 0x24],
+        register: &[0x01, 0x00, 0x83, 0x24],
+        ret: &0x0085_102c_u32.to_le_bytes(),
+        mnemonics: ["addiu", "max"],
     },
     Target {
         name: "mips",
@@ -352,7 +382,10 @@ fn decode_1_distance_weighs_edits_on_every_architecture() {
 #[test]
 fn decode_2_thumb_function_starts_at_even_address() {
     let world = World::new();
-    let thumb = &TARGETS[4];
+    let thumb = TARGETS
+        .iter()
+        .find(|target| target.thumb)
+        .expect("a Thumb target");
     let reference = object_of(thumb, &[("f", &[thumb.base, thumb.base, thumb.ret])]);
     let built = object_of(thumb, &[("f", &[thumb.base, thumb.immediate, thumb.ret])]);
 
