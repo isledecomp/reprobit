@@ -34,7 +34,9 @@ pub(crate) struct Catalog {
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub(crate) struct Tool {
     /// `compiler`, `tool`, `runtime` (something other tools run on, like Wine),
-    /// or `addon` (a Lua script that proposes object rewrites; see `docs/addons.md`).
+    /// `sdk` (a library or SDK archive that is unpacked and never run; see `lib` and
+    /// `include`), or `addon` (a Lua script that proposes object rewrites; see
+    /// `docs/addons.md`).
     #[serde(default = "default_kind")]
     pub(crate) kind: String,
     /// One line on what it is for.
@@ -61,6 +63,12 @@ pub(crate) struct Tool {
     /// Command names mapped to paths inside the install.
     #[serde(default)]
     pub(crate) bin: BTreeMap<String, String>,
+    /// Library directories of an `sdk`, relative to its install; each must exist after install.
+    #[serde(default)]
+    pub(crate) lib: Vec<String>,
+    /// Header directories of an `sdk`, relative to its install; each must exist after install.
+    #[serde(default)]
+    pub(crate) include: Vec<String>,
     /// The script an `addon` runs, relative to its install, always `init.lua`. Its
     /// `verify` entry pins the script's SHA-256.
     #[serde(default)]
@@ -98,7 +106,7 @@ pub(crate) struct Get {
     /// Host platforms this fetch applies to, such as `macos-aarch64`; empty means all.
     #[serde(default)]
     pub(crate) host: Vec<String>,
-    /// A zip, a plain, gzip, or xz tar, or a single file, recognized by content.
+    /// A zip, a RAR, a 7z, a plain, gzip, or xz tar, or a single file, recognized by content.
     pub(crate) url: Option<String>,
     /// SHA-256 of the downloaded `url`.
     pub(crate) sha256: Option<String>,

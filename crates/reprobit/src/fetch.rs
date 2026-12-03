@@ -157,6 +157,10 @@ pub(crate) fn unpack(archive: &Path, into: &Path, strip: &str, save_as: &str) ->
             write_entry(&target, &mut entry, mode)?;
         }
         Ok(())
+    } else if magic.starts_with(b"7z\xbc\xaf\x27\x1c") {
+        unpack_7z(archive, into, strip)
+    } else if magic.starts_with(b"Rar!\x1a\x07") {
+        unpack_rar(archive, into, strip)
     } else if magic.starts_with(&[0x1f, 0x8b]) {
         untar(
             flate2::read::GzDecoder::new(io::BufReader::new(file)),
@@ -174,6 +178,54 @@ pub(crate) fn unpack(archive: &Path, into: &Path, strip: &str, save_as: &str) ->
         let target = into.join(save_as);
         write_entry(&target, &mut fs::File::open(archive)?, 0o755)
     }
+}
+
+fn unpack_7z(archive: &Path, into: &Path, strip: &str) -> Result<()> {
+    let mut reader = sevenz_rust2::ArchiveReader::open(archive, sevenz_rust2::Password::empty())
+        .with_context(|| format!("cannot read {}", archive.display()))?;
+    reader
+        .for_each_entries(|entry, data| {
+            let Some(relative) = stripped(Path::new(entry.name()), strip) else {
+                return Ok(true);
+            };
+            let target = into.join(relative);
+            let written = if entry.is_directory() {
+                fs::create_dir_all(&target).map_err(anyhow::Error::from)
+            } else {
+                write_entry(&target, data, 0o644)
+            };
+            written.map_err(|error| io::Error::other(format!("{error:#}")))?;
+            Ok(true)
+        })
+        .with_context(|| format!("cannot unpack {}", archive.display()))
+}
+
+/// Unpacks a RAR archive entry by entry into the paths [`stripped`] allows, so the library
+/// never chooses where an entry lands.
+fn unpack_rar(archive: &Path, into: &Path, strip: &str) -> Result<()> {
+    let context = || format!("cannot unpack {}", archive.display());
+    let mut cursor = Some(unrar::Archive::new(archive).open_for_processing()?);
+    while let Some(open) = cursor.take() {
+        let Some(header) = open.read_header().with_context(context)? else {
+            break;
+        };
+        let relative = stripped(&header.entry().filename, strip);
+        cursor = Some(match relative {
+            Some(relative) if header.entry().is_file() => {
+                let target = into.join(relative);
+                if let Some(parent) = target.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                header.extract_to(&target).with_context(context)?
+            }
+            Some(relative) if header.entry().is_directory() => {
+                fs::create_dir_all(into.join(relative))?;
+                header.skip().with_context(context)?
+            }
+            _ => header.skip().with_context(context)?,
+        });
+    }
+    Ok(())
 }
 
 fn untar(reader: impl Read, into: &Path, strip: &str) -> Result<()> {
@@ -220,7 +272,7 @@ fn stripped(path: &Path, strip: &str) -> Option<PathBuf> {
     inside.then(|| parts[prefix.len()..].iter().collect())
 }
 
-fn write_entry(target: &Path, reader: &mut impl Read, mode: u32) -> Result<()> {
+fn write_entry(target: &Path, reader: &mut (impl Read + ?Sized), mode: u32) -> Result<()> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }

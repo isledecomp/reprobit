@@ -47,6 +47,8 @@ unarm = "2.3.0"
 yaxpeax-superh = "1.0.1"
 yaxpeax-arm = "0.5.0"
 yaxpeax-arch = "0.3.3"
+sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["util", "bzip2", "ppmd"] }
+unrar = "0.5.8"
 
 # The Lua add-ons run on: Lua 5.4, or Luau with `RUSTFLAGS="--cfg reprobit_luau"`. mlua links
 # one Lua per build, so the choice is a cfg rather than a feature, which `--all-features`
@@ -59,5 +61,6 @@ mlua = { version = "0.12.3", features = ["luau", "vendored", "serialize"] }
 
 [dev-dependencies]
 object = { workspace = true, features = ["write"] }
+sevenz-rust2 = { version = "0.27.0", features = ["compress"] }
 tempfile.workspace = true
 toml = "1.2.3"

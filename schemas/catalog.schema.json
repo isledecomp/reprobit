@@ -186,7 +186,7 @@
           "default": ""
         },
         "url": {
-          "description": "A zip, a plain, gzip, or xz tar, or a single file, recognized by content.",
+          "description": "A zip, a RAR, a 7z, a plain, gzip, or xz tar, or a single file, recognized by content.",
           "type": [
             "string",
             "null"
@@ -280,10 +280,26 @@
           "type": "string",
           "default": ""
         },
+        "include": {
+          "description": "Header directories of an `sdk`, relative to its install; each must exist after install.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
         "kind": {
-          "description": "`compiler`, `tool`, `runtime` (something other tools run on, like Wine),\nor `addon` (a Lua script that proposes object rewrites; see `docs/addons.md`).",
+          "description": "`compiler`, `tool`, `runtime` (something other tools run on, like Wine),\n`sdk` (a library or SDK archive that is unpacked and never run; see `lib` and\n`include`), or `addon` (a Lua script that proposes object rewrites; see\n`docs/addons.md`).",
           "type": "string",
           "default": "tool"
+        },
+        "lib": {
+          "description": "Library directories of an `sdk`, relative to its install; each must exist after install.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
         },
         "license": {
           "description": "SPDX expression, or `proprietary` for redistributed vendor compilers.",

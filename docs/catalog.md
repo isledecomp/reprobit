@@ -7,7 +7,7 @@ upstream publisher into the per-user tool home.
 
 ```toml
 [tools."objdiff-cli"]
-kind = "tool"                  # compiler, tool, or runtime
+kind = "tool"                  # compiler, tool, runtime, sdk, or addon
 summary = "Function-level object diffing for decompilation projects (command line)"
 version = "3.8.3"
 homepage = "https://github.com/encounter/objdiff"
@@ -29,7 +29,7 @@ Each `get` sets exactly one source. Several `get` entries unpack into one instal
 
 | Source | Checked by | Notes |
 | --- | --- | --- |
-| `url` | `sha256` | A zip, a tar (plain, gzip, or xz), or one file, recognized by content; `strip` drops a leading directory. Local paths and `file://` URLs work for mirrors. |
+| `url` | `sha256` | A zip, a RAR, a 7z, a tar (plain, gzip, or xz), or one file, recognized by content; `strip` drops a leading directory. Local paths and `file://` URLs work for mirrors. |
 | `git` | `rev`, a full commit | Shallow fetch; `pick = { "from" = "to" }` keeps only some paths. |
 | `oci` | Layer digests | Anonymous registry pull, such as `ghcr.io`; `reference` is a tag or a `sha256:` manifest digest. |
 | `pypi` | pip | A private virtual environment, for Python tools such as splat and spimdisasm. |
@@ -42,6 +42,12 @@ every installed file, which `reprobit.lock` pins per project.
 `env` sets variables for every command of the tool, with the same `${…}` roots as steps.
 `force-include` gives the arguments that force-include a prelude, with `{}` for its path.
 `needs` lists commands that must already be on `PATH`, such as `java` for Ghidra.
+
+An `sdk` entry holds a library or SDK archive. It has no `bin` map, and `rbit tool which` and
+`rbit tool run` refuse it. `rbit tool install` unpacks it and reports its root plus the
+`lib` and `include` directories the entry lists, each relative to the root and required to
+exist after unpacking. The `ps2-sdk/*` entries are the archives of the archive.org item
+[`ps2_sdks`](https://archive.org/details/ps2_sdks).
 
 A step's `program` or `rbit tool run <id>:<command>` names a `bin` key or a file in the
 install. A name without `.exe` also finds `<name>.exe`, nested or not, on every host, so a

@@ -94,20 +94,30 @@ pub(super) fn run(command: ToolCommand) -> Result<Outcome> {
             let mut rows = Vec::new();
             for id in &ids {
                 let installed = tools::install(&catalog, id)?;
-                rows.push(
-                    json!({ "id": id, "path": installed.root, "tree": installed.receipt.tree }),
-                );
+                let mut row =
+                    json!({ "id": id, "path": installed.root, "tree": installed.receipt.tree });
+                if installed.tool.kind == tools::SDK {
+                    row["lib"] = json!(tools::directories(&installed, &installed.tool.lib));
+                    row["include"] = json!(tools::directories(&installed, &installed.tool.include));
+                }
+                rows.push(row);
             }
             let text = rows
                 .iter()
-                .map(|row| {
-                    format!(
+                .map(|row| -> Result<String> {
+                    let mut line = format!(
                         "{} -> {}",
                         row["id"].as_str().unwrap_or_default(),
                         row["path"].as_str().unwrap_or_default()
-                    )
+                    );
+                    for key in ["lib", "include"] {
+                        for path in row[key].as_array().into_iter().flatten() {
+                            write!(line, "\n  {key}: {}", path.as_str().unwrap_or_default())?;
+                        }
+                    }
+                    Ok(line)
                 })
-                .collect::<Vec<_>>()
+                .collect::<Result<Vec<_>>>()?
                 .join("\n");
             Ok(done(Value::Array(rows), text))
         }

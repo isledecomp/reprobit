@@ -75,7 +75,7 @@ And the tool is not installed
 An `sdk` has no commands. `rbit tool which`, `rbit tool run`, and a project step that names one of its files as a command are refused with an error that names the tool as an `sdk`, and an `sdk` entry with a `bin` map fails to install.
 
 Given an installed `sdk` that holds the file `bin/tool`
-When `rbit --json tool which <sdk>:tool` and `rbit --json tool run <sdk>:tool` run
+When `rbit --json tool which <sdk> tool` and `rbit --json tool run <sdk>:tool` run
 Then each exits 2 and the error contains `sdk`
 When an `sdk` entry has `bin = { tool = "bin/tool" }` and `rbit tool install` runs
 Then it exits 2 and the error contains `sdk`

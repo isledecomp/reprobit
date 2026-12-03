@@ -14,6 +14,7 @@ use tempfile::TempDir;
 
 #[cfg(unix)]
 mod accept;
+mod archives;
 #[cfg(unix)]
 mod behave;
 #[cfg(unix)]
@@ -41,6 +42,7 @@ mod scan_draft;
 mod scan_format;
 mod scan_ids;
 mod score;
+mod sdk;
 mod sweep;
 mod tidy;
 mod tools;

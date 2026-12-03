@@ -11,6 +11,17 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::{Catalog, Get, Tool};
 use crate::{digest, fetch, home, ui};
 
+/// The catalog kind of a library or SDK archive, which is unpacked and never run.
+pub(crate) const SDK: &str = "sdk";
+
+/// The absolute paths of the install's directories named by `relative`.
+pub(crate) fn directories(installed: &Installed, relative: &[String]) -> Vec<PathBuf> {
+    relative
+        .iter()
+        .map(|directory| installed.root.join(directory))
+        .collect()
+}
+
 /// The receipt file written into every install.
 pub(crate) const RECEIPT: &str = ".reprobit-tool.toml";
 
@@ -81,6 +92,10 @@ pub(crate) fn install(catalog: &Catalog, id: &str) -> Result<Installed> {
         return Ok(found);
     }
     let tool = catalog.get(id)?;
+    ensure!(
+        tool.kind != SDK || tool.bin.is_empty(),
+        "{id} is an sdk, which has no commands; remove its `bin` map"
+    );
     let fetches = tool.fetches();
     ensure!(
         !fetches.is_empty(),
@@ -223,6 +238,12 @@ fn populate(tool: &Tool, fetches: &[&Get], into: &Path) -> Result<Vec<String>> {
     for relative in tool.bin.values() {
         executable(&into.join(relative))?;
     }
+    for relative in tool.lib.iter().chain(&tool.include) {
+        ensure!(
+            into.join(relative).is_dir(),
+            "the archive has no directory {relative}, which the catalog lists"
+        );
+    }
     for (relative, expected) in &tool.verify {
         let actual = digest::file(&into.join(relative))?;
         ensure!(
@@ -282,6 +303,11 @@ pub(crate) fn remove(catalog: &Catalog, id: &str) -> Result<bool> {
 
 /// The path of command `name` (or the tool's only command) inside `installed`.
 pub(crate) fn command(installed: &Installed, name: Option<&str>) -> Result<PathBuf> {
+    ensure!(
+        installed.tool.kind != SDK,
+        "{} is an sdk: it has no commands and is never run",
+        installed.receipt.id
+    );
     if crate::space::sweeping()
         && let Err(error) = touch(&installed.root)
     {
