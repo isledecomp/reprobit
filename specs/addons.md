@@ -111,7 +111,7 @@ Then it gets `nil` and a reason naming the relocation or the end
 
 `rbit.encode(handle_or_isa, instruction)` takes one instruction as `rbit.decode` returns it, with its `registers` or `immediate` changed, and returns bytes of the same length that decode to the same `op` with exactly those registers and immediate, or `nil` and a reason when no encoding does. On x86 iced-x86's encoder writes them; on every other set the host searches the instruction's bit fields, and its decoder checks each candidate.
 
-Given, for each instruction set but RSP, a base instruction and the same instruction with other registers and immediate, both as that set's assembler writes them (GNU as for MIPS, R3000, R5900, Allegrex and SH; llvm-mc for x86, PowerPC, ARM, Thumb and AArch64)
+Given, for each instruction set, a base instruction and the same instruction with other registers and immediate, both as that set's assembler writes them (GNU as for MIPS, R3000, R5900, Allegrex and SH; armips for RSP; llvm-mc for x86, PowerPC, ARM, Thumb and AArch64)
 When a script decodes the base, sets the other's `registers` and `immediate`, and encodes it
 Then it gets the other instruction's bytes
 

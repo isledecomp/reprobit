@@ -332,8 +332,9 @@ fn addon_13_patch_refuses_relocated_field_and_past_end() {
 /// GNU as 2.47 read back by objdump for MIPS (`addiu v0,a0,1` / `addiu v1,a0,2`, with
 /// `-EB`, `-EL -march=r3000`), R5900 (`paddw v0,a0,a1` / `paddw v1,a0,a2`) and Allegrex
 /// (`max v0,a0,a1` / `max v1,a0,a2`); GNU as 2.45 for `sh-elf` (`add #1,r4` / `add #-8,r5`,
-/// little- and big-endian).
-const ENCODINGS: [(&str, &str, &str); 15] = [
+/// little- and big-endian); armips at 62adab4 `.rsp` for the N64 RSP (`vadd $v2,$v3,$v4` /
+/// `vadd $v5,$v6,$v4`), which GNU as has no target for.
+const ENCODINGS: [(&str, &str, &str); 16] = [
     ("x86", "83c001", "83c102"),
     ("x86_64", "83c001", "83c102"),
     ("mips", "24820001", "24830002"),
@@ -341,6 +342,7 @@ const ENCODINGS: [(&str, &str, &str); 15] = [
     ("r3000", "01008224", "02008324"),
     ("r5900", "08108570", "08188670"),
     ("allegrex", "2c108500", "2c188600"),
+    ("rsp", "4a041890", "4a043150"),
     ("ppc", "38630001", "3885fff8"),
     ("xenon", "10432000", "10a32000"),
     ("altivec", "10432000", "10a32000"),
