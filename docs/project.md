@@ -234,6 +234,26 @@ it makes the function match.
 rewrite = [{ addon = "msvc-4x", args = ["schedule", "--symbol", "_transform", "--order", "1,0,2,3"] }]
 ```
 
+## Type Sizes for Tidy
+
+`rbit tidy` rewrites a `__nwa__` call into `new T[n]` only when it knows the byte size of `T`,
+because the call passes the total byte count. The `[tidy.sizes]` table holds those sizes. A key
+is the type's words joined by a space, without `const`, `volatile`, `signed` or `unsigned`, and
+`pointer` covers any `T*`. Tidy skips a use whose type has no key and names the missing key in
+the reason; the rewrites that need no size still run.
+
+```toml
+[tidy.sizes]
+char = 1
+short = 2
+int = 4
+long = 4
+float = 4
+double = 8
+"long long" = 8
+pointer = 4
+```
+
 ## Behaviour Checks
 
 A recompiled target, built by a newer compiler or ported to another platform, differs from

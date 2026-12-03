@@ -1,7 +1,7 @@
 //! Unit tests for reading and rewriting mangled externs.
 
 use super::lex::{mask, open_before, split};
-use super::{Kind, Texts, calls, declared, plan, removal, survey, use_count};
+use super::{Kind, Sizes, Texts, calls, declared, plan, removal, survey, use_count};
 
 fn texts(files: &[(&str, &str)]) -> Texts {
     files
@@ -10,10 +10,28 @@ fn texts(files: &[(&str, &str)]) -> Texts {
         .collect()
 }
 
+/// A 32-bit target's scalar and pointer sizes, as a project's `[tidy.sizes]` would give them.
+fn sizes() -> Sizes {
+    [
+        ("char", 1),
+        ("bool", 1),
+        ("short", 2),
+        ("int", 4),
+        ("long", 4),
+        ("float", 4),
+        ("double", 8),
+        ("long long", 8),
+        ("pointer", 4),
+    ]
+    .into_iter()
+    .map(|(name, size)| (name.to_owned(), size))
+    .collect()
+}
+
 /// The text of `file` after the first rewrite of `symbol`'s `k`-th use there.
 fn rewritten(files: &Texts, symbol: &str, file: &str, k: usize) -> Result<String, String> {
     let infos = survey(files);
-    plan(files, &infos, symbol, file, k).map(|edit| edit.texts[file].clone())
+    plan(files, &infos, &sizes(), symbol, file, k).map(|edit| edit.texts[file].clone())
 }
 
 const ARRAY: &str = "class PArray {\npublic:\n    int n;\n};\n";
@@ -144,7 +162,7 @@ fn method_call_becomes_cast_arrow_call_and_class_gains_declaration() {
     ]);
     let infos = survey(&files);
 
-    let edit = plan(&files, &infos, "Add__6PArrayFPv", "a.cpp", 0).expect("a rewrite");
+    let edit = plan(&files, &infos, &sizes(), "Add__6PArrayFPv", "a.cpp", 0).expect("a rewrite");
 
     assert!(
         edit.texts["a.cpp"].contains("    ((PArray*)((char*)m_unk2B4 + 0x14))->Add(pNew);\n"),
@@ -172,7 +190,7 @@ fn const_method_keeps_const_on_pointer_and_declaration() {
 
     let after = rewritten(&files, "Size__6PArrayCFv", "a.cpp", 0).expect("a rewrite");
     let infos = survey(&files);
-    let header = &plan(&files, &infos, "Size__6PArrayCFv", "a.cpp", 0)
+    let header = &plan(&files, &infos, &sizes(), "Size__6PArrayCFv", "a.cpp", 0)
         .expect("a rewrite")
         .texts["a.h"];
 
@@ -191,7 +209,7 @@ fn method_class_already_declares_is_not_declared_twice() {
     ]);
     let infos = survey(&files);
 
-    let edit = plan(&files, &infos, "Add__6PArrayFPv", "a.cpp", 0).expect("a rewrite");
+    let edit = plan(&files, &infos, &sizes(), "Add__6PArrayFPv", "a.cpp", 0).expect("a rewrite");
 
     assert!(!edit.texts.contains_key("a.h"));
 }
@@ -281,7 +299,7 @@ fn static_method_becomes_scoped_call() {
     ]);
     let infos = survey(&files);
 
-    let edit = plan(&files, &infos, "Make__6PArrayFi", "a.cpp", 0).expect("a rewrite");
+    let edit = plan(&files, &infos, &sizes(), "Make__6PArrayFi", "a.cpp", 0).expect("a rewrite");
 
     assert!(
         edit.texts["a.cpp"].contains("return PArray::Make(3);"),
@@ -306,7 +324,7 @@ fn constructor_over_new_call_becomes_new_and_drops_cast() {
     ]);
     let infos = survey(&files);
 
-    let edit = plan(&files, &infos, "__ct__7PhysicsFv", "a.cpp", 0).expect("a rewrite");
+    let edit = plan(&files, &infos, &sizes(), "__ct__7PhysicsFv", "a.cpp", 0).expect("a rewrite");
 
     assert!(
         edit.texts["a.cpp"].contains("Physics* p = new Physics();"),
@@ -410,7 +428,7 @@ fn static_data_becomes_scoped_member_and_class_declares_it() {
     ]);
     let infos = survey(&files);
 
-    let edit = plan(&files, &infos, "sCount__7Counter", "a.cpp", 1).expect("a rewrite");
+    let edit = plan(&files, &infos, &sizes(), "sCount__7Counter", "a.cpp", 1).expect("a rewrite");
 
     assert!(
         edit.texts["a.cpp"].contains("sCount__7Counter = Counter::sCount + 1;"),

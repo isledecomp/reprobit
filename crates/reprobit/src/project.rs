@@ -60,6 +60,9 @@ pub(crate) struct Project {
     /// Add-ons that judge the project's matches.
     #[serde(default, skip_serializing_if = "Hooks::is_empty")]
     pub(crate) hooks: Hooks,
+    /// What `rbit tidy` needs to know about the target; the platform template writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) tidy: Option<Tidy>,
 }
 
 /// The add-ons a project lists at the engine's hook points. Each id must be in
@@ -76,6 +79,18 @@ impl Hooks {
     fn is_empty(&self) -> bool {
         self.verdict.is_empty()
     }
+}
+
+/// Target facts for `rbit tidy`.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub(crate) struct Tidy {
+    /// Byte sizes by type, so `(T*)__nwa__FUi(n * size)` becomes `new T[n]`. A scalar is
+    /// keyed by its words in order without `const`, `volatile`, `signed` or `unsigned`
+    /// (`char`, `short`, `int`, `long`, `float`, `double`, `long long`, `bool`), and every
+    /// `T*` by `pointer`. A type with no entry keeps its allocation call.
+    #[serde(default)]
+    pub(crate) sizes: BTreeMap<String, usize>,
 }
 
 /// One command run once against a target's reference and once against its

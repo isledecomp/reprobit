@@ -67,3 +67,15 @@ Without `--accept`, `rbit tidy` writes no file and the JSON has no `edits`. With
 Given a project with mangled externs
 When `rbit tidy` runs without `--accept`
 Then every source is byte for byte as before and the JSON has no `edits`
+
+## TIDY-7 Type Sizes Come From the Project
+
+The engine knows no platform's type sizes. `rbit tidy --accept` rewrites an array allocation `(T*)__nwa__FUi(n * size)` into `new T[n]` only when the project's `[tidy.sizes]` table gives `size`: one entry per scalar type, spelled with its words in order and without `const`, `volatile`, `signed` or `unsigned` (`char`, `bool`, `short`, `int`, `long`, `float`, `double`, `long long`), and `pointer` for any `T*`. A type the table lacks, or a project with no table, leaves that use `skipped` with a reason that names `[tidy.sizes]` and the type; the constructor, destructor and method rewrites need no size and go on.
+
+Given `short* b = (short*)__nwa__FUi(2 * n);` and a project whose `[tidy.sizes]` sets `short = 2`
+When `rbit tidy --accept` runs and every verdict stays
+Then the text reads `short* b = new short[n];` and the edit is `kept`
+
+Given the same source and a project without `[tidy.sizes]`
+When `rbit tidy --accept` runs
+Then the call is unchanged and its edit is `skipped` with a reason naming `[tidy.sizes]` and `short`

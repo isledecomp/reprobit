@@ -8,7 +8,7 @@ use super::lex::{
     collapse, is_word, last_before, line_of, mask, matching, open_before, skip_blanks, split,
     word_before,
 };
-use super::{Info, Kind, Texts};
+use super::{Info, Kind, Sizes, Texts};
 
 /// The new text of each file a rewrite changes, and what it replaced.
 #[derive(Debug)]
@@ -54,6 +54,7 @@ struct Cx<'a> {
     views: &'a [(&'a str, &'a str)],
     infos: &'a BTreeMap<String, Info>,
     info: &'a Info,
+    sizes: &'a Sizes,
     at: usize,
 }
 
@@ -65,6 +66,7 @@ struct Cx<'a> {
 pub(crate) fn plan(
     texts: &Texts,
     infos: &BTreeMap<String, Info>,
+    sizes: &Sizes,
     symbol: &str,
     file: &str,
     k: usize,
@@ -94,6 +96,7 @@ pub(crate) fn plan(
         views: &views,
         infos,
         info,
+        sizes,
         at: item.at,
     };
     let rewrite = if info.kind == Kind::StaticData {
@@ -424,7 +427,7 @@ fn new_array(cx: &Cx<'_>, close: usize, args: &[&str]) -> Result<Rewrite, String
         .filter(|(_, cast)| cast.ends_with('*'))
         .ok_or_else(|| "no `(T*)` cast says the element type".to_owned())?;
     let element = &cast[..cast.len() - 1];
-    let size = size_of(element).ok_or_else(|| format!("the size of {element} is not known"))?;
+    let size = size_of(cx.sizes, element)?;
     let pieces: Vec<&str> = {
         let argument = args[0];
         let masked = mask(argument);
@@ -455,23 +458,27 @@ fn new_array(cx: &Cx<'_>, close: usize, args: &[&str]) -> Result<Rewrite, String
     })
 }
 
-/// The size on the PS2 target of a scalar or pointer type; `None` for a class or any other
-/// type, whose size the text does not give.
-fn size_of(element: &str) -> Option<usize> {
-    if element.ends_with('*') {
-        return Some(4);
-    }
-    let words: Vec<&str> = element
-        .split(|ch: char| ch.is_whitespace())
-        .filter(|word| !matches!(*word, "const" | "volatile" | "unsigned" | "signed" | ""))
-        .collect();
-    match words.join("").as_str() {
-        "char" | "bool" => Some(1),
-        "short" => Some(2),
-        "" | "int" | "long" | "float" => Some(4),
-        "double" | "longlong" => Some(8),
-        _ => None,
-    }
+/// The size of `element` in the project's `[tidy.sizes]`: `pointer` for any `T*`, else the
+/// type's words without qualifiers (`unsigned` alone is `int`).
+fn size_of(sizes: &Sizes, element: &str) -> Result<usize, String> {
+    let key = if element.ends_with('*') {
+        "pointer".to_owned()
+    } else {
+        let words: Vec<&str> = element
+            .split(|ch: char| ch.is_whitespace())
+            .filter(|word| !matches!(*word, "const" | "volatile" | "unsigned" | "signed" | ""))
+            .collect();
+        if words.is_empty() {
+            "int".to_owned()
+        } else {
+            words.join(" ")
+        }
+    };
+    sizes.get(&key).copied().ok_or_else(|| {
+        format!(
+            "the size of {element} is not known: `[tidy.sizes]` in reprobit.toml has no `{key}`"
+        )
+    })
 }
 
 /// Removes the declarations of `symbol` in `file` once nothing uses it: nothing in the file, or

@@ -344,6 +344,12 @@ fn rewrite(
     infos: &BTreeMap<String, Info>,
 ) -> Result<Vec<Change>> {
     let _lock = build::lock_state(&loaded.state())?;
+    let sizes = loaded
+        .project
+        .tidy
+        .as_ref()
+        .map_or_else(Default::default, |tidy| tidy.sizes.clone());
+    let sizes = &sizes;
     let catalog = Catalog::load()?;
     let compiler = build::compiler(loaded, &catalog)?;
     let gate = Gate {
@@ -363,7 +369,7 @@ fn rewrite(
         let files: Vec<String> = texts.keys().cloned().collect();
         for file in files {
             for k in (0..tidy::use_count(texts, &file, symbol)).rev() {
-                let planned = tidy::plan(texts, infos, symbol, &file, k);
+                let planned = tidy::plan(texts, infos, sizes, symbol, &file, k);
                 let change = match planned {
                     Ok(edit) => settle(&gate, texts, &baseline, symbol, edit, &mut touched)?,
                     Err(reason) => skipped(symbol, &file, reason),

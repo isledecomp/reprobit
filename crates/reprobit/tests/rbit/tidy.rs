@@ -1,4 +1,4 @@
-//! TIDY-1 to TIDY-6: `rbit tidy` lists mangled `extern "C"` declarations, and `--accept`
+//! TIDY-1 to TIDY-7: `rbit tidy` lists mangled `extern "C"` declarations, and `--accept`
 //! rewrites their calls into C++ only where every function's verdict stays. The fake compiler
 //! copies `main.old` while the source still calls the constructor over `__nw__`, else `main.new`.
 //! It is a batch file on Windows and a shell script elsewhere, as `World::with_pin`'s is.
@@ -203,5 +203,55 @@ fn tidy_5_accept_leaves_and_reports_forms_it_does_not_rewrite() {
             .is_some_and(|why| why.contains("delete")),
         "{}",
         run.json
+    );
+}
+
+/// A tidy world whose only call is an array allocation of `short`, with `sizes` appended to
+/// `reprobit.toml` when given.
+fn array_world(sizes: Option<&str>) -> World {
+    let world = tidy_world(ONE, ONE);
+    world.edit(
+        "main.cpp",
+        "extern \"C\" void* __nwa__FUi(unsigned);\nvoid f(int n) {\n    short* b = (short*)__nwa__FUi(2 * n);\n}\n",
+    );
+    if let Some(sizes) = sizes {
+        let file = world.project().join("reprobit.toml");
+        let text = fs::read_to_string(&file).expect("project file");
+        fs::write(file, format!("{text}\n{sizes}")).expect("project file");
+    }
+    world
+}
+
+/// TIDY-7: the project's `[tidy.sizes]` gives the element size, so the array allocation is rewritten.
+#[test]
+fn tidy_7_project_sizes_rewrite_array_allocation() {
+    let world = array_world(Some("[tidy.sizes]\nshort = 2\n"));
+
+    let run = world.rbit(&["tidy", "--accept"]);
+
+    succeeds(&run);
+    let text = source(&world);
+    assert!(text.contains("short* b = new short[n];"), "{text}");
+    assert_eq!(status_of(&run, "__nwa__FUi"), "kept", "{}", run.json);
+}
+
+/// TIDY-7: a project without `[tidy.sizes]` leaves the allocation, naming the table and the type.
+#[test]
+fn tidy_7_missing_sizes_skip_allocation_naming_table() {
+    let world = array_world(None);
+
+    let run = world.rbit(&["tidy", "--accept"]);
+
+    succeeds(&run);
+    assert!(source(&world).contains("(short*)__nwa__FUi(2 * n)"));
+    let edit = edits(&run)
+        .iter()
+        .find(|edit| edit["symbol"] == "__nwa__FUi")
+        .expect("an edit for __nwa__FUi");
+    assert_eq!(edit["status"], "skipped", "{}", run.json);
+    let reason = edit["reason"].as_str().expect("a reason");
+    assert!(
+        reason.contains("[tidy.sizes]") && reason.contains("short"),
+        "{reason}"
     );
 }

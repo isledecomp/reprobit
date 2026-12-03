@@ -21,6 +21,9 @@ pub(crate) use self::plan::{Edit, plan, removal};
 /// Source files by project-relative path.
 pub(crate) type Texts = BTreeMap<String, String>;
 
+/// Byte sizes by type name, from the project's `[tidy.sizes]`.
+pub(crate) type Sizes = BTreeMap<String, usize>;
+
 /// What a mangled declaration stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]

@@ -67,6 +67,17 @@
         "$ref": "#/$defs/Target"
       }
     },
+    "tidy": {
+      "description": "What `rbit tidy` needs to know about the target; the platform template writes it.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Tidy"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "toolchain": {
       "description": "The compiler and the tools its steps call.",
       "$ref": "#/$defs/Toolchain"
@@ -464,6 +475,23 @@
         "artifact",
         "reference"
       ]
+    },
+    "Tidy": {
+      "description": "Target facts for `rbit tidy`.",
+      "type": "object",
+      "properties": {
+        "sizes": {
+          "description": "Byte sizes by type, so `(T*)__nwa__FUi(n * size)` becomes `new T[n]`. A scalar is\nkeyed by its words in order without `const`, `volatile`, `signed` or `unsigned`\n(`char`, `short`, `int`, `long`, `float`, `double`, `long long`, `bool`), and every\n`T*` by `pointer`. A type with no entry keeps its allocation call.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          },
+          "default": {}
+        }
+      },
+      "additionalProperties": false
     },
     "Toolchain": {
       "description": "The tools a project builds with.",
