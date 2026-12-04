@@ -393,13 +393,13 @@ fn template_12_prodg_template_assembles_with_ps2eeas() {
     );
 }
 
-/// TEMPLATE-13: the ProDG template hooks the MIPS ELF verdict, so call targets are checked.
+/// TEMPLATE-13: `ps2-prodg-eegcc` hooks `mips-elf-verdict`, so call targets are checked.
 #[test]
 fn template_13_prodg_template_hooks_mips_elf_verdict() {
     assert_hooks_mips_elf_verdict("ps2-prodg-eegcc");
 }
 
-/// TEMPLATE-14: the mwccps2 template hooks the MIPS ELF verdict beside its source hook.
+/// TEMPLATE-14: `ps2-mwccps2-cpp` hooks `mips-elf-verdict` beside its source hook.
 #[test]
 fn template_14_mwccps2_template_hooks_mips_elf_verdict() {
     let skeleton = assert_hooks_mips_elf_verdict("ps2-mwccps2-cpp");
