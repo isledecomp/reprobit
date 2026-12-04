@@ -1,0 +1,16 @@
+name = "ReproBit"
+defaultTargets = ["ReproBit"]
+testDriver = "tests"
+
+[leanOptions]
+warningAsError = true
+linter.all = true
+
+[[lean_lib]]
+name = "ReproBit"
+srcDir = "proofs"
+
+[[lean_exe]]
+name = "tests"
+srcDir = "proofs"
+root = "Tests.Main"

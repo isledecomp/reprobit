@@ -1,0 +1,3 @@
+# What `rbit onboard --template` reads besides the skeleton.
+splitter = "splat"
+splat-compiler = "MWCCPS2"

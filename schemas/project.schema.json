@@ -1,0 +1,570 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Project",
+  "description": "A whole project file.",
+  "type": "object",
+  "properties": {
+    "check": {
+      "description": "Behaviour checks for recompiled targets, whose bytes differ by design.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Check"
+      }
+    },
+    "headers": {
+      "description": "File extensions whose contents every compile step depends on, such as\nheaders no step lists as an input.",
+      "type": "array",
+      "default": [
+        "h",
+        "hh",
+        "hpp",
+        "hxx",
+        "inc",
+        "inl"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "hooks": {
+      "description": "Add-ons that judge the project's matches.",
+      "$ref": "#/$defs/Hooks"
+    },
+    "name": {
+      "description": "A short name for reports.",
+      "type": "string"
+    },
+    "paths": {
+      "description": "The paths the compiler sees. Fixed spellings keep paths that a\ncompiler writes into its output identical on every machine. Without\nthis table, Win32 compilers under Wine see `R:\\source`, `R:\\build`,\n`R:\\toolchain`, and `R:\\Users\\reprobit\\AppData\\Local\\Temp`; others\nsee `/source`, `/build`, `/toolchain`, and `/tmp`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Paths"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "state": {
+      "description": "Local, ignored working state: builds, caches, and reports.",
+      "type": "string",
+      "default": ".reprobit"
+    },
+    "step": {
+      "description": "Producer steps in run order.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Step"
+      }
+    },
+    "target": {
+      "description": "Binaries to reproduce.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Target"
+      }
+    },
+    "tidy": {
+      "description": "What `rbit tidy` needs to know about the target; the platform template writes it.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Tidy"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "toolchain": {
+      "description": "The compiler and the tools its steps call.",
+      "$ref": "#/$defs/Toolchain"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "toolchain"
+  ],
+  "$defs": {
+    "Check": {
+      "description": "One command run once against a target's reference and once against its\nartifact; `rbit behave` passes when the named results agree. It certifies\nbehaviour on this input only, never byte identity.",
+      "type": "object",
+      "properties": {
+        "compare": {
+          "description": "The results that must agree: `exit`, `stdout`, `stderr`.",
+          "type": "array",
+          "default": [
+            "exit",
+            "stdout"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "description": "Stable id, such as `prints-usage`.",
+          "type": "string"
+        },
+        "run": {
+          "description": "The host command line. `${BINARY}` expands to the binary under test,\ncopied under the reference's file name into an empty directory that is\nalso the working directory: `[\"wine\", \"${BINARY}\", \"/?\"]`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stdin": {
+          "description": "A project file fed to standard input; none by default.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "target": {
+          "description": "The target whose two binaries run.",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Seconds each run may take before it is stopped and the check fails.",
+          "type": "integer",
+          "format": "uint64",
+          "default": 60,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "target",
+        "run"
+      ]
+    },
+    "Hooks": {
+      "description": "The add-ons a project lists at the engine's hook points. Each id must be in\n`toolchain.tools`. The engine knows no compiler or platform; an add-on holds those facts.",
+      "type": "object",
+      "properties": {
+        "score": {
+          "description": "The add-on whose `score(input)` ranks the functions that do not match.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "Add-ons whose `source(input)` overrides a compile step's compiler, arguments and\nenvironment from its source, before the step runs.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "symbols": {
+          "description": "The add-on whose `symbols(input)` reads the symbol map of a step's `reference-symbols`\nin place of the built-in splat reader.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "variants": {
+          "description": "Add-ons whose `variants(source, symbol)` proposes rewritten source text for\n`rbit variants` to compile and score, in the order to try them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "verdict": {
+          "description": "Add-ons whose `verdict(input)` may demote a function graded `exact` or `reloc`.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Paths": {
+      "description": "Compiler-visible roots.",
+      "type": "object",
+      "properties": {
+        "build": {
+          "description": "Where outputs appear.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the project's sources appear, such as `R:\\source` or `/src`.\nA Win32 compiler's four roots are all DOS paths (any drive letters)\nor, in a container, all POSIX paths.",
+          "type": "string"
+        },
+        "temp": {
+          "description": "The temporary directory the compiler is given.",
+          "type": "string"
+        },
+        "toolchain": {
+          "description": "Where the compiler's own files appear.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "build",
+        "toolchain",
+        "temp"
+      ]
+    },
+    "Prelude": {
+      "description": "A declaration-only prelude. Every family emits declarations that produce\nno code, data, or linker directives; they only steer compiler state.",
+      "oneOf": [
+        {
+          "description": "`classes` classes sharing `functions` member declarations.",
+          "type": "object",
+          "properties": {
+            "classes": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "family": {
+              "type": "string",
+              "const": "shape"
+            },
+            "functions": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "family",
+            "classes",
+            "functions"
+          ]
+        },
+        {
+          "description": "A grid of classes with `functions` unused inline members each.",
+          "type": "object",
+          "properties": {
+            "classes": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "family": {
+              "type": "string",
+              "const": "pad"
+            },
+            "functions": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "family",
+            "classes",
+            "functions"
+          ]
+        },
+        {
+          "description": "`count` forward class declarations.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "family": {
+              "type": "string",
+              "const": "forward"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "family",
+            "count"
+          ]
+        },
+        {
+          "description": "`count` extern object declarations.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "family": {
+              "type": "string",
+              "const": "extern"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "family",
+            "count"
+          ]
+        }
+      ]
+    },
+    "Rewrite": {
+      "description": "One add-on rewrite: `<addon> rewrite <object> <args>…`.",
+      "type": "object",
+      "properties": {
+        "addon": {
+          "description": "The add-on's catalog id, which `toolchain.tools` must list.",
+          "type": "string"
+        },
+        "args": {
+          "description": "Arguments after the object path.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "addon"
+      ]
+    },
+    "Step": {
+      "description": "One producer invocation.",
+      "type": "object",
+      "properties": {
+        "args": {
+          "description": "Arguments. `${SOURCE}`, `${BUILD}`, `${TOOLCHAIN}`, and `${TEMP}`\nexpand to the compiler-visible roots.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "cwd": {
+          "description": "Where the program starts, as `source/…` or `build/…`; the build root\nby default. Relative paths in `args` resolve from here.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env": {
+          "description": "Extra environment, with the same placeholders as `args`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "description": "Stable id, such as `compile.transform`.",
+          "type": "string"
+        },
+        "inputs": {
+          "description": "Files read, as `source/…` or `build/…` (an earlier step's output).",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "isa": {
+          "description": "The instruction set of the step's objects, by a name `rbit.decode` takes, such as\n`rsp` for N64 RSP microcode, which no object header marks. Score, claim, triage and\nthe permute gate decode with it; the object's header picks the set when it is unset.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outputs": {
+          "description": "Files written, relative to the build root.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "prelude": {
+          "description": "Declaration-only text force-included before the source: the\nreviewed compiler-state adjustment `rbit grind` finds.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Prelude"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "program": {
+          "description": "A command of the compiler or of a listed tool: `cl`, `objdiff-cli:objdiff-cli`,\nor a path inside the compiler such as `Bin/CL.EXE`.",
+          "type": "string"
+        },
+        "reference-binary": {
+          "description": "A linked original to carve this step's functions from, relative to the\nproject, such as `reference/game.elf`, for a project with no per-object\noriginals. Needs `reference-symbols`; excludes `reference-object`. Only\n`rbit score` reads it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference-object": {
+          "description": "The original object this step's object should equal, relative to the\nproject, such as `reference/obj/main.obj`. Only `rbit score` and the\nobjdiff configuration `rbit objdiff` writes read it; no step sees it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference-symbols": {
+          "description": "The symbol map of `reference-binary`, relative to the project: one function\nper line, as `name = 0xADDR; // size:0xNN` (splat `symbol_addrs.txt`) or\n`ADDR SIZE NAME` in hex.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "registers": {
+          "description": "Registers renamed in a function of the step's object after it\ncompiles, by symbol: `{ _transform = { esi = \"edi\", edi = \"esi\" } }`.\nA rename permutes `ebx`, `esi`, and `edi` in an i386 function, which\nevery calling convention preserves, so behaviour cannot change.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "rewrite": {
+          "description": "Add-on rewrites applied in order to the step's object after it\ncompiles and after `registers`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rewrite"
+          }
+        },
+        "timeout": {
+          "description": "Seconds the program may run before it is stopped and the step fails.",
+          "type": "integer",
+          "format": "uint64",
+          "default": 600,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "program"
+      ]
+    },
+    "Target": {
+      "description": "One binary to reproduce.",
+      "type": "object",
+      "properties": {
+        "artifact": {
+          "description": "The rebuilt file, relative to the build root.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Stable id, such as `program`.",
+          "type": "string"
+        },
+        "normalize": {
+          "description": "Metadata normalizations applied to both sides before comparing:\n`pe-timestamps`, `pe-checksum`, or `build-id`. Each clears only fields\na linker fills from the clock or a random source.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "reference": {
+          "description": "The original file, relative to the project. Project-owned and never\nredistributed; it is read only by verification.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 the reference must have after `normalize`, so a wrong\noriginal is caught before any comparison.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "stamp": {
+          "description": "Values written into the built artifact after the last step, such as\n`{ pe-timestamp = 0x3f3a5c1e }` for the original's link time. Unlike\n`normalize`, the artifact itself then matches. Each value is declared\nhere for review; nothing is read from the reference.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "default": {}
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "artifact",
+        "reference"
+      ]
+    },
+    "Tidy": {
+      "description": "Target facts for `rbit tidy`.",
+      "type": "object",
+      "properties": {
+        "sizes": {
+          "description": "Byte sizes by type, so `(T*)__nwa__FUi(n * size)` becomes `new T[n]`. A scalar is\nkeyed by its words in order without `const`, `volatile`, `signed` or `unsigned`\n(`char`, `short`, `int`, `long`, `float`, `double`, `long long`, `bool`), and every\n`T*` by `pointer`. A type with no entry keeps its allocation call.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          },
+          "default": {}
+        }
+      },
+      "additionalProperties": false
+    },
+    "Toolchain": {
+      "description": "The tools a project builds with.",
+      "type": "object",
+      "properties": {
+        "compiler": {
+          "description": "Catalog id of the compiler, such as `msvc-4.2` or `decompme/ps2/ee-gcc2.95.3-136`.",
+          "type": "string"
+        },
+        "image-timeout": {
+          "description": "Seconds building a container image, such as the Wine image a Win32\ncompiler runs in, may take; `REPROBIT_IMAGE_TIMEOUT`, else 600, when unset.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "runner": {
+          "description": "`auto`, `native`, `wine`, `wibo`, or `docker`.",
+          "type": "string",
+          "default": "auto"
+        },
+        "runs": {
+          "description": "Overrides where the compiler runs (`host`, `windows`, `linux-x86_64`, `linux-i386`)\nwhen the catalog's platform-wide guess is wrong for this compiler.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "tools": {
+          "description": "Other catalog tools steps may call, by id.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "compiler"
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "reprobit",
+  "interface": { "displayName": "ReproBit" },
+  "plugins": [
+    {
+      "name": "reprobit-codex",
+      "source": { "source": "local", "path": "./plugins/reprobit-codex" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Coding"
+    },
+    {
+      "name": "reprobit",
+      "source": { "source": "local", "path": "./plugins/reprobit" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Coding"
+    },
+    {
+      "name": "reprobit-mcp",
+      "source": { "source": "local", "path": "./plugins/mcp" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Coding"
+    }
+  ]
+}

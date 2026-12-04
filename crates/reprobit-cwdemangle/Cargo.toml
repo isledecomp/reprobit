@@ -1,0 +1,15 @@
+[package]
+name = "reprobit-cwdemangle"
+version = "1.0.0"
+description = "In-house fork of cwdemangle 1.0.0 (Luke Street): CodeWarrior C++ symbol demangler that also returns the class, name, parameters and const flag."
+edition = "2024"
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/encounter/cwdemangle"
+readme = "README.md"
+publish = false
+
+[dependencies]
+
+[lints]
+workspace = true

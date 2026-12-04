@@ -1,0 +1,65 @@
+[package]
+name = "reprobit"
+version = "0.5.0"
+description = "Rebuild old software byte for byte with its original compiler, and show why the result can be trusted."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "rbit"
+path = "src/main.rs"
+
+[features]
+default = ["mcp", "lua54"]
+# The stdio MCP server (`rbit mcp`); the CLI and skill work without it.
+mcp = []
+# The Lua the add-on host runs on. mlua links one Lua per build, so a build enables exactly
+# one: Lua 5.4 by default, or Luau with `--no-default-features --features mcp,luau`.
+lua54 = ["mlua/lua54"]
+luau = ["mlua/luau"]
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap = { version = "4.6.10", features = ["derive"] }
+flate2 = "1.1.11"
+gimli = { version = "0.34.0", default-features = false, features = ["read", "std"] }
+hex = "0.4.3"
+iced-x86.workspace = true
+reprobit-check.workspace = true
+reprobit-common.workspace = true
+reprobit-cwdemangle = { path = "../reprobit-cwdemangle" }
+msvc-demangler = "0.11.0"
+cpp_demangle = "0.6.0"
+lzma-rs = "0.3.0"
+reprobit-unpkg = { path = "../reprobit-unpkg" }
+object.workspace = true
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json.workspace = true
+sha2 = "0.11.3"
+tar = "0.4.46"
+toml = "1.2.3"
+toml_edit = "0.25.21"
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+rabbitizer = "1.16.2"
+powerpc = "0.4.1"
+unarm = "2.3.0"
+yaxpeax-superh = "1.0.1"
+yaxpeax-arm = "0.5.0"
+yaxpeax-arch = "0.3.3"
+sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["util", "bzip2", "ppmd"] }
+unrar = "0.5.8"
+
+# The Lua the add-ons run on comes from the `lua54` or `luau` feature.
+mlua = { version = "0.12.3", features = ["vendored", "serialize"] }
+
+[dev-dependencies]
+object = { workspace = true, features = ["write"] }
+sevenz-rust2 = { version = "0.27.0", features = ["compress"] }
+tempfile.workspace = true
+toml = "1.2.3"

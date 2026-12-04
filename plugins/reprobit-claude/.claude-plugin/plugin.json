@@ -1,0 +1,30 @@
+{
+  "name": "reprobit-agents",
+  "version": "0.5.0",
+  "description": "ReproBit for Claude Code: skills, haiku/sonnet/opus agents, and a guard that keeps reference files and disc images out of git.",
+  "icon": "./assets/icon.png",
+  "author": {
+    "name": "xsyetopz"
+  },
+  "homepage": "https://github.com/xsyetopz/reprobit-next",
+  "repository": "https://github.com/xsyetopz/reprobit-next",
+  "license": "LGPL-3.0-only",
+  "keywords": [
+    "decompilation",
+    "matching",
+    "reverse-engineering",
+    "retro",
+    "compilers"
+  ],
+  "network": {
+    "hosts": [
+      "github.com",
+      "objects.githubusercontent.com",
+      "ghcr.io",
+      "pkg-containers.githubusercontent.com",
+      "pypi.org",
+      "files.pythonhosted.org",
+      "registry.npmjs.org"
+    ]
+  }
+}

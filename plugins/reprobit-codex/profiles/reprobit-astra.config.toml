@@ -1,0 +1,7 @@
+# Opt-in Codex profile for a ReproBit lead on GPT-6.2 Astra, the most capable model
+# at $40 per million output tokens, over ReproBit's $20 default cap. Use it only when
+# you choose to spend that on functions Sol left stalled; every role without a model
+# runs on Astra too.
+# Copy to $CODEX_HOME (~/.codex) and start with `codex --profile reprobit-astra`.
+model = "gpt-6.2-astra"
+model_reasoning_effort = "high"

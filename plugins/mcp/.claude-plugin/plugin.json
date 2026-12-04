@@ -1,0 +1,12 @@
+{
+  "name": "reprobit-mcp",
+  "version": "0.5.0",
+  "description": "Opt-in MCP server for ReproBit (rbit mcp). The skills plugins call the rbit CLI instead, which costs no tool-schema tokens.",
+  "icon": "./assets/icon.png",
+  "author": { "name": "xsyetopz" },
+  "homepage": "https://github.com/xsyetopz/reprobit-next",
+  "repository": "https://github.com/xsyetopz/reprobit-next",
+  "license": "LGPL-3.0-only",
+  "keywords": ["decompilation", "matching", "mcp"],
+  "mcpServers": "./mcp_config.json"
+}

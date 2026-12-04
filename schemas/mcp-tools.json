@@ -1,0 +1,613 @@
+[
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "What is ready in a project and the next thing to do.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "status"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Matched and total functions per unit from the latest project-wide score; builds nothing.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "progress"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Install the project's compiler and tools, and pin them in reprobit.lock.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "setup"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Incremental developer build.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "build"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Cold build and literal comparison of every target; writes the trust report.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "verify"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Where the last build differs from the references.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "diff"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "readOnlyHint": false
+    },
+    "description": "After a source edit, drop each saved prelude the build no longer needs.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "repair"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Grade functions exact, reloc, different, or missing: two objects, or every step with a reference-object.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "built": {
+          "description": "Object the build wrote.",
+          "type": "string"
+        },
+        "dir": {
+          "description": "Absolute project path, when no objects are given.",
+          "type": "string"
+        },
+        "forget": {
+          "description": "Drop graded functions that no longer match from reprobit.matched.",
+          "type": "boolean"
+        },
+        "reference": {
+          "description": "Object holding the original functions; give built too.",
+          "type": "string"
+        },
+        "regressions": {
+          "description": "Pass unless a function recorded in reprobit.matched stopped matching.",
+          "type": "boolean"
+        },
+        "symbol": {
+          "description": "Functions to grade; default every function.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "name": "score"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Find each function of library archives or objects in a linked binary, relocations aside: found, ambiguous, or absent.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "description": "Also list members with no function placed.",
+          "type": "boolean"
+        },
+        "binary": {
+          "description": "Absolute path of the linked binary.",
+          "type": "string"
+        },
+        "libraries": {
+          "description": "Absolute paths of ar archives or objects.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "binary",
+        "libraries"
+      ],
+      "type": "object"
+    },
+    "name": "locate"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Run behaviour checks: each [[check]] command against a target's reference and artifact; exit and output must agree.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "description": "Check ids to run; default all.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "behave"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Write objdiff.json from each step's reference-object, for objdiff and objdiff-cli report.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "objdiff"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Search declaration-only preludes until one function matches a reference object.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "accept": {
+          "description": "Save the match into reprobit.toml unless another function stops matching.",
+          "type": "boolean"
+        },
+        "addon_budget": {
+          "description": "Most Lua instructions one add-on call runs; default 200000000.",
+          "type": "integer"
+        },
+        "addon_memory": {
+          "description": "Most MiB one add-on call holds; default 256.",
+          "type": "integer"
+        },
+        "addon_timeout": {
+          "description": "Most seconds one add-on call runs; default 30.",
+          "type": "integer"
+        },
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "family": {
+          "description": "Families: shape, pad, forward, extern, registers, or an add-on id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "description": "Most candidates past the current one; default 64.",
+          "type": "integer"
+        },
+        "reference_object": {
+          "description": "Reference object path; default the step's reference-object.",
+          "type": "string"
+        },
+        "stall": {
+          "description": "Most candidates in a row that do not lower the distance; default 32.",
+          "type": "integer"
+        },
+        "step": {
+          "description": "Compile step id.",
+          "type": "string"
+        },
+        "symbol": {
+          "description": "Function symbol.",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Most seconds; default 600.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "name": "grind"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Sweep a compile step's flags one change at a time until one function matches; with accept, saves the change if the unit keeps its matches.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "accept": {
+          "description": "Save the change into reprobit.toml unless another function stops matching.",
+          "type": "boolean"
+        },
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "flag": {
+          "description": "Flags to try adding; default the compiler's catalog flags.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "limit": {
+          "description": "Most changes past the step as it is; default 64.",
+          "type": "integer"
+        },
+        "reference_object": {
+          "description": "Reference object path; default the step's reference-object.",
+          "type": "string"
+        },
+        "stall": {
+          "description": "Most changes in a row that do not lower the distance; default 32.",
+          "type": "integer"
+        },
+        "step": {
+          "description": "Compile step id.",
+          "type": "string"
+        },
+        "symbol": {
+          "description": "Function symbol.",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Most seconds; default 600.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "name": "flags"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "The functions worth a worker's time next: twins of matched functions, then near misses, then the rest, each with its reason and attempts left.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Most functions to list; total counts them all.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "triage"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Claim the next function triage lists, or the one named, with its source, reference assembly, data, callers, twin, and earlier attempts. Claims never collide.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "description": "Attempts allowed in all; raise to hand on a stopped function.",
+          "type": "integer"
+        },
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The function; default the first one triage lists that no claim holds.",
+          "type": "string"
+        },
+        "stall": {
+          "description": "Attempts in a row without progress before a stop.",
+          "type": "integer"
+        },
+        "timeout": {
+          "description": "Seconds the claim holds.",
+          "type": "integer"
+        },
+        "unit": {
+          "description": "The function's compile step id; default any.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "claim"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Compile a source for a claimed function in the claim's own stage: verdict exact, reloc, near, different, missing, error, repeat, stop, or broke (the function matches but another matched one broke); others lists the unit's other functions it broke or fixed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "as": {
+          "description": "Project-relative tree path to stage the source at, in place of the file there; default the step's own source. The tree is never written.",
+          "type": "string"
+        },
+        "claim": {
+          "description": "The id claim returned.",
+          "type": "string"
+        },
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Absolute path of the unit's whole source file, as rewritten.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "source"
+      ],
+      "type": "object"
+    },
+    "name": "submit"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Search the tool and compiler catalog.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "filter": {
+          "description": "Text in id, summary, or tags.",
+          "type": "string"
+        },
+        "installed": {
+          "description": "Only installed tools.",
+          "type": "boolean"
+        },
+        "kind": {
+          "description": "compiler, tool, runtime, sdk, or addon.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "tool_list"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "One catalog entry and its install state.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Tool id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "tool_info"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": false
+    },
+    "description": "Download, check, and unpack tools.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ids": {
+          "description": "Tool ids.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "type": "object"
+    },
+    "name": "tool_install"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Delete installed tools.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ids": {
+          "description": "Tool ids.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "type": "object"
+    },
+    "name": "tool_remove"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "Disk held by tools, downloads, runner images, and the project's state; marks what gc frees.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "keep_days": {
+          "description": "Idle days before a step-cache entry is reclaimable.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "space"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Free disk: downloads, dropped tool versions, project scratch, idle step-cache entries.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "Absolute project path; default: the server's working directory.",
+          "type": "string"
+        },
+        "dry_run": {
+          "description": "List what would go; remove nothing.",
+          "type": "boolean"
+        },
+        "images": {
+          "description": "Also remove superseded runner images.",
+          "type": "boolean"
+        },
+        "keep_days": {
+          "description": "Keep step-cache entries used within this many days.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "gc"
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "description": "JSON Schema for reprobit.toml (project) or the catalog.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "project or catalog.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "schema"
+  }
+]

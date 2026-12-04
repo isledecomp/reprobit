@@ -1,0 +1,17 @@
+[package]
+name = "reprobit-unpkg"
+version = "0.5.0"
+description = "Reads installer packages that ship tools: the data tar of a Debian .deb, and the cpio payloads of a macOS flat .pkg (xar), gzip or pbzx compressed."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+flate2 = "1.1.11"
+lzma-rs = "0.3.0"
+roxmltree = "0.21.2"
+ruzstd = "0.9.1"

@@ -1,0 +1,24 @@
+{
+  "name": "reprobit",
+  "description": "ReproBit: byte-identical rebuilds for game decompilation projects.",
+  "owner": {
+    "name": "xsyetopz"
+  },
+  "plugins": [
+    {
+      "name": "reprobit-agents",
+      "source": "./plugins/reprobit-claude",
+      "description": "ReproBit for Claude Code: skills, haiku scout, sonnet matcher and writer, opus heavy agent, and a guard that keeps references out of git."
+    },
+    {
+      "name": "reprobit",
+      "source": "./plugins/reprobit",
+      "description": "ReproBit skills and model-free agents for any harness; pick models per role in reprobit.agents.toml."
+    },
+    {
+      "name": "reprobit-mcp",
+      "source": "./plugins/mcp",
+      "description": "Opt-in MCP server (rbit mcp) for agents that cannot run a shell; the skills plugins use the CLI."
+    }
+  ]
+}

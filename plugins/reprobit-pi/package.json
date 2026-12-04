@@ -1,0 +1,30 @@
+{
+  "name": "reprobit-pi",
+  "version": "0.5.0",
+  "description": "ReproBit for pi: an rbit tool, a guard that keeps references and disc images out of git, the ReproBit skills, and match and disk prompts.",
+  "license": "LGPL-3.0-only",
+  "repository": "https://github.com/xsyetopz/reprobit-next",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "decompilation",
+    "matching",
+    "reverse-engineering"
+  ],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-ai": "1.7.0",
+    "typebox": "1.4.7"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/reprobit.ts"
+    ],
+    "skills": [
+      "./skills"
+    ],
+    "prompts": [
+      "./prompts/*.md"
+    ]
+  }
+}

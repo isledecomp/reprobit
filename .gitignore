@@ -1,19 +1,68 @@
-/.mypy_cache/
-/.pytest_cache/
-/.ruff_cache/
-/.coverage
-/.venv/
-/build/
-/dist/
-/*.egg-info/
-/.reprobit-state/
-/.reprobit-discovery/
-**/.reprobit-discovery-locks/
-/.reprobit-transactions/
-/.reprobit-grind-*/
-/examples/declaration-discovery/.sample-state/
-/examples/declaration-discovery/reference.obj
-/examples/declaration-discovery/*.report.json
-/examples/declaration-discovery/*.report.html
-__pycache__/
-*.py[cod]
+# Per-project state written by `rbit`.
+.reprobit/
+# Lake output from before the package moved to the root.
+/proofs/.lake/
+
+# >>> bedrock
+# Adapted from github/gitignore@41862c8 (CC0-1.0): Global/macOS, Global/VisualStudioCode,
+# Global/JetBrains.
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.swp
+*~
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.apdisk
+
+# Editors: shared settings stay tracked, personal state does not.
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+*.vsix
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/dictionaries
+.idea/**/shelf
+.idea/**/aws.xml
+.idea/**/dataSources/
+.idea/**/dataSources.local.xml
+.idea/httpRequests
+*.iws
+.zed/
+
+# Coding agents' worktrees: whole checkouts that a formatter or linter walking the tree
+# would check again.
+.claude/worktrees/
+.worktrees/
+# <<< bedrock
+
+# >>> rust-bedrock
+# Adapted from github/gitignore@41862c8 (CC0-1.0): Rust.
+target/
+**/*.rs.bk
+*.pdb
+**/mutants.out*/
+rustc-ice-*.txt
+# <<< rust-bedrock
+
+# >>> lean-bedrock
+# Lake's build output and downloaded packages.
+/.lake/
+# <<< lean-bedrock

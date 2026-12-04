@@ -1,0 +1,54 @@
+root = true
+
+# >>> bedrock
+# bedrock_version is the bedrock release just setup installs, or "source" to run
+# the CLI from the checkout; bedrock_languages and bedrock_<language>_<option>
+# are what bedrock adopt and update keep. Editors ignore keys they don't know.
+[*]
+bedrock_version = 0.10.1
+bedrock_languages = lean, rust
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = tab
+indent_size = 2
+
+[*.{yml,yaml,md,mdx}]
+indent_style = space
+
+[{justfile,*.just}]
+indent_style = space
+indent_size = 4
+
+# Markdown marks a hard line break with two trailing spaces.
+[*.{md,mdx}]
+trim_trailing_whitespace = false
+
+[*.{bat,cmd,ps1}]
+end_of_line = crlf
+# <<< bedrock
+
+# >>> rust-bedrock
+[*.{rs,toml}]
+indent_style = space
+indent_size = 4
+
+# Clippy bounds function size but not file length, so bedrock guard counts each
+# file's code lines with lizard. A file rustc compiles only under test, one a
+# #[cfg(test)] mod declares, one #![cfg(test)] gates, or one in a crate's
+# tests/, takes the test file bound instead. A section after this block
+# overrides a bound, and unset turns one off.
+[*.rs]
+bedrock_file_code_lines_warning = 603
+bedrock_test_file_code_lines_warning = 603
+# <<< rust-bedrock
+
+# >>> lean-bedrock
+# Lean code uses two spaces, and the Lean style guide wraps lines at 100 columns.
+# lizard reads no Lean, so no bedrock_* size bound applies to Lean files.
+[*.lean]
+indent_style = space
+indent_size = 2
+max_line_length = 100
+# <<< lean-bedrock
