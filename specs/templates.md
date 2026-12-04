@@ -115,3 +115,11 @@ When its `reprobit.toml` is read
 Then `toolchain.tools` lists `decompme/ps2/ee-gcc2.95.2-273a`
 And the first `[[step]]` has `-S` and `-O2` in its `args` and no `-c`, and outputs a `.s` file
 And a later step has `program = "decompme/ps2/ee-gcc2.95.2-273a:ps2eeas"`, reads that `.s` file as a `build/` input, and outputs an object
+
+## TEMPLATE-13 The `ps2-prodg-eegcc` Template Hooks `mips-elf-verdict`
+
+`ps2-prodg-eegcc` lists the `mips-elf-verdict` add-on in `toolchain.tools` and in `[hooks] verdict`, so a project started from it checks relocation addends (ADDON-18) and, once a step's map lists the targets, call and address targets (ADDON-40, ADDON-42) instead of grading them `reloc` unchecked.
+
+Given the shipped `ps2-prodg-eegcc` template
+When its `reprobit.toml` is read
+Then `toolchain.tools` and `hooks.verdict` both list `mips-elf-verdict`

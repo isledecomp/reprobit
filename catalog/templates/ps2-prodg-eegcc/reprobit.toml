@@ -6,8 +6,14 @@
 [toolchain]
 compiler = "decompme/ps2/ee-gcc2.95.3-136"
 # SN's `ps2eeas`, which assembles the compiler's output below, ships in this package.
-tools = ["decompme/ps2/ee-gcc2.95.2-273a"]
+# `mips-elf-verdict` checks the fields the linker fills, which `reloc` alone leaves unchecked.
+tools = ["decompme/ps2/ee-gcc2.95.2-273a", "mips-elf-verdict"]
 runner = "auto"
+
+# The verdict compares relocation addends, and call and address targets against the symbols
+# a step's `reference-symbols` map lists; a target the map lacks stays unchecked.
+[hooks]
+verdict = ["mips-elf-verdict"]
 
 # The SN packages are Win32 programs, so the compiler sees DOS paths.
 [paths]

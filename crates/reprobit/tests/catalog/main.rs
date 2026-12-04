@@ -393,6 +393,23 @@ fn template_12_prodg_template_assembles_with_ps2eeas() {
     );
 }
 
+/// TEMPLATE-13: the ProDG template hooks the MIPS ELF verdict, so call targets are checked.
+#[test]
+fn template_13_prodg_template_hooks_mips_elf_verdict() {
+    let skeleton = skeleton("ps2-prodg-eegcc");
+    let lists = |value: &toml::Value| {
+        value
+            .as_array()
+            .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some("mips-elf-verdict")))
+    };
+    assert!(lists(&skeleton["toolchain"]["tools"]), "{skeleton}");
+    let verdict = skeleton
+        .get("hooks")
+        .and_then(|hooks| hooks.get("verdict"))
+        .expect("hooks.verdict");
+    assert!(lists(verdict), "{verdict}");
+}
+
 /// TOOLS-10: every `sdk` entry is a pinned, proprietary archive from the archive.org item
 /// `ps2_sdks`, and there are 41 of them.
 #[test]

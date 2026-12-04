@@ -1044,11 +1044,11 @@ as = "template.toml"
 [tools."ps2-prodg-eegcc"]
 kind = "template"
 summary = "Starts a PS2 C++ project built with SN Systems ProDG ee-gcc 2.95.3: compiler, paths, and a compile step"
-version = "0.1.0"
+version = "0.2.0"
 homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/templates/ps2-prodg-eegcc"
 license = "LGPL-3.0-only"
 tags = ["mips", "ps2", "ee-gcc", "template"]
-verify = { "NOTES.md" = "95f0bd469684f2763e524c53f62d8e4c13e094e9a2523a726da572336d8acce2", "reprobit.toml" = "a5df982a1baa57d5a92ffdcdeacbbda00d8d7e17da52021333ac4f161c3bdf37", "template.toml" = "df204b710d3d024916d73e5f2c099cc37bc28b0514f0661553b98fd4fe824998" }
+verify = { "NOTES.md" = "95f0bd469684f2763e524c53f62d8e4c13e094e9a2523a726da572336d8acce2", "reprobit.toml" = "0350bf2369f5ea815cc312909ed170421990004cee658ce2c00b1762496ded79", "template.toml" = "df204b710d3d024916d73e5f2c099cc37bc28b0514f0661553b98fd4fe824998" }
 
 [[tools."ps2-prodg-eegcc".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-prodg-eegcc/NOTES.md"
@@ -1057,7 +1057,7 @@ as = "NOTES.md"
 
 [[tools."ps2-prodg-eegcc".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-prodg-eegcc/reprobit.toml"
-sha256 = "a5df982a1baa57d5a92ffdcdeacbbda00d8d7e17da52021333ac4f161c3bdf37"
+sha256 = "0350bf2369f5ea815cc312909ed170421990004cee658ce2c00b1762496ded79"
 as = "reprobit.toml"
 
 [[tools."ps2-prodg-eegcc".get]]
