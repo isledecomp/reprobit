@@ -396,7 +396,23 @@ fn template_12_prodg_template_assembles_with_ps2eeas() {
 /// TEMPLATE-13: the ProDG template hooks the MIPS ELF verdict, so call targets are checked.
 #[test]
 fn template_13_prodg_template_hooks_mips_elf_verdict() {
-    let skeleton = skeleton("ps2-prodg-eegcc");
+    assert_hooks_mips_elf_verdict("ps2-prodg-eegcc");
+}
+
+/// TEMPLATE-14: the mwccps2 template hooks the MIPS ELF verdict beside its source hook.
+#[test]
+fn template_14_mwccps2_template_hooks_mips_elf_verdict() {
+    let skeleton = assert_hooks_mips_elf_verdict("ps2-mwccps2-cpp");
+    assert_eq!(
+        skeleton["hooks"]["source"],
+        toml::Value::from(vec!["mwccps2"]),
+        "{skeleton}"
+    );
+}
+
+/// Asserts `template` lists `mips-elf-verdict` in `toolchain.tools` and `hooks.verdict`.
+fn assert_hooks_mips_elf_verdict(template: &str) -> Table {
+    let skeleton = skeleton(template);
     let lists = |value: &toml::Value| {
         value
             .as_array()
@@ -408,6 +424,7 @@ fn template_13_prodg_template_hooks_mips_elf_verdict() {
         .and_then(|hooks| hooks.get("verdict"))
         .expect("hooks.verdict");
     assert!(lists(verdict), "{verdict}");
+    skeleton
 }
 
 /// TOOLS-10: every `sdk` entry is a pinned, proprietary archive from the archive.org item

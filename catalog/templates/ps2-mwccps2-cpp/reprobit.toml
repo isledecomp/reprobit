@@ -8,10 +8,14 @@ compiler = "decompme/ps2/mwcps2-3.0.3-020716"
 runner = "auto"
 # The `mwccps2` add-on reads a source's `// COMPILER:` and `// FLAGS:` lines and sets
 # `MWCIncludes`, so the step below needs no environment of its own.
-tools = ["mwccps2"]
+# `mips-elf-verdict` checks the fields the linker fills, which `reloc` alone leaves unchecked.
+tools = ["mwccps2", "mips-elf-verdict"]
 
+# The verdict compares relocation addends, and call and address targets against the symbols
+# a step's `reference-symbols` map lists; a target the map lacks stays unchecked.
 [hooks]
 source = ["mwccps2"]
+verdict = ["mips-elf-verdict"]
 
 # mwccps2 is a Win32 program, so it sees DOS paths.
 [paths]

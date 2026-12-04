@@ -1015,11 +1015,11 @@ as = "init.lua"
 [tools."ps2-mwccps2-cpp"]
 kind = "template"
 summary = "Starts a PS2 C++ project built with Metrowerks mwccps2: compiler, paths, a compile step, a worker brief, and mwcc rules"
-version = "0.1.0"
+version = "0.2.0"
 homepage = "https://github.com/xsyetopz/reprobit-next/tree/master/catalog/templates/ps2-mwccps2-cpp"
 license = "LGPL-3.0-only"
 tags = ["mips", "ps2", "mwccps2", "template"]
-verify = { "BRIEF.md" = "fa9fd000e39f2352765eaca4c0df87481de7c31a94b96281ee837fc860df54b7", "MWCC-RULES.md" = "d553b7272546d1df11865ce9b727f55f4762d036c9b010a97df89caebb058824", "reprobit.toml" = "724e0d065f6668e58483648425501577e413bd94cb4f5faff3c9a1e67937ca01", "template.toml" = "5b425fb6ff5024c98632e78a548a88a4453a2e58addc3bee136ac33a568ecd30" }
+verify = { "BRIEF.md" = "fa9fd000e39f2352765eaca4c0df87481de7c31a94b96281ee837fc860df54b7", "MWCC-RULES.md" = "d553b7272546d1df11865ce9b727f55f4762d036c9b010a97df89caebb058824", "reprobit.toml" = "fcb05b1e908b1eb2d16a3db9b5402735d81fa513d116e4a693c68da1a86a52c5", "template.toml" = "5b425fb6ff5024c98632e78a548a88a4453a2e58addc3bee136ac33a568ecd30" }
 
 [[tools."ps2-mwccps2-cpp".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-mwccps2-cpp/BRIEF.md"
@@ -1033,7 +1033,7 @@ as = "MWCC-RULES.md"
 
 [[tools."ps2-mwccps2-cpp".get]]
 url = "https://raw.githubusercontent.com/xsyetopz/reprobit-next/master/catalog/templates/ps2-mwccps2-cpp/reprobit.toml"
-sha256 = "724e0d065f6668e58483648425501577e413bd94cb4f5faff3c9a1e67937ca01"
+sha256 = "fcb05b1e908b1eb2d16a3db9b5402735d81fa513d116e4a693c68da1a86a52c5"
 as = "reprobit.toml"
 
 [[tools."ps2-mwccps2-cpp".get]]

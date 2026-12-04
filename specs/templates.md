@@ -123,3 +123,11 @@ And a later step has `program = "decompme/ps2/ee-gcc2.95.2-273a:ps2eeas"`, reads
 Given the shipped `ps2-prodg-eegcc` template
 When its `reprobit.toml` is read
 Then `toolchain.tools` and `hooks.verdict` both list `mips-elf-verdict`
+
+## TEMPLATE-14 The `ps2-mwccps2-cpp` Template Hooks `mips-elf-verdict`
+
+`ps2-mwccps2-cpp` lists the `mips-elf-verdict` add-on in `toolchain.tools` and in `[hooks] verdict`, beside the `mwccps2` source hook, so a project started from it checks relocation addends and call and address targets as TEMPLATE-13 does for `ps2-prodg-eegcc`.
+
+Given the shipped `ps2-mwccps2-cpp` template
+When its `reprobit.toml` is read
+Then `toolchain.tools` and `hooks.verdict` both list `mips-elf-verdict`, and `hooks.source` still lists `mwccps2`
