@@ -72,10 +72,12 @@ class ClassicReceiptRepair:
 
     def __post_init__(self) -> None:
         # A measured repair refreshes the values of saved pins; it never adds or
-        # drops a pin, with one closed exception: the debug representation delta
+        # drops a pin, with two closed exceptions: the debug representation delta
         # is an observation of the fresh seed/donor pair that the same-slot
-        # validator consumes, so a repair may state it on a receipt that never
-        # carried one, and must then declare it among its changed keys.
+        # validator consumes, and a same-slot resize states the donor seat once
+        # the compiler numbers it away from the seed's, so a repair may state
+        # either on a receipt that never carried one, and must then declare it
+        # among its changed keys.
         added = self.after.expected_values.keys() - self.before.expected_values.keys()
         if (
             self.after.id != self.before.id

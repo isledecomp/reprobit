@@ -105,14 +105,21 @@ _SAFE_SOURCE_EQUAL_BODY_PIN_KEYS = frozenset(
 # which can refresh object-local section seats for exact named externals and no
 # other field; ``expected_relocation_divergences`` only through the helper that
 # follows a compiler-numbered local ($L/$T) whose serial moved but whose kind
-# and seat did not.
+# and seat did not.  The seat and census counts describe where the compiler
+# numbered the identical donor body and the seed, as for composed rewriting.
 _SAFE_DONOR_REWRITING_PIN_KEYS = frozenset(
     {
         "donor_rewriting.expected_code_symbol_references",
+        "expected_comdat_count",
         "expected_donor_length",
         "expected_donor_line_count",
         "expected_donor_metadata_sha256",
+        "expected_donor_section_count",
+        "expected_donor_section_number",
+        "expected_function_count",
         "expected_relocation_divergences",
+        "expected_section_count",
+        "expected_section_number",
         "expected_seed_body_sha256",
         "expected_seed_length",
         "expected_seed_line_count",
@@ -664,7 +671,16 @@ def _donor_rewriting_measurements(
         "expected_donor_length": donor_primary["raw_size"],
         "expected_seed_line_count": seed_primary["line_count"],
         "expected_donor_line_count": donor_primary["line_count"],
+        "expected_donor_section_count": len(donor.sections),
+        "expected_donor_section_number": donor_primary["number"],
+        "expected_section_count": len(seed.sections),
+        "expected_section_number": seed_primary["number"],
     }
+    pinned = receipt.expected_values
+    if "expected_function_count" in pinned:
+        measured["expected_function_count"] = sum(function_multiset(seed).values())
+    if "expected_comdat_count" in pinned:
+        measured["expected_comdat_count"] = sum(comdat_primary_identity_multiset(seed).values())
     if relocation_seats is not None:
         measured["retail_relocations"] = relocation_seats
     divergences = _renumbered_relocation_divergences(
@@ -1054,8 +1070,13 @@ def _updated_receipt(
 ) -> tuple[ClassicProofReceipt, tuple[str, ...]]:
     values = deepcopy(receipt.expected_values)
     changed: list[str] = []
-    for key in sorted(safe_keys & values.keys() & measured.keys()):
-        if values[key] == measured[key]:
+    addable = (
+        {"expected_donor_section_number"}
+        if receipt.family is ClassicRecipeFamily.SAME_SLOT_RESIZE
+        else set()
+    )
+    for key in sorted(safe_keys & (values.keys() | addable) & measured.keys()):
+        if key in values and values[key] == measured[key]:
             continue
         values[key] = measured[key]  # type: ignore[assignment]
         changed.append(key)

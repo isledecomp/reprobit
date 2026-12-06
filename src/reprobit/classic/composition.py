@@ -78,6 +78,7 @@ REPINNABLE_PIN_KEYS = {
             "expected_body_sha256",
             "expected_seed_line_count",
             "expected_donor_line_count",
+            "expected_donor_section_number",
         }
     ),
 }
@@ -165,10 +166,14 @@ def measure_composition_pins(
                 for a, b in zip(left, right, strict=True)
                 if a["offset"] != b["offset"]
             ]
+    seat_moved = (
+        splice_class == "same_slot_resize" and seed_primary["number"] != donor_primary["number"]
+    )
     return {
         key: value
         for key, value in measured.items()
-        if key in function and key in REPINNABLE_PIN_KEYS[cast(str, splice_class)]
+        if (key in function or (seat_moved and key == "expected_donor_section_number"))
+        and key in REPINNABLE_PIN_KEYS[cast(str, splice_class)]
     }
 
 
@@ -184,7 +189,9 @@ def repin_composition_function(
     afterwards.
     """
     measured = measure_composition_pins(seed_bytes, donor_bytes, function, context)
-    moved = sorted((key for key, value in measured.items() if function[key] != value))
+    moved = sorted(
+        (key for key, value in measured.items() if key not in function or function[key] != value)
+    )
     return ({**function, **measured}, moved)
 
 

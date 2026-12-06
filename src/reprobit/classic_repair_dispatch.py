@@ -27,12 +27,13 @@ from reprobit.strict_json import canonical_json
 if TYPE_CHECKING:
     from reprobit.oracle_pe32 import PE32VirtualAddressReader
 
-ADMITTED_ADDED_PIN_KEYS = frozenset({"debug_representation_delta"})
+ADMITTED_ADDED_PIN_KEYS = frozenset({"debug_representation_delta", "expected_donor_section_number"})
 """Pins a measured repair may state on a receipt that never carried them.
 
 The debug representation delta is an observation of the fresh seed/donor
-pair the same-slot validator consumes; every other pin is refreshed in
-place and never added or dropped.
+pair the same-slot validator consumes, and a same-slot resize states the
+donor seat once the compiler numbers the donor's target section away from
+the seed's; every other pin is refreshed in place and never added or dropped.
 """
 
 

@@ -7,7 +7,7 @@ from typing import Any, cast
 import pytest
 import test_classic_register_bijection_reencoding_full as coff_fixture
 
-from reprobit.classic import composition_mosaic
+from reprobit.classic import composition_comdat_order, composition_mosaic
 from reprobit.classic_measured_pin_repair import (
     MeasuredPinRepairError,
     repair_measured_pins,
@@ -429,6 +429,47 @@ def test_donor_rewriting_refreshes_only_named_external_section_seats() -> None:
     assert result.candidate is sentinel
 
 
+def test_donor_rewriting_restates_seats_the_compiler_renumbered() -> None:
+    seed, donor = _objects()
+    donor, _proof = composition_comdat_order.compose_swap_comdat_group_order(
+        donor, {"first": coff_fixture.OTHER_SYMBOL, "second": SYMBOL}
+    )
+    seed_object, donor_object = CoffObject(seed), CoffObject(donor)
+    intervention = _intervention(ClassicRecipeFamily.RETAIL_EXACT_DONOR_REWRITING)
+    receipt = _receipt(
+        intervention,
+        {
+            "expected_donor_body_sha256": sha256(_body(donor)).hexdigest(),
+            "expected_donor_section_number": 999,
+            "expected_section_number": 998,
+            "expected_section_count": 997,
+            "expected_donor_section_count": 996,
+        },
+    )
+    sentinel = cast(ClassicCandidate, object())
+
+    result = repair_measured_pins(
+        intervention,
+        receipt,
+        ClassicDispatchMaterials(seed_object=seed, donor_object=donor),
+        dispatcher=cast(ClassicFamilyDispatcher, _RecordingDispatcher(sentinel)),
+    )
+
+    values = result.receipt.expected_values
+    assert (
+        values["expected_donor_section_number"] == donor_object.function_section(SYMBOL)["number"]
+    )
+    assert values["expected_section_number"] == seed_object.function_section(SYMBOL)["number"]
+    assert values["expected_section_count"] == len(seed_object.sections)
+    assert values["expected_donor_section_count"] == len(donor_object.sections)
+    assert (
+        values["expected_donor_body_sha256"]
+        == receipt.expected_values["expected_donor_body_sha256"]
+    )
+    assert "expected_function_count" not in values
+    assert result.candidate is sentinel
+
+
 @pytest.mark.parametrize(
     ("field", "replacement"),
     (
@@ -679,6 +720,69 @@ def test_reloc_divergent_never_moves_its_donor_body_goal() -> None:
             receipt,
             ClassicDispatchMaterials(seed_object=seed, donor_object=donor),
         )
+
+
+def _same_slot_receipt_values(donor: bytes) -> dict[str, object]:
+    primary = CoffObject(donor).function_section(SYMBOL)
+    return {
+        "expected_body_sha256": sha256(_body(donor)).hexdigest(),
+        "expected_donor_length": primary["raw_size"],
+        "expected_linked_span": (primary["raw_size"] + 15) // 16 * 16,
+        "expected_seed_length": 999,
+    }
+
+
+def test_same_slot_resize_states_a_donor_seat_the_compiler_moved() -> None:
+    seed, donor = _objects()
+    donor, _proof = composition_comdat_order.compose_swap_comdat_group_order(
+        donor, {"first": coff_fixture.OTHER_SYMBOL, "second": SYMBOL}
+    )
+    assert (
+        CoffObject(donor).function_section(SYMBOL)["number"]
+        != (CoffObject(seed).function_section(SYMBOL)["number"])
+    )
+    intervention = _intervention(ClassicRecipeFamily.SAME_SLOT_RESIZE)
+    receipt = _receipt(intervention, _same_slot_receipt_values(donor))
+    sentinel = cast(ClassicCandidate, object())
+    dispatcher = _RecordingDispatcher(sentinel)
+
+    result = repair_measured_pins(
+        intervention,
+        receipt,
+        ClassicDispatchMaterials(seed_object=seed, donor_object=donor),
+        dispatcher=cast(ClassicFamilyDispatcher, dispatcher),
+    )
+
+    assert set(result.changed_keys) == {"expected_donor_section_number", "expected_seed_length"}
+    values = result.receipt.expected_values
+    assert (
+        values["expected_donor_section_number"]
+        == (CoffObject(donor).function_section(SYMBOL)["number"])
+    )
+    assert values["expected_body_sha256"] == receipt.expected_values["expected_body_sha256"]
+    assert dispatcher.constraints is not None
+    assert (
+        dispatcher.constraints["expected_donor_section_number"]
+        == (values["expected_donor_section_number"])
+    )
+    assert result.candidate is sentinel
+
+
+def test_same_slot_resize_declares_no_seat_while_the_seats_agree() -> None:
+    seed, donor = _objects()
+    intervention = _intervention(ClassicRecipeFamily.SAME_SLOT_RESIZE)
+    receipt = _receipt(intervention, _same_slot_receipt_values(donor))
+    sentinel = cast(ClassicCandidate, object())
+
+    result = repair_measured_pins(
+        intervention,
+        receipt,
+        ClassicDispatchMaterials(seed_object=seed, donor_object=donor),
+        dispatcher=cast(ClassicFamilyDispatcher, _RecordingDispatcher(sentinel)),
+    )
+
+    assert result.changed_keys == ("expected_seed_length",)
+    assert "expected_donor_section_number" not in result.receipt.expected_values
 
 
 def _seat_receipt_values(seed: bytes, donor: bytes) -> dict[str, object]:
