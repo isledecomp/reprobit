@@ -105,6 +105,12 @@ jobs:
           sudo dpkg --add-architecture i386
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends wine wine32:i386
+          if ! command -v wineserver >/dev/null; then
+            mkdir -p "$RUNNER_TEMP/wine-bin"
+            ln -s "$(dpkg -L wine32:i386 | grep '/wineserver$')" "$RUNNER_TEMP/wine-bin/wineserver"
+            echo "$RUNNER_TEMP/wine-bin" >> "$GITHUB_PATH"
+            export PATH="$RUNNER_TEMP/wine-bin:$PATH"
+          fi
           wine --version
           command -v wineserver
       - run: python -m pip install -e ".[test]"
