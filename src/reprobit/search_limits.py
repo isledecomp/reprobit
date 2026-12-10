@@ -6,7 +6,9 @@ the compiler, discovery, or repair implementations.
 
 DEFAULT_RETUNE_RADIUS = 4
 DEFAULT_REPAIR_RETUNE_RADIUS = 8
-MAX_RETUNE_RADIUS = 64
+# A forward declaration run spans counts 1..999, so a radius this wide lets one
+# explicit retune scan the whole run; the candidate limits still cap the cost.
+MAX_RETUNE_RADIUS = 999
 DEFAULT_RETUNE_CANDIDATES = 64
 MAX_RETUNE_CANDIDATES = 4096
 

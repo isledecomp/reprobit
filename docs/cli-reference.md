@@ -393,7 +393,7 @@ Widen the bounded search for larger repairs; a completed repair must still repro
 
 | Argument | Default | Description |
 |---|---|---|
-| `--retune-radius` `DISTANCE` |  | largest declaration-count change tried per saved compiler choice or source layout (default: 8; max: 64) |
+| `--retune-radius` `DISTANCE` |  | largest declaration-count change tried per saved compiler choice or source layout (default: 8; max: 999) |
 | `--retune-candidates` `COUNT` |  | maximum nearby settings tried per saved compiler choice or source layout (default: 64; max: 4096) |
 | `--candidate-limit` `COUNT` |  | maximum nearby repair choices tested by the whole command (default: 256, or enough to hold an explicit --discovery-candidates budget; max: 65536) |
 | `--discovery-candidates` `COUNT` |  | fresh declaration settings built per affected source file after its saved compiler choices are exhausted (default: 64; max: 2133) |

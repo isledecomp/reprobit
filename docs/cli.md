@@ -281,6 +281,10 @@ operations reaches the donor's pins too.
 * **Translation-unit source checks** — in both per-unit records and the build
   plan.
 
+An edit that only renames identifiers is mechanical in the same way; the
+planner then also restates saved symbol names and token-anchored pins, as
+described under [renamed functions and identifiers](#renamed-functions-and-identifiers).
+
 The human preview says what would change, prints a concise count and
 per-document summary, and writes nothing. With `--format ndjson`, the
 event's `changes` field contains each field-level before/after value for
@@ -555,7 +559,8 @@ rbit repair . --retune-radius 32 --retune-candidates 2048 \
 ```
 
 `--retune-radius` is the farthest declaration-count distance tried per saved
-compiler choice or source layout (default 8, maximum 64). `--retune-candidates`
+compiler choice or source layout (default 8, maximum 999, which is wide enough
+to scan a whole declaration run when a renamed header moves its count far). `--retune-candidates`
 caps nearby choices per saved compiler choice or source layout (default 64),
 while `--candidate-limit` caps nearby repair choices tested by the whole command
 (default 256). `--discovery-candidates`
@@ -583,7 +588,35 @@ If no replacement is found within the default budget, raise
 Do not hand-edit project records.
 
 Repair stops when the edit removed the function entirely, because it cannot
-restore a function that is no longer present. A project without a
+restore a function that is no longer present. A renamed function is not
+removed: once repair has followed the rename (see below), the remembered
+bodies are read under the new name.
+
+### Renamed functions and identifiers
+
+Saved records name functions and globals by their decorated symbols, and point
+into source files by their significant tokens. When an edit only respells
+identifiers -- the token stream of each edited file keeps its length and only
+identifier tokens change -- repair follows the edit instead of refusing it:
+
+* An identifier that no tracked source spells any more, and that every edited
+  file renamed the same way, is respelled in every saved symbol name: function
+  records, cost beneficiaries, proof relocation targets, group orders, and
+  source-adjustment generators and claims.
+* Source-adjustment seats, removed-range pins, function-claim bodies, and the
+  range pins of a source-refactor witness keep their token positions in the
+  edited file. Each is carried only when the tokens it covers read as one
+  consistent rename, so a partly renamed identifier, or two identifiers
+  trading names, is left for review.
+* Schedule windows of a rewriting record keep their offsets and order; when
+  only their source line numbers moved, for example because a longer name
+  wrapped a statement, the line rows are restated.
+
+The edit may already be committed: the locked clean bytes are then read from
+the file's recent history. Renames inside decorated type codes (a renamed
+class used as a parameter type) are not followed; those records still refuse.
+Following a rename only restates where reviewed records point; the private
+from-scratch build must still reproduce every target exactly. A project without a
 previous accepted verification or repair has no baseline for this check, so the
 final from-scratch verification remains its gate.
 

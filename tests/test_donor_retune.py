@@ -36,6 +36,7 @@ from reprobit.schema import (
     ClassicRecipeIntervention,
     ClassicRecipeRole,
 )
+from reprobit.search_limits import MAX_RETUNE_CANDIDATES, MAX_RETUNE_RADIUS
 from reprobit.strict_json import JsonValue
 
 
@@ -698,9 +699,9 @@ def test_overlay_enumeration_is_deterministic_and_strictly_bounded() -> None:
     assert first == second
     assert len(first) == 3
     with pytest.raises(DonorRetuneError, match="radius"):
-        enumerate_donor_retune_candidates(intervention, radius=65)
+        enumerate_donor_retune_candidates(intervention, radius=MAX_RETUNE_RADIUS + 1)
     with pytest.raises(DonorRetuneError, match="limit"):
-        enumerate_donor_retune_candidates(intervention, limit=4097)
+        enumerate_donor_retune_candidates(intervention, limit=MAX_RETUNE_CANDIDATES + 1)
     with pytest.raises(DonorRetuneError, match="radius"):
         enumerate_donor_retune_candidates(intervention, radius=True)
 
