@@ -218,3 +218,34 @@ def test_a_synthetic_refusal_carries_captured_objects_of_unchanged_donor_recipes
         }
     )
     assert donor_recipe_identity(widened) == donor_recipe_identity(donor)
+
+
+def test_a_ledger_read_under_the_followed_renames_censuses_renamed_functions() -> None:
+    from reprobit.repair_workflow import _renamed_ledger
+
+    renamed = VERIFIED.replace(b"?erase@", b"?purge@")
+    moved = MOVED.replace(b"?erase@", b"?purge@")
+    renamed_symbol = SYMBOL.replace("?erase@", "?purge@")
+
+    unrenamed = plan_repair_census(_bundle(), _ledger(VERIFIED), _seed(renamed))
+    assert [entry.symbol for entry in unrenamed.missing] == [SYMBOL]
+
+    ledger = _renamed_ledger(_ledger(VERIFIED), {"erase": "purge"})
+    assert ledger is not None
+    quiet = plan_repair_census(_bundle(), ledger, _seed(renamed))
+    assert quiet.entries == ()
+
+    fallout = plan_repair_census(_bundle(), ledger, _seed(moved))
+    assert [entry.symbol for entry in fallout.entries] == [renamed_symbol]
+    assert fallout.missing == ()
+
+
+def test_a_colliding_renamed_ledger_spelling_keeps_its_old_name() -> None:
+    from reprobit.repair_workflow import _renamed_ledger
+
+    ledger = _ledger(VERIFIED)
+    functions = cast(Any, ledger.targets["program"].functions)
+    functions["?purge@?$_Tree@PAVFixture@@@@QAE?AViterator@1@V21@@Z"] = functions[SYMBOL]
+    renamed = _renamed_ledger(ledger, {"erase": "purge"})
+    assert renamed is not None
+    assert SYMBOL in renamed.targets["program"].functions

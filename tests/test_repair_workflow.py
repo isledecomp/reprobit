@@ -209,7 +209,9 @@ def test_workflow_applies_source_layout_then_regenerates_and_checks_again(
             events.append("apply") or ("reprobit/interventions/project.json",)
         ),
     )
-    regeneration = SimpleNamespace(changed_documents=("reprobit/interventions/regenerated.json",))
+    regeneration = SimpleNamespace(
+        changed_documents=("reprobit/interventions/regenerated.json",), identifier_renames={}
+    )
     monkeypatch.setattr(
         subject,
         "plan_source_regeneration",
@@ -292,7 +294,7 @@ def test_workflow_consumes_one_cold_targeted_source_adjustment(
         "apply_classic_project_overlay_repair",
         lambda *_args, **_kwargs: ("reprobit/interventions/project.json",),
     )
-    regeneration = SimpleNamespace(changed_documents=())
+    regeneration = SimpleNamespace(changed_documents=(), identifier_renames={})
     monkeypatch.setattr(subject, "plan_source_regeneration", lambda *_args, **_kwargs: regeneration)
     monkeypatch.setattr(subject, "apply_source_regeneration", lambda *_args, **_kwargs: None)
 
@@ -1931,7 +1933,9 @@ def _wire_attempt(
         "collects": [],
         "publishes": [],
     }
-    regeneration = SimpleNamespace(changed_documents=("reprobit/interventions/source.json",))
+    regeneration = SimpleNamespace(
+        changed_documents=("reprobit/interventions/source.json",), identifier_renames={}
+    )
     monkeypatch.setattr(
         subject, "stage_repair_project", lambda *_args, **_kwargs: _AttemptStage(staged_root)
     )

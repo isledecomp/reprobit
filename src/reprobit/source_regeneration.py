@@ -16,7 +16,7 @@ import os
 import re
 import subprocess
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from types import MappingProxyType
@@ -71,6 +71,8 @@ class RegenerationPlan:
     control_preimages: Mapping[str, str | None]
     authority_directories: Mapping[str, tuple[str, ...]]
     read_sources: Mapping[str, str]
+    identifier_renames: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    """Identifiers the source edits retired, with their one replacement."""
 
     @property
     def changed_documents(self) -> tuple[str, ...]:
@@ -357,6 +359,7 @@ def plan_source_regeneration(
         control_preimages=MappingProxyType(control_preimages),
         authority_directories=MappingProxyType(authority_directories),
         read_sources=MappingProxyType(reader.digests),
+        identifier_renames=MappingProxyType(dict(identifier_renames)),
     )
 
 

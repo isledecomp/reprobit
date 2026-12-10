@@ -7,6 +7,7 @@ every target from scratch, and publishes the verified result atomically.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
@@ -14,6 +15,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Protocol
 
+from reprobit.classic.identifier_renames import rename_symbol_text
 from reprobit.classic_incremental_context import SeedObject
 from reprobit.classic_legacy_repair import (
     LegacyInstallRepair,
@@ -60,6 +62,7 @@ from reprobit.cli_output import count_phrase
 from reprobit.composition_ledger import (
     COMPOSED_BODY_LEDGER_RELATIVE,
     ComposedBodyLedger,
+    ComposedTargetLedger,
     ObsoleteLedgerError,
     read_ledger,
 )
@@ -395,6 +398,31 @@ def _composed_body_ledger(cache_root: Path) -> ComposedBodyLedger | None:
         return None  # Independent cold verification refreshes optional derived data.
     except (OSError, ValueError) as exc:
         raise RepairWorkflowError(f"saved repair data at {path} is unreadable: {exc}") from exc
+
+
+def _renamed_ledger(
+    ledger: ComposedBodyLedger | None,
+    renames: Mapping[str, str],
+) -> ComposedBodyLedger | None:
+    """Read the accepted ledger under the spellings a source edit renamed.
+
+    A symbol whose renamed spelling would collide with another recorded
+    symbol keeps its old spelling and so stays visible as missing.
+    """
+
+    if ledger is None or not renames:
+        return ledger
+    targets: dict[str, ComposedTargetLedger] = {}
+    for target_id, target in ledger.targets.items():
+        renamed = {symbol: rename_symbol_text(symbol, renames) for symbol in target.functions}
+        counts = Counter(renamed.values())
+        targets[target_id] = ComposedTargetLedger(
+            functions={
+                (renamed[symbol] if counts[renamed[symbol]] == 1 else symbol): function
+                for symbol, function in target.functions.items()
+            }
+        )
+    return ledger.model_copy(update={"targets": targets})
 
 
 def _ledger_for_bundle(
@@ -1247,8 +1275,14 @@ def repair_classic_records(
     cache_root: Path,
     settle_target_ids: frozenset[str] = frozenset(),
     link_layout_hint: ClassicLinkLayoutHint | None = None,
+    identifier_renames: Mapping[str, str] | None = None,
 ) -> RepairWorkflowResult:
-    """Run the ordered repair stages until a fresh analysis finds no fallout."""
+    """Run the ordered repair stages until a fresh analysis finds no fallout.
+
+    ``identifier_renames`` are the renames source regeneration followed; the
+    last accepted ledger is read under the renamed spellings so a renamed
+    function is not mistaken for a removed one.
+    """
 
     state = RepairSessionState(options.adjustment_rounds, options.candidate_limit)
     compile_cache = ClassicDonorCompileStore(probe_store_directory(cache_root))
@@ -1264,7 +1298,7 @@ def repair_classic_records(
         settle_target_ids,
         link_layout_hint,
     )
-    saved_ledger = _composed_body_ledger(cache_root)
+    saved_ledger = _renamed_ledger(_composed_body_ledger(cache_root), identifier_renames or {})
     while True:
         bundle = load_project_tree(staged_root)
         state.begin_pass(bundle)
@@ -1310,6 +1344,7 @@ class RepairRecords(Protocol):
         cache_root: Path,
         settle_target_ids: frozenset[str] = frozenset(),
         link_layout_hint: ClassicLinkLayoutHint | None = None,
+        identifier_renames: Mapping[str, str] | None = None,
     ) -> RepairWorkflowResult: ...
 
 
@@ -1494,6 +1529,7 @@ def execute_repair_attempt(
                 cache_root=cache_root,
                 settle_target_ids=frozenset(),
                 link_layout_hint=None,
+                identifier_renames=regeneration.identifier_renames,
             )
             _consume_candidate_budget(
                 0,
@@ -1583,6 +1619,7 @@ def execute_repair_attempt(
                     cache_root=cache_root,
                     settle_target_ids=target_ids,
                     link_layout_hint=link_layout_hint,
+                    identifier_renames=regeneration.identifier_renames,
                 )
                 _consume_candidate_budget(
                     workflow.compiled_candidates,
