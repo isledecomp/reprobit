@@ -13,6 +13,7 @@ locking and a from-scratch byte verification before it can be certified.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -22,12 +23,28 @@ from types import MappingProxyType
 from typing import Any
 
 from reprobit.authority_snapshot import AuthoritySnapshotError, json_authority_members
+from reprobit.classic.identifier_renames import (
+    IdentifierEdit,
+    identifier_edit,
+    retired_identifier_renames,
+)
 from reprobit.classic_source_regeneration import derive_classic_source_regeneration
 from reprobit.project_loader import load_project
-from reprobit.schema import BuildPlanDocument, InterventionDocument, ProofDocument
+from reprobit.schema import (
+    BuildPlanDocument,
+    InterventionDocument,
+    ProjectSpec,
+    ProofDocument,
+    SourceManifestDocument,
+)
 from reprobit.source_lock import SourceLockError, receipt_source_input
 from reprobit.strict_json import canonical_json, strict_loads
 from reprobit.transactions import CASTransaction, TransactionResult
+
+PREIMAGE_HISTORY_DEPTH = 64
+_IDENTIFIER_SOURCE_SUFFIXES = frozenset(
+    {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inc", ".inl"}
+)
 
 
 class SourceRegenerationError(ValueError):
@@ -82,13 +99,29 @@ class ProjectSourceReader:
         self._digests[relative] = digest.value
         return data
 
+    def _git(self, *arguments: str) -> bytes | None:
+        try:
+            completed = subprocess.run(
+                ("git", "-C", os.fspath(self._clean_preimage_root), *arguments),
+                check=False,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            return None
+        return None if completed.returncode else completed.stdout
+
     def read_clean_preimage(self, relative: str, *, expected_sha256: str) -> bytes | None:
         """Return the matching clean bytes of ``relative`` from the preimage root.
 
         The clean preimage root is either the project itself, whose committed
         blob at Git HEAD is the clean input, or an exact copy of the committed
-        tree that may carry no Git metadata at all.  Both are tried; a
-        candidate counts only when its digest is the recorded one.
+        tree that may carry no Git metadata at all.  When the edit is already
+        committed, the recorded bytes are an earlier version of the file, so
+        the file's own history is searched too, newest first and at most
+        ``PREIMAGE_HISTORY_DEPTH`` versions deep.  A candidate counts only
+        when its digest is the recorded one.
         """
 
         candidate = self._clean_preimage_root / relative
@@ -98,26 +131,17 @@ class ProjectSourceReader:
             data = None
         if data is not None and sha256(data).hexdigest() == expected_sha256:
             return data
-        try:
-            completed = subprocess.run(
-                (
-                    "git",
-                    "-C",
-                    os.fspath(self._clean_preimage_root),
-                    "cat-file",
-                    "blob",
-                    f"HEAD:./{relative}",
-                ),
-                check=False,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-            )
-        except OSError:
-            return None
-        if completed.returncode or sha256(completed.stdout).hexdigest() != expected_sha256:
-            return None
-        return completed.stdout
+        head = self._git("cat-file", "blob", f"HEAD:./{relative}")
+        if head is not None and sha256(head).hexdigest() == expected_sha256:
+            return head
+        revisions = self._git(
+            "rev-list", f"--max-count={PREIMAGE_HISTORY_DEPTH}", "HEAD", "--", f"./{relative}"
+        )
+        for revision in (revisions or b"").decode("ascii", "replace").split():
+            blob = self._git("cat-file", "blob", f"{revision}:./{relative}")
+            if blob is not None and sha256(blob).hexdigest() == expected_sha256:
+                return blob
+        return None
 
     @property
     def digests(self) -> dict[str, str]:
@@ -179,6 +203,62 @@ def _validate_json_document(
         raise SourceRegenerationError(
             f"source-regeneration authority {relative!r} is invalid: {exc}"
         ) from exc
+
+
+def _identifier_renames(
+    root: Path,
+    spec: ProjectSpec,
+    reader: ProjectSourceReader,
+) -> tuple[dict[str, IdentifierEdit], dict[str, str]]:
+    """Find identifier-only edits since the locked sources and their renames.
+
+    The source manifest still records the clean digests the saved guidance
+    was derived from.  Every tracked C/C++ source whose bytes moved and whose
+    clean preimage is available is compared with it; edits that only respell
+    identifiers are returned with the renames they retired from every tracked
+    source (a survivor is searched as a plain spelling, so a mention in a
+    comment or string literal also keeps an identifier from being renamed).
+    """
+
+    manifest_path = root / spec.layout.source_manifest
+    try:
+        manifest = SourceManifestDocument.model_validate_json(manifest_path.read_bytes())
+    except (OSError, ValueError):
+        return {}, {}
+    sources: dict[str, bytes] = {}
+    edits: dict[str, IdentifierEdit] = {}
+    for entry in manifest.entries:
+        if PurePosixPath(entry.path).suffix.casefold() not in _IDENTIFIER_SOURCE_SUFFIXES:
+            continue
+        try:
+            _size, digest, data = receipt_source_input(root, entry.path, capture=True)
+        except SourceLockError:
+            continue
+        assert data is not None
+        sources[entry.path] = data
+        if digest.value == entry.digest.value:
+            continue
+        preimage = reader.read_clean_preimage(entry.path, expected_sha256=entry.digest.value)
+        if preimage is None:
+            continue
+        edit = identifier_edit(preimage, reader.read(entry.path, wanted_by="rename following"))
+        if edit is not None and edit.respellings():
+            edits[entry.path] = edit
+    if not edits:
+        return {}, {}
+    candidates = {old for edit in edits.values() for old, _new in edit.respellings()}
+    spellings = sorted({*candidates, *("_" + old for old in candidates)}, key=len, reverse=True)
+    pattern = re.compile(
+        rb"(?<![A-Za-z0-9_])("
+        + b"|".join(re.escape(item.encode("ascii")) for item in spellings)
+        + rb")(?![A-Za-z0-9_])"
+    )
+    surviving = {
+        match.group(1).decode("ascii")
+        for data in sources.values()
+        for match in pattern.finditer(data)
+    }
+    return edits, retired_identifier_renames(edits.values(), frozenset(surviving))
 
 
 def plan_source_regeneration(
@@ -248,11 +328,14 @@ def plan_source_regeneration(
         Path(clean_preimage_root).resolve(strict=True) if clean_preimage_root is not None else root
     )
     reader = ProjectSourceReader(root, clean_preimage_root=preimage_root)
+    identifier_edits, identifier_renames = _identifier_renames(root, spec, reader)
     derived = derive_classic_source_regeneration(
         documents=documents,
         plan_relative=plan_relative,
         reader=reader,
         error_type=SourceRegenerationError,
+        identifier_edits=identifier_edits,
+        identifier_renames=identifier_renames,
     )
     for name in derived.updated_documents:
         _validate_json_document(name, documents[name], document_models[name])

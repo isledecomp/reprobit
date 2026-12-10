@@ -15,6 +15,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Never, Protocol
 
+from reprobit.classic.identifier_renames import (
+    IdentifierEdit,
+    map_identifier_range,
+    rename_symbol_text,
+)
+from reprobit.classic.semantic_errors import ClassicSemanticError
+from reprobit.classic.source_overlay_claims import _function_body_range
+from reprobit.classic.source_proofs import source_overlay_significant_sha256
 from reprobit.classic_donors import (
     DonorSourceError,
     derive_special_seat_proof,
@@ -93,6 +101,9 @@ class _ClassicRegenerationContext:
     canonical_operations_by_path: dict[str, tuple[dict[str, Any], ...]] = field(
         default_factory=dict
     )
+    identifier_edits: Mapping[str, IdentifierEdit] = field(default_factory=dict)
+    identifier_renames: Mapping[str, str] = field(default_factory=dict)
+    renamed_interventions: set[str] = field(default_factory=set)
 
     def reject(self, message: str, *, cause: BaseException | None = None) -> Never:
         error = self.error_type(message)
@@ -636,7 +647,9 @@ def _refresh_donor_overlays(context: _ClassicRegenerationContext) -> None:
             proof_name, observation = expected_receipts[0]
             expected_values = observation["expected_values"]
             merged: list[dict[str, Any]] = []
-            donor_changed = False
+            # A respelled symbol in a rendering's operations moves its identity
+            # even when no rendered file changed.
+            donor_changed = identifier in context.renamed_interventions
             prepared = _prepare_donor_renderings(
                 context,
                 renderings,
@@ -935,6 +948,11 @@ def _refresh_source_refactor_witness(
         current_digest,
     )
     witness["source_sha256"] = current_digest
+    edit = context.identifier_edits.get(path)
+    if edit is not None and edit.after == current:
+        _restate_renamed_range_pins(
+            context, witness, edit, document_name=document_name, location=location
+        )
     if "source_size" in witness and witness.get("source_size") != len(current):
         context.record(
             document_name,
@@ -992,6 +1010,205 @@ def _refresh_typed_witnesses(context: _ClassicRegenerationContext) -> None:
                 )
 
 
+def _claim_output_paths(values: Mapping[str, Any]) -> dict[str, str]:
+    paths: dict[str, str] = {}
+    outputs = values.get("outputs")
+    for output in outputs if isinstance(outputs, list) else ():
+        if not isinstance(output, dict) or not isinstance(output.get("path"), str):
+            continue
+        for operation in output.get("ops") or ():
+            if isinstance(operation, dict) and isinstance(operation.get("id"), str):
+                paths[operation["id"]] = output["path"]
+    return paths
+
+
+def _restate_renamed_claims(context: _ClassicRegenerationContext) -> None:
+    """Restate function-scope claim ranges over identifier-only edits.
+
+    A claim pins the exact bytes of one function body.  When the file only
+    respelled identifiers, the body keeps its token positions; its pin follows
+    when the pinned bytes are the preimage's body and the body reads as a
+    consistent rename.  The claimed function's own name follows in
+    :func:`_follow_identifier_renames`.
+    """
+
+    if not context.identifier_edits:
+        return
+    for name, document in context.documents.items():
+        if not isinstance(document, dict):
+            continue
+        for intervention in document.get("interventions", []) or []:
+            if not isinstance(intervention, dict):
+                continue
+            if intervention.get("family") != _SOURCE_OVERLAY_FAMILY:
+                continue
+            values = _parameter_map(intervention)
+            claims = values.get("semantic_claims")
+            bindings = claims.get("bindings") if isinstance(claims, dict) else None
+            if not isinstance(bindings, list):
+                continue
+            paths = _claim_output_paths(values)
+            for binding in bindings:
+                if not isinstance(binding, dict) or binding.get("kind") != "function_scope":
+                    continue
+                operation = binding.get("operation")
+                function = binding.get("function")
+                if not isinstance(operation, str) or not isinstance(function, str):
+                    continue
+                path = operation.split("#", 1)[0] if "#" in operation else paths.get(operation)
+                edit = context.identifier_edits.get(path) if path is not None else None
+                if edit is None:
+                    continue
+                renamed = rename_symbol_text(function, context.identifier_renames)
+                try:
+                    old_start, old_end = _function_body_range(edit.before, function)
+                    new_start, new_end = _function_body_range(edit.after, renamed)
+                except ClassicSemanticError:
+                    continue
+                old_range = edit.before[old_start:old_end]
+                if (
+                    binding.get("range_sha256") != _digest(old_range)
+                    or binding.get("range_size") != len(old_range)
+                    or map_identifier_range(edit, old_start, old_end) != (new_start, new_end)
+                ):
+                    continue
+                new_range = edit.after[new_start:new_end]
+                label = f"{intervention.get('id')} claim {operation} range"
+                context.record(name, f"{label} sha256", _digest(old_range), _digest(new_range))
+                if len(new_range) != len(old_range):
+                    context.record(name, f"{label} size", str(len(old_range)), str(len(new_range)))
+                binding["range_sha256"] = _digest(new_range)
+                binding["range_size"] = len(new_range)
+
+
+def _sort_beneficiaries(intervention: dict[str, Any]) -> None:
+    beneficiaries = intervention.get("beneficiaries")
+    if isinstance(beneficiaries, list) and all(isinstance(item, dict) for item in beneficiaries):
+        beneficiaries.sort(
+            key=lambda item: (
+                str(item.get("target")),
+                str(item.get("translation_unit")),
+                str(item.get("function")),
+            )
+        )
+
+
+def _follow_identifier_renames(context: _ClassicRegenerationContext) -> None:
+    """Respell retired identifiers in every saved symbol name.
+
+    ``identifier_renames`` only names identifiers that no tracked source still
+    spells and that every edit respelled the same way, so a saved name that
+    still mentions one is stale by construction.  Mangled, qualified, and
+    decorated names all follow (see :func:`rename_symbol_text`); cost
+    beneficiaries keep their canonical order.
+    """
+
+    renames = context.identifier_renames
+    if not renames:
+        return
+
+    # Rename in place: indexed receipts and outputs are shared references.
+    def follow(container: dict[str, Any] | list[Any], document: str, trail: str) -> bool:
+        changed = False
+        items = (
+            list(container.items()) if isinstance(container, dict) else list(enumerate(container))
+        )
+        for key, value in items:
+            location = f"{trail}[{key}]" if isinstance(container, list) else f"{trail}.{key}"
+            if isinstance(value, str):
+                renamed = rename_symbol_text(value, renames)
+                if renamed != value:
+                    context.record(document, location.lstrip("."), value, renamed)
+                    container[key] = renamed  # type: ignore[index]
+                    changed = True
+            elif isinstance(value, (dict, list)):
+                changed |= follow(value, document, location)
+        return changed
+
+    for name, document in context.documents.items():
+        if not isinstance(document, dict):
+            continue
+        interventions = document.get("interventions")
+        for index, intervention in enumerate(
+            interventions if isinstance(interventions, list) else ()
+        ):
+            if not isinstance(intervention, dict):
+                continue
+            owner = intervention.get("id")
+            if follow(intervention, name, f"interventions[{index}]"):
+                _sort_beneficiaries(intervention)
+                if isinstance(owner, str):
+                    context.renamed_interventions.add(owner)
+        for key, value in document.items():
+            if key != "interventions" and isinstance(value, (dict, list)):
+                follow(value, name, key)
+
+
+def _restate_renamed_range_pins(
+    context: _ClassicRegenerationContext,
+    witness: dict[str, Any],
+    edit: IdentifierEdit,
+    *,
+    document_name: str,
+    location: str,
+) -> None:
+    """Restate four-field range pins of one witness over an identifier edit.
+
+    A pin names a byte range only by its digest, so the range is found again
+    as the unique preimage window with that digest and size.  Pins whose
+    range is not unique in this file, or that do not read as a consistent
+    rename, are left for the verifier to judge.
+    """
+
+    pin_keys = {
+        "baseline_sha256",
+        "baseline_size",
+        "baseline_line_count",
+        "baseline_significant_token_sha256",
+    }
+
+    def visit(value: Any, trail: str) -> None:
+        if isinstance(value, list):
+            for index, item in enumerate(value):
+                visit(item, f"{trail}[{index}]")
+            return
+        if not isinstance(value, dict):
+            return
+        if set(value) == pin_keys:
+            size = value.get("baseline_size")
+            digest = value.get("baseline_sha256")
+            if not isinstance(size, int) or not isinstance(digest, str):
+                return
+            hits = [
+                offset
+                for offset in range(len(edit.before) - size + 1)
+                if _digest(edit.before[offset : offset + size]) == digest
+            ]
+            if len(hits) != 1:
+                return
+            mapped = map_identifier_range(edit, hits[0], hits[0] + size)
+            if mapped is None:
+                return
+            new_range = edit.after[mapped[0] : mapped[1]]
+            restated = {
+                "baseline_sha256": _digest(new_range),
+                "baseline_size": len(new_range),
+                "baseline_line_count": new_range.count(b"\n"),
+                "baseline_significant_token_sha256": source_overlay_significant_sha256(new_range),
+            }
+            for key, after_value in restated.items():
+                if value[key] != after_value:
+                    context.record(
+                        document_name, f"{location}{trail}.{key}", str(value[key]), str(after_value)
+                    )
+                    value[key] = after_value
+            return
+        for key, item in value.items():
+            visit(item, f"{trail}.{key}")
+
+    visit(witness, "")
+
+
 def _require_complete(context: _ClassicRegenerationContext) -> None:
     """Reject any stale digest not consumed by a known classic derivation."""
 
@@ -1014,11 +1231,28 @@ def derive_classic_source_regeneration(
     plan_relative: str,
     reader: _SourceReader,
     error_type: type[ValueError],
+    identifier_edits: Mapping[str, IdentifierEdit] | None = None,
+    identifier_renames: Mapping[str, str] | None = None,
 ) -> _ClassicRegenerationResult:
-    """Run every closed classic source-derived refresh against one snapshot."""
+    """Run every closed classic source-derived refresh against one snapshot.
 
-    context = _ClassicRegenerationContext(documents, plan_relative, reader, error_type)
+    ``identifier_edits`` maps edited sources whose edit only respelled
+    identifiers to that edit; ``identifier_renames`` holds the identifiers
+    those edits retired from every tracked source (see
+    :mod:`reprobit.classic.identifier_renames`).
+    """
+
+    context = _ClassicRegenerationContext(
+        documents,
+        plan_relative,
+        reader,
+        error_type,
+        identifier_edits=dict(identifier_edits or {}),
+        identifier_renames=dict(identifier_renames or {}),
+    )
     _index_authority(context)
+    _restate_renamed_claims(context)
+    _follow_identifier_renames(context)
     _refresh_source_overlays(context)
     _refresh_donor_overlays(context)
     _refresh_translation_units(context)
