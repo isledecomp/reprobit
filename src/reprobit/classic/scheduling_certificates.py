@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Any, cast
 
-from reprobit.binary import require
+from reprobit.binary import ByteIdentityError, require
 from reprobit.coff_format import (
     CoffObject,
     coff_body,
@@ -75,6 +76,51 @@ def measure_instruction_schedule_debug_envelope(
     }
 
 
+class ScheduleLineRowDrift(ByteIdentityError):
+    """A schedule window's compiler line rows differ from their declaration.
+
+    ``field`` is ``"windows"`` or ``"trailing_windows"`` and ``index`` the
+    window's position in that declared list; ``declared`` and ``measured`` are
+    the ``[offset, line, order]`` rows inside it.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        field: str,
+        index: int,
+        declared: list[list[int]],
+        measured: list[list[int]],
+    ) -> None:
+        super().__init__(message)
+        self.field = field
+        self.index = index
+        self.declared = declared
+        self.measured = measured
+
+    def only_line_numbers_moved(self) -> bool:
+        """Whether only line numbers moved, in an order-preserving relabeling.
+
+        Every row keeps its offset and target order, and the old and new line
+        numbers pair one-to-one in the same order.  That is what moving the
+        function's source lines without touching its code looks like.
+        """
+
+        if len(self.declared) != len(self.measured):
+            return False
+        pairs: dict[int, int] = {}
+        for old, new in zip(self.declared, self.measured, strict=True):
+            if old[0] != new[0] or old[2] != new[2]:
+                return False
+            if pairs.setdefault(old[1], new[1]) != new[1]:
+                return False
+        if len(set(pairs.values())) != len(pairs):
+            return False
+        ordered = sorted(pairs.items())
+        return all(a[1] < b[1] for a, b in pairwise(ordered))
+
+
 def require_instruction_schedule_debug_fidelity(
     coff: CoffObject,
     section: dict[str, Any],
@@ -131,12 +177,13 @@ def require_instruction_schedule_debug_fidelity(
         )
         rows.append([offset, line])
     interior = []
-    declared_windows = list(spec.get("windows") or []) + list(spec.get("trailing_windows") or [])
+    leading_windows = list(spec.get("windows") or [])
+    declared_windows = leading_windows + list(spec.get("trailing_windows") or [])
     require(
         len(windows) == len(declared_windows),
         f"{context}: the window list differs from its declaration",
     )
-    for window, declared in zip(windows, declared_windows, strict=True):
+    for position, (window, declared) in enumerate(zip(windows, declared_windows, strict=True)):
         start, end = (window["start"], window["end"])
         order = list(window["target_order"])
         attribution = [
@@ -144,10 +191,15 @@ def require_instruction_schedule_debug_fidelity(
             for offset, line in rows
             if start <= offset < end
         ]
-        require(
-            attribution == declared["expected_line_rows"],
-            f"{context}: the line rows inside window {start:#x} differ from their declaration",
-        )
+        if attribution != declared["expected_line_rows"]:
+            leading = position < len(leading_windows)
+            raise ScheduleLineRowDrift(
+                f"{context}: the line rows inside window {start:#x} differ from their declaration",
+                field="windows" if leading else "trailing_windows",
+                index=position if leading else position - len(leading_windows),
+                declared=[list(row) for row in declared["expected_line_rows"]],
+                measured=attribution,
+            )
         interior.extend(attribution)
     envelope = measure_instruction_schedule_debug_envelope(coff, section, context)
     code_length, debug_start, debug_end = envelope["procedure_range"]

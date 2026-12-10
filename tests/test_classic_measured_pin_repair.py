@@ -1352,3 +1352,105 @@ def test_own_comdat_sections_covers_the_primary_and_its_selection_five_associate
     assert len(sections) > 1  # the fixture carries .debug$F and .debug$S
     # An unreadable closure refuses every move rather than guessing.
     assert module._own_comdat_sections(cast(Any, object()), primary) == frozenset()
+
+
+_LINE_ROWS_KEY = "donor_rewriting.windows[0].expected_line_rows"
+
+
+class _LineRowDispatcher:
+    """Raise the certificate's drift until the receipt states the measured rows."""
+
+    def __init__(self, measured: list[list[int]], candidate: ClassicCandidate) -> None:
+        self.measured = measured
+        self.candidate = candidate
+        self.calls = 0
+
+    def dispatch(
+        self,
+        _intervention: ClassicRecipeIntervention,
+        materials: ClassicDispatchMaterials,
+    ) -> ClassicCandidate:
+        from reprobit.classic.scheduling_certificates import ScheduleLineRowDrift
+
+        self.calls += 1
+        constraints = cast(dict[str, Any], materials.candidate_constraints or {})
+        declared = constraints["donor_rewriting"]["windows"][0]["expected_line_rows"]
+        if declared != self.measured:
+            raise ScheduleLineRowDrift(
+                "donor-rewriting debug fidelity: the line rows inside window 0x35e differ "
+                "from their declaration",
+                field="windows",
+                index=0,
+                declared=declared,
+                measured=self.measured,
+            )
+        return self.candidate
+
+
+def _line_row_intervention() -> ClassicRecipeIntervention:
+    from reprobit.schema import ClassicField
+
+    return _intervention(ClassicRecipeFamily.RETAIL_EXACT_DONOR_REWRITING).model_copy(
+        update={
+            "parameters": (
+                ClassicField(
+                    name="donor_rewriting",
+                    value={"windows": [{"start": 862, "end": 870, "target_order": [1, 0]}]},
+                ),
+            )
+        }
+    )
+
+
+def _line_row_receipt(intervention: ClassicRecipeIntervention, donor: bytes) -> ClassicProofReceipt:
+    return _receipt(
+        intervention,
+        {
+            "expected_donor_body_sha256": sha256(_body(donor)).hexdigest(),
+            _LINE_ROWS_KEY: [[862, 100, 1], [868, 101, 0]],
+        },
+    )
+
+
+def test_donor_rewriting_restates_window_line_rows_when_only_lines_moved() -> None:
+    seed, donor = _objects()
+    intervention = _line_row_intervention()
+    sentinel = cast(ClassicCandidate, object())
+    dispatcher = _LineRowDispatcher([[862, 102, 1], [868, 104, 0]], sentinel)
+
+    result = repair_measured_pins(
+        intervention,
+        _line_row_receipt(intervention, donor),
+        ClassicDispatchMaterials(seed_object=seed, donor_object=donor),
+        dispatcher=cast(ClassicFamilyDispatcher, dispatcher),
+    )
+
+    assert result.candidate is sentinel
+    assert result.receipt.expected_values[_LINE_ROWS_KEY] == [[862, 102, 1], [868, 104, 0]]
+    assert _LINE_ROWS_KEY in result.changed_keys
+    assert dispatcher.calls == 2
+
+
+@pytest.mark.parametrize(
+    "measured",
+    [
+        [[862, 102, 1], [870, 104, 0]],  # an instruction moved
+        [[862, 102, 0], [868, 104, 1]],  # the target order changed
+        [[862, 104, 1], [868, 102, 0]],  # the lines swapped
+        [[862, 102, 1]],  # a row disappeared
+    ],
+)
+def test_donor_rewriting_refuses_line_row_drift_beyond_moved_lines(
+    measured: list[list[int]],
+) -> None:
+    seed, donor = _objects()
+    intervention = _line_row_intervention()
+    dispatcher = _LineRowDispatcher(measured, cast(ClassicCandidate, object()))
+
+    with pytest.raises(MeasuredPinRepairError, match="line rows inside window"):
+        repair_measured_pins(
+            intervention,
+            _line_row_receipt(intervention, donor),
+            ClassicDispatchMaterials(seed_object=seed, donor_object=donor),
+            dispatcher=cast(ClassicFamilyDispatcher, dispatcher),
+        )

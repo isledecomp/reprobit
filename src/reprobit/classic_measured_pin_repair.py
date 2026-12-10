@@ -25,6 +25,7 @@ from reprobit.classic.coff import (
 )
 from reprobit.classic.debug import derive_debug_representation_delta
 from reprobit.classic.foundation import declared_symbol_kind, local_symbol_kind
+from reprobit.classic.scheduling_certificates import ScheduleLineRowDrift
 from reprobit.classic_donors import merge_candidate_constraints
 from reprobit.classic_project import (
     ClassicCandidate,
@@ -1085,6 +1086,41 @@ def _updated_receipt(
     return ClassicProofReceipt.model_validate(document), tuple(changed)
 
 
+# Families whose receipt pins an immutable code body (the donor-rewriting goal,
+# the composed seed and witness) and states schedule windows by line rows.
+_LINE_ROW_FAMILIES: Mapping[ClassicRecipeFamily, str] = {
+    ClassicRecipeFamily.RETAIL_EXACT_DONOR_REWRITING: "donor_rewriting",
+    ClassicRecipeFamily.RETAIL_EXACT_COMPOSED_REWRITING: "composed_rewriting",
+}
+_MAX_RESTATED_LINE_ROW_WINDOWS = 64
+
+
+def _restated_line_rows(
+    intervention: ClassicRecipeIntervention,
+    receipt: ClassicProofReceipt,
+    drift: ScheduleLineRowDrift,
+) -> tuple[ClassicProofReceipt, str] | None:
+    """Restate one window's line rows when only its line numbers moved.
+
+    The body is pinned immutable by the time ordinary validation runs, so
+    the same instructions sit at the same offsets in the same order; a source
+    edit that only moved lines (a rename that wrapped a statement, an inserted
+    comment) renumbers the rows and nothing else.
+    """
+
+    prefix = _LINE_ROW_FAMILIES.get(intervention.family)
+    if prefix is None or not drift.only_line_numbers_moved():
+        return None
+    key = f"{prefix}.{drift.field}[{drift.index}].expected_line_rows"
+    values = deepcopy(receipt.expected_values)
+    if values.get(key) != drift.declared:
+        return None
+    values[key] = drift.measured  # type: ignore[assignment]
+    document = receipt.model_dump(mode="python")
+    document["expected_values"] = values
+    return ClassicProofReceipt.model_validate(document), key
+
+
 def repair_measured_pins(
     intervention: ClassicRecipeIntervention,
     receipt: ClassicProofReceipt,
@@ -1171,18 +1207,37 @@ def repair_measured_pins(
     except (ByteIdentityError, ClassicProjectError, KeyError, TypeError, ValueError) as exc:
         raise MeasuredPinRepairError(f"candidate rejected measured-pin repair: {exc}") from exc
 
-    try:
-        candidate = (dispatcher or ClassicFamilyDispatcher()).dispatch(
-            intervention,
-            replace(materials, candidate_constraints=constraints),
-        )
-        _require_retail_output(intervention, receipt, candidate)
-        return MeasuredPinRepair(refreshed, changed_keys, candidate)
-    except (ByteIdentityError, ClassicProjectError, KeyError, TypeError, ValueError) as exc:
-        raise MeasuredPinRepairError(
-            f"ordinary {intervention.family.value} candidate rejected measured-pin repair: {exc}",
-            stage="ordinary_validation",
-        ) from exc
+    restated_windows = 0
+    while True:
+        try:
+            candidate = (dispatcher or ClassicFamilyDispatcher()).dispatch(
+                intervention,
+                replace(materials, candidate_constraints=constraints),
+            )
+            _require_retail_output(intervention, receipt, candidate)
+            return MeasuredPinRepair(refreshed, changed_keys, candidate)
+        except ScheduleLineRowDrift as drift:
+            restated = (
+                _restated_line_rows(intervention, refreshed, drift)
+                if restated_windows < _MAX_RESTATED_LINE_ROW_WINDOWS
+                else None
+            )
+            if restated is None:
+                raise MeasuredPinRepairError(
+                    f"ordinary {intervention.family.value} candidate rejected measured-pin "
+                    f"repair: {drift}",
+                    stage="ordinary_validation",
+                ) from drift
+            refreshed, key = restated
+            changed_keys = tuple(sorted({*changed_keys, key}))
+            constraints = merge_candidate_constraints(intervention, refreshed).materialize()
+            restated_windows += 1
+        except (ByteIdentityError, ClassicProjectError, KeyError, TypeError, ValueError) as exc:
+            raise MeasuredPinRepairError(
+                f"ordinary {intervention.family.value} candidate rejected measured-pin repair: "
+                f"{exc}",
+                stage="ordinary_validation",
+            ) from exc
 
 
 __all__ = [
