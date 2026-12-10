@@ -17,6 +17,10 @@ recorded witnesses no longer resolve:
 * an explicit token seat (``before_token``/``after_token``) can use its exact
   committed clean preimage to carry an unchanged one-sided token window into
   the edited source.
+* when the edit only respelled identifiers (see
+  :mod:`reprobit.classic.identifier_renames`), any seat that resolves exactly
+  in the clean preimage keeps its token boundary, and a pinned removed range
+  keeps its token positions.
 
 This module re-witnesses such anchors against the current clean bytes.  Every
 rescue requires a unique candidate; any ambiguity or unsupported drift leaves
@@ -32,6 +36,12 @@ from collections.abc import Mapping
 from typing import Any
 
 from reprobit.artifacts import digest_bytes
+from reprobit.classic.identifier_renames import (
+    IdentifierEdit,
+    identifier_edit,
+    map_identifier_range,
+    map_identifier_seat,
+)
 from reprobit.classic.overlay_tokens import (
     _build_token_index,
     _seat_digest_from_index,
@@ -347,6 +357,155 @@ def _rewitness_anchor(
     return None  # ambiguous context: never guess
 
 
+def _anchor_shape(anchor: Mapping[str, Any]) -> tuple[str, int, int, str | None] | None:
+    context_digest = anchor.get("ctx")
+    before_count = anchor.get("b", _DEFAULT_WINDOW)
+    after_count = anchor.get("a", _DEFAULT_WINDOW)
+    boundary_name = anchor.get("at")
+    if (
+        not isinstance(context_digest, str)
+        or not isinstance(before_count, int)
+        or not isinstance(after_count, int)
+        or boundary_name not in {None, "start", "end", "before_token", "after_token"}
+    ):
+        return None
+    return context_digest, before_count, after_count, boundary_name
+
+
+def _gap_bounds(data: bytes, index: _TokenIndex, boundary: int) -> tuple[int, int]:
+    lower = index.source_ends[boundary - 1] if boundary else 0
+    upper = index.source_starts[boundary] if boundary < index.token_count else len(data)
+    return lower, upper
+
+
+def _all_candidates(
+    index: _TokenIndex, before_count: int, after_count: int, context_digest: str, *, newline: bool
+) -> list[int]:
+    """Every boundary whose window hashes to ``context_digest`` (up to two)."""
+
+    upper = index.token_count - after_count
+    boundaries = (
+        [b for b in index.newline_boundaries if before_count <= b <= upper]
+        if newline
+        else range(before_count, upper + 1)
+    )
+    found: list[int] = []
+    for boundary in boundaries:
+        if _seat_digest_from_index(index, boundary, before_count, after_count) == context_digest:
+            found.append(boundary)
+            if len(found) > 1:
+                break
+    return found
+
+
+def _resolved_seat(
+    data: bytes, index: _TokenIndex, anchor: Mapping[str, Any]
+) -> tuple[int, int] | None:
+    """Resolve one anchor exactly as the renderer would.
+
+    Returns its token boundary and byte offset, or ``None`` when the anchor is
+    malformed, missing, or ambiguous.
+    """
+
+    shape = _anchor_shape(anchor)
+    if shape is None:
+        return None
+    context_digest, before_count, after_count, boundary_name = shape
+    candidates = _all_candidates(
+        index, before_count, after_count, context_digest, newline=boundary_name is None
+    )
+    if len(candidates) != 1:
+        return None
+    boundary = candidates[0]
+    lower, upper = _gap_bounds(data, index, boundary)
+    if boundary_name == "start":
+        return (boundary, 0) if lower == 0 else None
+    if boundary_name == "end":
+        return (boundary, len(data)) if upper == len(data) else None
+    if boundary_name == "after_token":
+        return boundary, lower
+    if boundary_name == "before_token":
+        return boundary, upper
+    selected = [
+        offset
+        for offset in _newline_offsets(data, lower, upper)
+        if digest_bytes(_seat_lines(data, offset)[0]) == anchor.get("line_before")
+        and digest_bytes(_seat_lines(data, offset)[1]) == anchor.get("line_after")
+    ]
+    return (boundary, selected[0]) if len(selected) == 1 else None
+
+
+def _rewitness_identifier_anchor(
+    anchor: Mapping[str, Any],
+    data: bytes,
+    index: _TokenIndex,
+    edit: IdentifierEdit,
+    preimage_index: _TokenIndex,
+) -> tuple[dict[str, Any], int, int] | None:
+    """Carry a seat across an identifier-only edit at its token boundary.
+
+    Returns the updated anchor plus the seat's offset in the preimage and in
+    the edited bytes.  The seat must resolve exactly in the preimage, and the
+    fresh witnesses must resolve exactly, and uniquely, in the edited bytes.
+    """
+
+    shape = _anchor_shape(anchor)
+    if shape is None:
+        return None
+    _context, before_count, after_count, boundary_name = shape
+    old_seat = _resolved_seat(edit.before, preimage_index, anchor)
+    if old_seat is None:
+        return None
+    boundary, old_offset = old_seat
+    if not edit.consistent(boundary - before_count, boundary + after_count):
+        return None
+    lower, upper = _gap_bounds(data, index, boundary)
+    if boundary_name is None:
+        new_offset = map_identifier_seat(edit, old_offset)
+        if new_offset is None or not lower <= new_offset <= upper:
+            return None
+    else:
+        new_offset = {"start": 0, "end": len(data), "after_token": lower, "before_token": upper}[
+            boundary_name
+        ]
+    updated = dict(anchor)
+    updated["ctx"] = _seat_digest_from_index(index, boundary, before_count, after_count)
+    if boundary_name is None:
+        before_line, after_line = _seat_lines(data, new_offset)
+        updated["line_before"] = digest_bytes(before_line)
+        updated["line_after"] = digest_bytes(after_line)
+    if _resolved_seat(data, index, updated) != (boundary, new_offset):
+        return None
+    return updated, old_offset, new_offset
+
+
+def _restate_removed_pin(
+    operation: Mapping[str, Any],
+    data: bytes,
+    edit: IdentifierEdit,
+    seats: Mapping[str, tuple[int, int]],
+) -> dict[str, Any] | None:
+    """Restate a removed-range byte pin across an identifier-only edit."""
+
+    pin = operation.get("removed")
+    if not isinstance(pin, Mapping) or "from" not in seats or "to" not in seats:
+        return None
+    old_start, new_start = seats["from"]
+    old_end, new_end = seats["to"]
+    old_range = edit.before[old_start:old_end]
+    if pin.get("sha256") != digest_bytes(old_range) or pin.get("size") != len(old_range):
+        return None
+    if map_identifier_range(edit, old_start, old_end) != (new_start, new_end):
+        return None
+    new_range = data[new_start:new_end]
+    if new_range == old_range:
+        return None
+    updated = dict(pin)
+    updated["sha256"] = digest_bytes(new_range)
+    updated["size"] = len(new_range)
+    return updated
+
+
 def rewitness_operations(
     operations: list[Any], data: bytes, *, clean_preimage: bytes | None = None
 ) -> tuple[list[Any], list[tuple[str, str, str]]] | None:
@@ -359,6 +518,7 @@ def rewitness_operations(
 
     index = _build_token_index(data)
     preimage_index = _build_token_index(clean_preimage) if clean_preimage is not None else None
+    edit = identifier_edit(clean_preimage, data) if clean_preimage is not None else None
     changed = False
     changes: list[tuple[str, str, str]] = []
     updated_operations: list[Any] = []
@@ -368,11 +528,23 @@ def rewitness_operations(
             continue
         updated_operation = dict(operation)
         label = str(operation.get("id", position))
+        seats: dict[str, tuple[int, int]] = {}
         for key in _ANCHOR_KEYS:
             anchor = operation.get(key)
             if anchor is None:
                 continue
             updated = _rewitness_anchor(anchor, data, index, preimage_index)
+            if (
+                (updated is None or updated == anchor)
+                and edit is not None
+                and preimage_index is not None
+                and isinstance(anchor, Mapping)
+                and _resolved_seat(data, index, anchor) is None
+            ):
+                carried = _rewitness_identifier_anchor(anchor, data, index, edit, preimage_index)
+                if carried is not None:
+                    updated, old_offset, new_offset = carried
+                    seats[key] = (old_offset, new_offset)
             if updated is None or updated == anchor:
                 continue
             for field in ("ctx", "line_before", "line_after"):
@@ -382,6 +554,27 @@ def rewitness_operations(
                     )
             updated_operation[key] = updated
             changed = True
+        if edit is not None and preimage_index is not None:
+            for key in ("from", "to"):
+                anchor = operation.get(key)
+                if key in seats or not isinstance(anchor, Mapping):
+                    continue
+                old_seat = _resolved_seat(edit.before, preimage_index, anchor)
+                new_seat = _resolved_seat(data, index, updated_operation[key])
+                if old_seat is not None and new_seat is not None:
+                    seats[key] = (old_seat[1], new_seat[1])
+            pin = _restate_removed_pin(operation, data, edit, seats)
+            if pin is not None:
+                for field in ("sha256", "size"):
+                    changes.append(
+                        (
+                            f"{label} removed.{field}",
+                            str(operation["removed"].get(field)),
+                            str(pin[field]),
+                        )
+                    )
+                updated_operation["removed"] = pin
+                changed = True
         updated_operations.append(updated_operation)
     if not changed:
         return None

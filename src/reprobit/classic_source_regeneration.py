@@ -174,17 +174,11 @@ def _rewitness_rendering_operations(
 
     from reprobit.classic.anchor_rewitness import rewitness_operations
 
-    clean_preimage = None
-    if any(
-        isinstance(operation, Mapping)
-        and any(
-            isinstance(operation.get(key), Mapping)
-            and operation[key].get("at") in {"before_token", "after_token"}
-            for key in ("anchor", "from", "to")
-        )
-        for operation in operations
-    ) and isinstance(expected_clean, str):
-        clean_preimage = context.reader.read_clean_preimage(path, expected_sha256=expected_clean)
+    clean_preimage = (
+        context.reader.read_clean_preimage(path, expected_sha256=expected_clean)
+        if isinstance(expected_clean, str)
+        else None
+    )
     return rewitness_operations(operations, clean, clean_preimage=clean_preimage)
 
 

@@ -331,3 +331,102 @@ def test_token_seat_counts_one_sided_duplicates_at_edited_source_edges(
 ) -> None:
     ops = _token_seat(boundary)
     assert rewitness_operations(ops, edited, clean_preimage=_ORIGINAL) is None
+
+
+def _newline_anchor(
+    source: bytes, offset: int, before: int = 3, after: int = 3
+) -> dict[str, object]:
+    from bisect import bisect_left
+
+    from reprobit.classic.overlay_tokens import (
+        _build_token_index,
+        _seat_digest_from_index,
+        _seat_lines,
+    )
+
+    index = _build_token_index(source)
+    boundary = bisect_left(index.source_starts, offset)
+    line_before, line_after = _seat_lines(source, offset)
+    return {
+        "ctx": _seat_digest_from_index(index, boundary, before, after),
+        "b": before,
+        "a": after,
+        "line_before": digest_bytes(line_before),
+        "line_after": digest_bytes(line_after),
+    }
+
+
+_RENAME_BEFORE = b"int FUN_1(int p_unk0x08);\nint omega;\n"
+_RENAME_AFTER = b"int Compute(int p_count);\nint omega;\n"
+
+
+def test_identifier_respelling_keeps_a_seat_at_its_token_boundary() -> None:
+    ops: list[dict[str, object]] = [
+        {
+            "op": "insert",
+            "anchor": _newline_anchor(_RENAME_BEFORE, _RENAME_BEFORE.index(b"int omega")),
+            "gen": {"k": "fwd", "id": "Spare"},
+        }
+    ]
+    assert b"class Spare;" in _render(_RENAME_BEFORE, ops)
+    with pytest.raises(SourceEditError):
+        _render(_RENAME_AFTER, ops)
+    assert rewitness_operations(ops, _RENAME_AFTER) is None
+
+    rescued = rewitness_operations(ops, _RENAME_AFTER, clean_preimage=_RENAME_BEFORE)
+    assert rescued is not None
+    updated_ops, changes = rescued
+    assert {location for location, _, _ in changes} == {
+        "0 anchor.ctx",
+        "0 anchor.line_before",
+    }
+    rendered = _render(_RENAME_AFTER, updated_ops)
+    assert rendered.index(b"int Compute") < rendered.index(b"class Spare;")
+    assert rendered.index(b"class Spare;") < rendered.index(b"int omega;")
+
+
+def test_identifier_respelling_restates_a_removed_range_pin() -> None:
+    before = b"int alpha;\nint FUN_1() { return m_unk0x08; }\nint omega;\n"
+    after = b"int alpha;\nint Compute() { return m_count; }\nint omega;\n"
+    start = before.index(b"int FUN_1")
+    end = before.index(b"int omega")
+    ops: list[dict[str, object]] = [
+        {
+            "op": "replace",
+            "from": _newline_anchor(before, start),
+            "to": _newline_anchor(before, end),
+            "removed": {"sha256": digest_bytes(before[start:end]), "size": end - start},
+            "gen": {"k": "lines", "n": 1, "nl": False},
+        }
+    ]
+    expected = _render(before, ops)
+    with pytest.raises(SourceEditError):
+        _render(after, ops)
+
+    rescued = rewitness_operations(ops, after, clean_preimage=before)
+    assert rescued is not None
+    updated_ops, changes = rescued
+    locations = {location for location, _, _ in changes}
+    assert {"0 removed.sha256", "0 removed.size", "0 from.ctx", "0 to.ctx"} <= locations
+    new_start = after.index(b"int Compute")
+    new_end = after.index(b"int omega")
+    assert updated_ops[0]["removed"] == {
+        "sha256": digest_bytes(after[new_start:new_end]),
+        "size": new_end - new_start,
+    }
+    assert _render(after, updated_ops) == expected
+
+
+def test_identifier_respelling_never_rescues_a_partial_rename_in_the_window() -> None:
+    before = b"int a;\nint a2 = a;\n"
+    after = b"int b;\nint a2 = a;\n"
+    ops: list[dict[str, object]] = [
+        {
+            "op": "insert",
+            "anchor": _newline_anchor(before, before.index(b"int a2"), after=5),
+            "gen": {"k": "fwd", "id": "Spare"},
+        }
+    ]
+    # The window still spells ``a`` after the edit, so it witnessed a partial
+    # rename; the seat is left for an explicit review.
+    assert rewitness_operations(ops, after, clean_preimage=before) is None
