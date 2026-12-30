@@ -38,6 +38,10 @@ class WindowsLineagePlanner(Protocol):
 
 _CREATE_NEW_PROCESS_GROUP = 0x00000200
 _CREATE_SUSPENDED = 0x00000004
+_CREATE_NO_WINDOW = 0x08000000
+# Pass as ``creationflags`` so a console child never opens a visible window when
+# ReproBit itself has no console. POSIX accepts only zero.
+NO_WINDOW_CREATION_FLAGS = _CREATE_NO_WINDOW if os.name == "nt" else 0
 _WINDOWS_LINEAGE_PLAN_LIMIT = 16 * 1024 * 1024
 
 
@@ -753,7 +757,9 @@ class ProcessSupervisor:
                         stdout=output_stream,
                         stderr=subprocess.STDOUT,
                         stdin=subprocess.DEVNULL,
-                        creationflags=_CREATE_SUSPENDED | _CREATE_NEW_PROCESS_GROUP,
+                        creationflags=(
+                            _CREATE_SUSPENDED | _CREATE_NEW_PROCESS_GROUP | _CREATE_NO_WINDOW
+                        ),
                     )
                 else:
                     plan_stream = tempfile.TemporaryFile(mode="w+b")  # noqa: SIM115
@@ -768,7 +774,9 @@ class ProcessSupervisor:
                         stdout=output_stream,
                         stderr=subprocess.STDOUT,
                         stdin=plan_stream,
-                        creationflags=_CREATE_SUSPENDED | _CREATE_NEW_PROCESS_GROUP,
+                        creationflags=(
+                            _CREATE_SUSPENDED | _CREATE_NEW_PROCESS_GROUP | _CREATE_NO_WINDOW
+                        ),
                     )
             if job is not None:
                 _admit_suspended_windows_child(job, process)

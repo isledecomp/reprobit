@@ -47,7 +47,9 @@ _CREATE_NEW_PROCESS_GROUP = 0x00000200
 _CREATE_SUSPENDED = 0x00000004
 _CREATE_UNICODE_ENVIRONMENT = 0x00000400
 _LOGON_NETCREDENTIALS_ONLY = 0x00000002
+_STARTF_USESHOWWINDOW = 0x00000001
 _STARTF_USESTDHANDLES = 0x00000100
+_SW_HIDE = 0
 _TOKEN_QUERY = 0x0008
 _TOKEN_STATISTICS = 10
 _SYSTEM_AUTHENTICATION_ID = (0x000003E7, 0)
@@ -696,7 +698,10 @@ def _run_logon_broker() -> int:
     environment_buffer = (ctypes.c_wchar * len(environment))(*environment)
     startup = StartupInfo()
     startup.cb = ctypes.sizeof(startup)
-    startup.dwFlags = _STARTF_USESTDHANDLES
+    # CreateProcessWithLogonW always gives the child a new console. Hide it; the
+    # producer tree inherits that hidden console instead of opening its own.
+    startup.dwFlags = _STARTF_USESTDHANDLES | _STARTF_USESHOWWINDOW
+    startup.wShowWindow = _SW_HIDE
 
     api = _LineageApi()
     parent_authentication_id = api.process_authentication_id(_CURRENT_PROCESS)

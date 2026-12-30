@@ -29,6 +29,7 @@ from reprobit.classic.identifier_renames import (
     retired_identifier_renames,
 )
 from reprobit.classic_source_regeneration import derive_classic_source_regeneration
+from reprobit.process import NO_WINDOW_CREATION_FLAGS
 from reprobit.project_loader import load_project
 from reprobit.schema import (
     BuildPlanDocument,
@@ -109,6 +110,7 @@ class ProjectSourceReader:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
+                creationflags=NO_WINDOW_CREATION_FLAGS,
             )
         except OSError:
             return None

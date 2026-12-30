@@ -18,6 +18,7 @@ from pathlib import Path
 
 from reprobit.assets import runtime_asset_directory
 from reprobit.model import Digest
+from reprobit.process import NO_WINDOW_CREATION_FLAGS
 from reprobit.toolchains import MSVC_42, portable_tree_receipt, profile
 
 _PROFILE = profile(MSVC_42)
@@ -200,6 +201,7 @@ def _run_git(repository: Path, *arguments: str) -> None:
         ("git", "-C", str(repository), *arguments),
         check=False,
         stdin=subprocess.DEVNULL,
+        creationflags=NO_WINDOW_CREATION_FLAGS,
     )
     if result.returncode != 0:
         raise ProvisionError(f"git command failed with exit {result.returncode}: {arguments!r}")
@@ -219,6 +221,7 @@ def _checkout(repository: Path, url: str, revision: str, sparse_paths: tuple[str
         check=True,
         capture_output=True,
         text=True,
+        creationflags=NO_WINDOW_CREATION_FLAGS,
     ).stdout.strip()
     if received != revision:
         raise ProvisionError(f"checkout revision differs: expected {revision}, received {received}")
