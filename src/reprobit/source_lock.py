@@ -11,6 +11,7 @@ from hashlib import sha256
 from pathlib import Path, PurePosixPath
 
 from reprobit.model import Digest
+from reprobit.process import NO_WINDOW_CREATION_FLAGS
 from reprobit.schema import ProjectSpec, SourceManifestDocument, SourceManifestEntry
 
 
@@ -124,6 +125,7 @@ def git_tracked_paths(root: Path) -> tuple[str, ...]:
             ("git", "-C", os.fspath(root), "ls-files", "-z", "--cached", "--recurse-submodules"),
             check=True,
             capture_output=True,
+            creationflags=NO_WINDOW_CREATION_FLAGS,
         )
     except (OSError, subprocess.CalledProcessError) as exc:
         raise SourceLockError(f"cannot enumerate tracked project inputs: {exc}") from exc
@@ -162,6 +164,7 @@ def is_git_worktree(root: Path) -> bool:
             ("git", "-C", os.fspath(root), "rev-parse", "--is-inside-work-tree"),
             check=False,
             capture_output=True,
+            creationflags=NO_WINDOW_CREATION_FLAGS,
         )
     except OSError:
         return False
