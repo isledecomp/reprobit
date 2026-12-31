@@ -3,13 +3,31 @@ from __future__ import annotations
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
+from unittest.mock import Mock
 
 import pytest
 
 from reprobit.classic_incremental_context import (
     ClassicIncrementalError,
+    ClassicIncrementalPlan,
     PhysicalInputCensus,
+    recursive_sampled_paths,
 )
+
+
+def test_repeated_headers_are_looked_up_once(tmp_path: Path) -> None:
+    header = tmp_path / "header.h"
+    census = Mock()
+    census.known_path.return_value = header
+    plan = cast(
+        ClassicIncrementalPlan,
+        SimpleNamespace(census=census, physical_by_logical={"s:\\header.h": header}),
+    )
+
+    assert recursive_sampled_paths(plan, ["S:\\header.h"] * 3) == (header,)
+    census.known_path.assert_called_once_with(header)
 
 
 def test_known_path_returns_exact_sample_without_resolving_again(

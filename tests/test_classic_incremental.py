@@ -2999,10 +2999,16 @@ def test_runtime_factory_binds_all_legacy_oracles_before_donor_use(
 
     lifecycle = LifecycleExecutor()
     prepared = _FakePrepared(lifecycle)
+    render_session = object()
+
+    def prepare(*_args: object, **kwargs: object) -> _FakePrepared:
+        assert kwargs["overlay_render_session"] is render_session
+        return prepared
+
     monkeypatch.setattr(
         incremental_context,
         "prepare_classic_producer_graph_run",
-        lambda *_args, **_kwargs: prepared,
+        prepare,
     )
 
     import reprobit.oracle_pe32 as legacy
@@ -3032,6 +3038,7 @@ def test_runtime_factory_binds_all_legacy_oracles_before_donor_use(
         link_timeout=1.0,
         cleanup_timeout=1.0,
         measured_receipt_repair=None,
+        overlay_render_session=render_session,
         staging_root=tmp_path / "staging",
         oracle_paths=MappingProxyType(oracle_paths),
         oracle_snapshots=MappingProxyType(oracle_snapshots),

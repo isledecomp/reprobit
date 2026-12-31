@@ -24,6 +24,7 @@ from reprobit.classic.overlay_document import (
     render_classic_overlay,
     render_classic_overlay_leaf_subset,
 )
+from reprobit.classic.overlay_tokens import ClassicOverlayRenderSession
 from reprobit.classic.overlay_types import ClassicOverlayOutputReceipt
 from reprobit.classic.semantic_contracts import (
     CleanSourceInput,
@@ -511,6 +512,7 @@ def _render_declaration_counterfactuals(
     render_contexts: Mapping[str, _RenderContext],
     selected_leaves: frozenset[_LeafKey],
     generated_tu_folded: set[str],
+    overlay_render_session: ClassicOverlayRenderSession | None,
 ) -> tuple[dict[str, bytes], dict[str, tuple[tuple[str, int], ...]]]:
     """Render the exact closed declaration leaf subset for every overlay."""
 
@@ -528,6 +530,7 @@ def _render_declaration_counterfactuals(
                 document,
                 context_clean_inputs,
                 selected_keys,
+                session=overlay_render_session,
             )
         except ValueError as exc:
             raise ClassicSemanticError(
@@ -673,6 +676,7 @@ def _validate_project_overlay_sources(
         tuple[dict[str, dict[str, object]], frozenset[str], frozenset[str]],
     ],
     secondary_reader_payloads: Mapping[str, bytes] | None,
+    overlay_render_session: ClassicOverlayRenderSession | None = None,
 ) -> _OverlaySourceValidation:
     """Prove project-agnostic source theorems selected by the closed grammar."""
 
@@ -694,6 +698,7 @@ def _validate_project_overlay_sources(
         payload for path, payload in effective_sources.items() if path not in generated_tu_folded
     )
     preprocessor_mutations = _preprocessor_mutations(clean_sources)
+    macro_names = {name for _action, name in preprocessor_mutations}
     introduced: set[str] = set()
     declaration_origin_identifiers: set[str] = set()
     exclusive_declaration_identifiers: set[str] = set()
@@ -771,7 +776,9 @@ def _validate_project_overlay_sources(
             path: payload for path, payload in clean_inputs.items() if isinstance(payload, bytes)
         }
         try:
-            rendered = render_classic_overlay(document, render_clean_inputs)
+            rendered = render_classic_overlay(
+                document, render_clean_inputs, session=overlay_render_session
+            )
         except ValueError as exc:
             raise ClassicSemanticError(
                 f"overlay {overlay.id!r} cannot be re-rendered from clean authority: {exc}"
@@ -879,7 +886,7 @@ def _validate_project_overlay_sources(
                             declaration_targets=declaration_targets,
                             token_census=token_census,
                             effective_token_census=effective_token_census,
-                            preprocessor_mutations=preprocessor_mutations,
+                            macro_names=macro_names,
                             introduced=introduced,
                             exclusive_declaration_identifiers=(exclusive_declaration_identifiers),
                             helper_identifiers=helper_identifiers,
@@ -1106,6 +1113,7 @@ def _validate_project_overlay_sources(
         render_contexts=render_contexts,
         selected_leaves=leaf_closure.selected_leaves,
         generated_tu_folded=generated_tu_folded,
+        overlay_render_session=overlay_render_session,
     )
     strict_paths = {
         leaf_paths[key].casefold()
@@ -1187,6 +1195,7 @@ def _derive_project_overlay_compiler_epoch(
     clean_source_inputs: Sequence[CleanSourceInput],
     *,
     secondary_reader_payloads: Mapping[str, bytes] | None = None,
+    overlay_render_session: ClassicOverlayRenderSession | None = None,
 ) -> tuple[
     ProjectOverlayCompilerEpochPlan,
     _OverlaySourceValidation | None,
@@ -1318,6 +1327,7 @@ def _derive_project_overlay_compiler_epoch(
             if _toolchain_include_roots(bundle) and not secondary_reader_payloads
             else (secondary_reader_payloads or {})
         ),
+        overlay_render_session=overlay_render_session,
     )
     generated_tus = frozenset(
         path
@@ -1334,6 +1344,7 @@ def plan_project_overlay_compiler_epochs(
     clean_source_inputs: Sequence[CleanSourceInput],
     *,
     secondary_reader_payloads: Mapping[str, bytes] | None = None,
+    overlay_render_session: ClassicOverlayRenderSession | None = None,
 ) -> ProjectOverlayCompilerEpochPlan:
     """Derive the declaration counterfactual and its exact sparse audit set.
 
@@ -1349,6 +1360,7 @@ def plan_project_overlay_compiler_epochs(
         source_pairs,
         clean_source_inputs,
         secondary_reader_payloads=secondary_reader_payloads,
+        overlay_render_session=overlay_render_session,
     )
     return plan
 

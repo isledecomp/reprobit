@@ -298,6 +298,7 @@ def inspect_source_authority(
                 bundle,
                 clean_sources=clean_sources,
                 effective_sources=effective,
+                overlay_render_session=render_session,
             )
         except (ClassicProjectError, ValueError) as exc:
             raise SourceAuthorityError(
