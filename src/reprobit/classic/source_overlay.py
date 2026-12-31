@@ -46,6 +46,7 @@ from reprobit.classic.source_overlay_claims import (
     _require_declaration_seat,
     _reserved_cpp_identifier,
     _sparse_source_reader_fallbacks,
+    _token_counts,
     _token_texts,
     _validate_declaration_leaf,
     _validate_function_leaf,
@@ -382,8 +383,8 @@ def _compiler_semantic_sources(
 def _token_census(payloads: Iterable[bytes]) -> dict[str, int]:
     census: dict[str, int] = defaultdict(int)
     for payload in payloads:
-        for token in _token_texts(payload):
-            census[token] += 1
+        for token, count in _token_counts(payload).items():
+            census[token] += count
     return census
 
 

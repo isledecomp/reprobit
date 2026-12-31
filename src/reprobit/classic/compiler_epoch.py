@@ -53,10 +53,10 @@ from reprobit.classic.source_overlay import (
 from reprobit.classic.source_overlay_claims import (
     _ORDERED_ARCHIVE_SEED_HELPER,
     _ORDERED_ARCHIVE_SEED_POLICY,
-    _payload_preprocessor_mutations,
+    _macro_mutations,
     _relative,
     _require_no_compiler_macro_capture,
-    _token_texts,
+    _token_counts,
 )
 from reprobit.model import Digest
 from reprobit.producer_graph import (
@@ -655,7 +655,6 @@ class _ValidatedCompilerNamespace:
 def _namespace_preprocessor_mutations(
     members: Sequence[CompilerSourceRead],
     *,
-    cache: dict[tuple[Digest, int], frozenset[tuple[str, str]]],
     sensitive_identifiers: frozenset[str],
 ) -> tuple[frozenset[tuple[str, str]], frozenset[tuple[str, str, str]]]:
     """Census all mutations and retain origins only for sensitive names."""
@@ -663,11 +662,7 @@ def _namespace_preprocessor_mutations(
     result: set[tuple[str, str]] = set()
     sensitive_origins: set[tuple[str, str, str]] = set()
     for member in members:
-        mutations = _payload_preprocessor_mutations(
-            (member.payload,),
-            prevalidated_digests=(member.digest,),
-            cache=cache,
-        )
+        mutations = _macro_mutations(member.payload, member.digest)
         result.update(mutations)
         sensitive_origins.update(
             (member.reference, action, identifier)
@@ -704,7 +699,6 @@ def _namespace_global_declaration_origins(
     *,
     bundle: ProjectBundle,
     identifiers: frozenset[str],
-    cache: dict[tuple[Digest, int], frozenset[str]],
 ) -> frozenset[tuple[str, str]]:
     """Find generated entity spellings in every locked compiler include tree."""
 
@@ -718,14 +712,10 @@ def _namespace_global_declaration_origins(
         relative = member.reference.removeprefix("toolchain/").casefold()
         if not any(relative.startswith(root + "/") for root in folded_roots):
             continue
-        key = (member.digest, member.size)
-        hits = cache.get(key)
-        if hits is None:
-            hits = frozenset(
-                token for token in _token_texts(member.payload) if token in identifiers
-            )
-            cache[key] = hits
-        origins.update((member.reference, identifier) for identifier in hits)
+        names = _token_counts(member.payload, member.digest)
+        origins.update(
+            (member.reference, identifier) for identifier in identifiers if identifier in names
+        )
     return frozenset(origins)
 
 
@@ -837,8 +827,6 @@ def _validate_compiler_namespaces(
     referenced_ids: frozenset[str],
     sensitive_identifiers: frozenset[str],
     global_declaration_identifiers: frozenset[str] = frozenset(),
-    preprocessor_cache: dict[tuple[Digest, int], frozenset[tuple[str, str]]] | None = None,
-    identifier_cache: dict[tuple[Digest, int], frozenset[str]] | None = None,
 ) -> dict[str, _ValidatedCompilerNamespace]:
     indexed = _unique(evidences, lambda item: item.namespace_id, "compiler namespace")
     expected_ids = {item.casefold() for item in referenced_ids}
@@ -849,8 +837,6 @@ def _validate_compiler_namespaces(
             f"shared compiler namespace universe differs; missing={missing}, extra={extra}"
         )
     result: dict[str, _ValidatedCompilerNamespace] = {}
-    mutation_cache = {} if preprocessor_cache is None else preprocessor_cache
-    declaration_cache = {} if identifier_cache is None else identifier_cache
     for folded, raw in indexed.items():
         if (
             not isinstance(raw, CompilerNamespaceEvidence)
@@ -870,14 +856,12 @@ def _validate_compiler_namespaces(
         )
         macro_mutations, sensitive_macro_mutation_origins = _namespace_preprocessor_mutations(
             raw.members,
-            cache=mutation_cache,
             sensitive_identifiers=sensitive_identifiers,
         )
         global_declaration_origins = _namespace_global_declaration_origins(
             raw.members,
             bundle=bundle,
             identifiers=global_declaration_identifiers,
-            cache=declaration_cache,
         )
         if global_declaration_origins:
             raise ClassicSemanticError(

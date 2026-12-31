@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import sys
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
@@ -17,7 +19,11 @@ from reprobit.classic.overlay_declarations import (
 from reprobit.classic.overlay_types import ClassicOverlayOperationReceipt
 from reprobit.classic.semantic_contracts import CleanSourceInput
 from reprobit.classic.semantic_errors import ClassicSemanticError
-from reprobit.classic.source_proofs import iter_source_overlay_tokens, source_overlay_tokens
+from reprobit.classic.source_proofs import (
+    cache_by_digest,
+    iter_source_overlay_tokens,
+    source_overlay_tokens,
+)
 from reprobit.model import Digest
 from reprobit.producer_graph import ProducerGraphDocument, ProducerNode, ProducerRole
 from reprobit.schema import ClassicRecipeIntervention
@@ -189,6 +195,15 @@ def _token_texts(payload: bytes) -> tuple[str, ...]:
     return tuple(token for token, _start, _end in source_overlay_tokens(payload))
 
 
+@cache_by_digest
+def _token_counts(payload: bytes) -> Mapping[str, int]:
+    """Return how often each token occurs in one file."""
+
+    counts = Counter(token for token, _start, _end in iter_source_overlay_tokens(payload))
+    # Names repeat across files, so each spelling is stored once.
+    return {sys.intern(token): count for token, count in counts.items()}
+
+
 def _matching_token_index(
     tokens: Sequence[tuple[str, int, int]], start: int, opening: str, closing: str
 ) -> int | None:
@@ -273,6 +288,8 @@ def _typedef_underlyings(
 ) -> set[tuple[str, ...]]:
     results: set[tuple[str, ...]] = set()
     for source in clean_sources.values():
+        if alias not in _token_counts(source.payload):
+            continue
         tokens = source_overlay_tokens(source.payload)
         for index, (token, _start, _end) in enumerate(tokens):
             if token != alias:
@@ -692,6 +709,7 @@ def _translation_phase_preprocessor_payload(payload: bytes) -> bytes:
     return normalized.replace(b"%:", b"#")
 
 
+@cache_by_digest
 def _preprocessor_include_operands(payload: bytes) -> tuple[str | None, ...]:
     """Return literal include operands; ``None`` denotes a dynamic include."""
 
@@ -865,67 +883,40 @@ def _sparse_source_reader_fallbacks(
     return tuple(sorted(fallback_reasons, key=str.casefold))
 
 
-def _payload_preprocessor_mutations(
-    payloads: Iterable[bytes],
-    *,
-    prevalidated_digests: Iterable[Digest] | None = None,
-    cache: dict[tuple[Digest, int], frozenset[tuple[str, str]]] | None = None,
-) -> frozenset[tuple[str, str]]:
+@cache_by_digest
+def _macro_mutations(payload: bytes) -> frozenset[tuple[str, str]]:
+    """Return every ``(define|undef, name)`` directive in one file."""
+
+    mutations: set[tuple[str, str]] = set()
+    # Both byte patterns are necessary for the existing Latin-1 lexer to
+    # produce the significant-token window ``# (define|undef) ID``.  This
+    # filter may deliberately admit comments, strings, and high-byte word
+    # continuations as false positives; every candidate still goes through
+    # the exact lexer below.  It therefore avoids pointless binary-archive
+    # tokenization without narrowing the conservative namespace theorem.
+    normalized = _translation_phase_preprocessor_payload(payload)
+    if b"#" in normalized and _PREPROCESSOR_DIRECTIVE_CANDIDATE.search(normalized):
+        previous: str | None = None
+        directive: str | None = None
+        for token, _start, _end in iter_source_overlay_tokens(normalized):
+            if previous == "#" and token in {"define", "undef"}:
+                directive = token
+            elif directive is not None:
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", token):
+                    mutations.add((directive, token))
+                directive = None
+            else:
+                directive = None
+            previous = token
+    return frozenset(mutations)
+
+
+def _payload_preprocessor_mutations(payloads: Iterable[bytes]) -> frozenset[tuple[str, str]]:
     result: set[tuple[str, str]] = set()
-    digest_iterator = iter(prevalidated_digests) if prevalidated_digests is not None else None
     for payload in payloads:
         if type(payload) is not bytes:
             raise ClassicSemanticError("preprocessor census input is not immutable bytes")
-        digest: Digest | None = None
-        if digest_iterator is not None:
-            try:
-                digest = next(digest_iterator)
-            except StopIteration as exc:
-                raise ClassicSemanticError(
-                    "preprocessor census has fewer prevalidated digests than payloads"
-                ) from exc
-            if not isinstance(digest, Digest):
-                raise ClassicSemanticError("preprocessor census digest is malformed")
-        elif cache is not None:
-            digest = Digest.from_bytes(payload)
-        cache_key = (digest, len(payload)) if digest is not None else None
-        if cache is not None and cache_key is not None and cache_key in cache:
-            result.update(cache[cache_key])
-            continue
-        mutations: set[tuple[str, str]] = set()
-        # Both byte patterns are necessary for the existing Latin-1 lexer to
-        # produce the significant-token window ``# (define|undef) ID``.  This
-        # filter may deliberately admit comments, strings, and high-byte word
-        # continuations as false positives; every candidate still goes through
-        # the exact lexer below.  It therefore avoids pointless binary-archive
-        # tokenization without narrowing the conservative namespace theorem.
-        normalized = _translation_phase_preprocessor_payload(payload)
-        if b"#" in normalized and _PREPROCESSOR_DIRECTIVE_CANDIDATE.search(normalized):
-            previous: str | None = None
-            directive: str | None = None
-            for token, _start, _end in iter_source_overlay_tokens(normalized):
-                if previous == "#" and token in {"define", "undef"}:
-                    directive = token
-                elif directive is not None:
-                    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", token):
-                        mutations.add((directive, token))
-                    directive = None
-                else:
-                    directive = None
-                previous = token
-        frozen = frozenset(mutations)
-        if cache is not None and cache_key is not None:
-            cache[cache_key] = frozen
-        result.update(frozen)
-    if digest_iterator is not None:
-        try:
-            next(digest_iterator)
-        except StopIteration:
-            pass
-        else:
-            raise ClassicSemanticError(
-                "preprocessor census has more prevalidated digests than payloads"
-            )
+        result.update(_macro_mutations(payload))
     return frozenset(result)
 
 

@@ -1099,8 +1099,6 @@ def probe_project_overlay_repair(
     winner: list[ClassicProjectOverlayRepair] = []
     compiled_candidates = 0
     search_truncated = False
-    preprocessor_cache: dict[tuple[Digest, int], frozenset[tuple[str, str]]] = {}
-    identifier_caches: dict[frozenset[str], dict[tuple[Digest, int], frozenset[str]]] = {}
 
     def validate_epoch_pair(
         first: ClassicCompilerSourceEpochOutput,
@@ -1111,17 +1109,12 @@ def probe_project_overlay_repair(
     ) -> tuple[tuple[str, str] | None, dict[str, _ProjectCompilerEpochPair]]:
         effective_source_view = {**full_clean_sources, **effective_outputs}
         counterfactual_source_view = {**full_clean_sources, **counterfactual_outputs}
-        identifier_cache = identifier_caches.setdefault(
-            validation.global_declaration_identifiers, {}
-        )
         namespaces = _validate_compiler_namespaces(
             bundle=bundle,
             evidences=(first.namespace, second.namespace),
             referenced_ids=frozenset({first.namespace.namespace_id, second.namespace.namespace_id}),
             sensitive_identifiers=validation.macro_sensitive_identifiers,
             global_declaration_identifiers=validation.global_declaration_identifiers,
-            preprocessor_cache=preprocessor_cache,
-            identifier_cache=identifier_cache,
         )
         _require_namespace_source_authority(
             namespaces[first.namespace.namespace_id.casefold()],

@@ -1,14 +1,36 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
-from typing import Any, Protocol, cast
+from collections.abc import Callable, Iterator
+from functools import wraps
+from typing import Any, Protocol, TypeVar, cast
 
 from reprobit.binary import require
+from reprobit.model import Digest
 
 from .foundation import SOURCE_OVERLAY_TOKEN_RE, sha256_bytes
 
 """Classic compiler algorithms: source proofs."""
+
+
+_Result = TypeVar("_Result")
+
+
+def cache_by_digest(compute: Callable[[bytes], _Result]) -> Callable[..., _Result]:
+    """Remember a function's result for each distinct file, but not the file.
+
+    A caller that already checked the file's digest can pass it as well.
+    """
+    known: dict[str, _Result] = {}
+
+    @wraps(compute)
+    def lookup(payload: bytes, digest: Digest | None = None) -> _Result:
+        key = sha256_bytes(payload) if digest is None else digest.value
+        if key not in known:
+            known[key] = compute(payload)
+        return known[key]
+
+    return lookup
 
 
 class _SourceOverlayTokenSession(Protocol):

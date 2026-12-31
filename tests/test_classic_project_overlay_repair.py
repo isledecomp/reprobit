@@ -1027,7 +1027,7 @@ def test_project_overlay_probe_coordinates_header_owners_and_proof_gates(
     epoch_nodes: list[tuple[str, ...]] = []
     prepared_descriptions: list[str] = []
     pair_orientations: list[tuple[bytes, bytes]] = []
-    namespace_cache_calls: list[tuple[frozenset[str], frozenset[str], int, int]] = []
+    namespace_calls: list[tuple[frozenset[str], frozenset[str]]] = []
     pair_mode = {
         "link_state": False,
         "eligible": True,
@@ -1242,12 +1242,10 @@ def test_project_overlay_probe_coordinates_header_owners_and_proof_gates(
         )
 
     def validate_namespaces(**kwargs: object) -> dict[str, object]:
-        namespace_cache_calls.append(
+        namespace_calls.append(
             (
                 cast(frozenset[str], kwargs["sensitive_identifiers"]),
                 cast(frozenset[str], kwargs["global_declaration_identifiers"]),
-                id(kwargs["preprocessor_cache"]),
-                id(kwargs["identifier_cache"]),
             )
         )
         return {
@@ -1327,12 +1325,7 @@ def test_project_overlay_probe_coordinates_header_owners_and_proof_gates(
     assert pair_orientations
     assert all(b".counterfactual:" in item[0] for item in pair_orientations)
     assert all(b".effective:" in item[1] for item in pair_orientations)
-    cache_ids_by_key: dict[tuple[frozenset[str], frozenset[str]], set[tuple[int, int]]] = {}
-    for sensitive, declarations, preprocessor_id, identifier_id in namespace_cache_calls:
-        cache_ids_by_key.setdefault((sensitive, declarations), set()).add(
-            (preprocessor_id, identifier_id)
-        )
-    assert set(cache_ids_by_key) == {
+    assert set(namespace_calls) == {
         (frozenset(), frozenset()),
         (
             frozenset({"macro:first-valid"}),
@@ -1343,24 +1336,6 @@ def test_project_overlay_probe_coordinates_header_owners_and_proof_gates(
             frozenset({"declaration:later-valid"}),
         ),
     }
-    assert all(len(cache_ids) == 1 for cache_ids in cache_ids_by_key.values())
-    assert (
-        len(
-            {
-                preprocessor_id
-                for cache_ids in cache_ids_by_key.values()
-                for preprocessor_id, _identifier_id in cache_ids
-            }
-        )
-        == 1
-    )
-    identifier_ids_by_declarations: dict[frozenset[str], set[int]] = {}
-    for _sensitive, declarations, _preprocessor_id, identifier_id in namespace_cache_calls:
-        identifier_ids_by_declarations.setdefault(declarations, set()).add(identifier_id)
-    assert all(len(cache_ids) == 1 for cache_ids in identifier_ids_by_declarations.values())
-    assert (
-        len({next(iter(cache_ids)) for cache_ids in identifier_ids_by_declarations.values()}) == 3
-    )
     assert epoch_ids == [
         "baseline.effective",
         "baseline.counterfactual",
