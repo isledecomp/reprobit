@@ -487,6 +487,7 @@ def prepare_classic_producer_graph_run(
             if overlay_interventions
             else {}
         ),
+        overlay_render_session=overlay_render_session,
     )
     effective_sources = {
         entry.path: (effective_root / entry.path).read_bytes()
@@ -497,6 +498,7 @@ def prepare_classic_producer_graph_run(
         bundle,
         clean_sources=clean_sources,
         effective_sources=effective_sources,
+        overlay_render_session=overlay_render_session,
     )
     compile_records = _graph_compile_records(
         bundle,

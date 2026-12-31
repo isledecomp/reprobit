@@ -66,6 +66,7 @@ from reprobit.schema import (
 from reprobit.strict_json import canonical_json
 
 if TYPE_CHECKING:
+    from reprobit.classic.overlay_tokens import ClassicOverlayRenderSession
     from reprobit.oracle_pe32 import PE32VirtualAddressReader
 
 
@@ -619,6 +620,7 @@ def prepare_classic_units(
     *,
     clean_sources: Mapping[str, bytes],
     effective_sources: Mapping[str, bytes],
+    overlay_render_session: ClassicOverlayRenderSession | None = None,
 ) -> tuple[ClassicPreparedUnit, ...]:
     """Close every TU shard and render all private donor compile requests."""
 
@@ -715,6 +717,7 @@ def prepare_classic_units(
                     canonical_overlay_operations=operation_replay
                     if _parameters(donor).get("canonical_overlay_replay") is not None
                     else None,
+                    overlay_render_session=overlay_render_session,
                 )
                 validate_donor_source_semantics(
                     donor,

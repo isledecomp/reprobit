@@ -12,6 +12,7 @@ from typing import cast
 
 from reprobit.backends import ExecutionBackend
 from reprobit.cache import CacheLease
+from reprobit.classic.overlay_tokens import ClassicOverlayRenderSession
 from reprobit.classic_cache import (
     CompilerDependencyHint,
     DonorTransformDependencyHint,
@@ -306,6 +307,7 @@ class ClassicIncrementalPlan:
     cleanup_timeout: float
     progress: IncrementalProgress | None
     measured_receipt_repair: ClassicMeasuredReceiptRepair | None
+    overlay_render_session: ClassicOverlayRenderSession | None
     census: PhysicalInputCensus
     staging_root: Path
     graph_digest: str
@@ -545,7 +547,8 @@ def recursive_sampled_paths(
     logical_paths: Sequence[str],
 ) -> tuple[Path, ...]:
     paths: set[Path] = set()
-    for logical_path in logical_paths:
+    # A read trace names a header again each time it is included.
+    for logical_path in dict.fromkeys(logical_paths):
         physical = plan.physical_by_logical.get(logical_path.casefold())
         if physical is None:
             raise ClassicIncrementalError(
@@ -606,6 +609,7 @@ def runtime_factory(plan: ClassicIncrementalPlan) -> WarmRuntime:
             link_timeout=plan.link_timeout,
             cleanup_timeout=plan.cleanup_timeout,
             measured_receipt_repair=plan.measured_receipt_repair,
+            overlay_render_session=plan.overlay_render_session,
         )
         runtime: WarmRuntime | None = None
         try:

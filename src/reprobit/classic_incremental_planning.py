@@ -671,6 +671,7 @@ def prepare_classic_incremental_plan(
         bundle,
         clean_sources=clean_sources,
         effective_sources=effective_sources,
+        overlay_render_session=overlay_render_session,
     )
     units_by_id: dict[str, ClassicPreparedUnit] = {}
     for unit in units:
@@ -804,6 +805,7 @@ def prepare_classic_incremental_plan(
         cleanup_timeout=cleanup_timeout,
         progress=progress,
         measured_receipt_repair=measured_receipt_repair,
+        overlay_render_session=overlay_render_session,
         census=census,
         staging_root=staging_root,
         graph_digest=graph_digest_value,

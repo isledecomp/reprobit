@@ -287,10 +287,14 @@ def _typedef_underlyings(
     clean_sources: Mapping[str, CleanSourceInput], alias: str
 ) -> set[tuple[str, ...]]:
     results: set[tuple[str, ...]] = set()
+    spelling = alias.encode("latin1")
     for source in clean_sources.values():
-        if alias not in _token_counts(source.payload):
+        payload = source.payload
+        if spelling not in payload or (b"typedef" not in payload and b"using" not in payload):
             continue
-        tokens = source_overlay_tokens(source.payload)
+        if alias not in _token_counts(payload):
+            continue
+        tokens = source_overlay_tokens(payload)
         for index, (token, _start, _end) in enumerate(tokens):
             if token != alias:
                 continue
@@ -1016,7 +1020,7 @@ def _validate_declaration_leaf(
     declaration_targets: frozenset[str],
     token_census: Mapping[str, int],
     effective_token_census: Mapping[str, int],
-    preprocessor_mutations: frozenset[tuple[str, str]],
+    macro_names: AbstractSet[str],
     introduced: AbstractSet[str],
     exclusive_declaration_identifiers: AbstractSet[str],
     helper_identifiers: AbstractSet[str],
@@ -1069,7 +1073,7 @@ def _validate_declaration_leaf(
         token_census.get(identifier, 0) == 0
         and identifier not in exclusive_declaration_identifiers
         and identifier not in helper_identifiers
-        and all(mutation[1] != identifier for mutation in preprocessor_mutations)
+        and identifier not in macro_names
         for identifier in declared
     )
     if not fresh:
@@ -1117,7 +1121,7 @@ def _validate_declaration_leaf(
         token_census.get(guard, 0)
         or effective_token_census.get(guard, 0) != 2
         or guard in introduced
-        or any(mutation[1] == guard for mutation in preprocessor_mutations)
+        or guard in macro_names
     ):
         raise ClassicSemanticError(f"record-header guard is not globally fresh: {guard!r}")
 
