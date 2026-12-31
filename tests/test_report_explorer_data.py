@@ -241,7 +241,7 @@ def test_report_binds_exploration_and_detaches_mutable_caller_context() -> None:
     wire["exploration"] = {}
     with pytest.raises(ValidationError, match="run_id"):
         Report.model_validate_json(canonical_json(wire))
-    with pytest.raises(ValueError, match="non-finite"):
+    with pytest.raises(ValueError, match="not JSON compliant"):
         report.with_exploration({"bad": float("nan")})
 
 
