@@ -369,7 +369,7 @@ def test_producer_key_requires_every_dependency_class() -> None:
 
     invalid = dict(material)
     invalid["runtime"] = float("nan")
-    with pytest.raises(ValueError, match="finite"):
+    with pytest.raises(ValueError, match="not JSON compliant"):
         producer_cache_key(invalid)  # type: ignore[arg-type]
 
     del material["recursive_reads"]

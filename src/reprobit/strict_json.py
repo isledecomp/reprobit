@@ -8,8 +8,7 @@ two readers can otherwise interpret the same bytes differently.
 from __future__ import annotations
 
 import json
-import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from enum import Enum
 from pathlib import Path
 from typing import Any, TypeAlias, cast
@@ -99,50 +98,48 @@ def strict_load_bytes(path: str | Path) -> bytes:
     return data
 
 
-def _jsonable(value: Any) -> JsonValue:
+def _plain(value: Any) -> object:
+    """Convert a value that the JSON encoder does not know."""
+
     if isinstance(value, BaseModel):
-        return _jsonable(
-            value.model_dump(
-                mode="json",
-                by_alias=True,
-                exclude_none=True,
-                exclude_computed_fields=True,
-            )
+        return value.model_dump(
+            mode="json", by_alias=True, exclude_none=True, exclude_computed_fields=True
         )
     if isinstance(value, Enum):
-        return _jsonable(value.value)
-    if value is None or isinstance(value, (bool, int, str)):
-        return value
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            raise NonFiniteNumberError(f"non-finite JSON number: {value!r}")
-        return value
+        return value.value
     if isinstance(value, Path):
         return value.as_posix()
     if isinstance(value, Mapping):
-        result: dict[str, JsonValue] = {}
+        plain = dict(value)
+        _require_text_keys(plain)
+        return plain
+    raise TypeError(f"value of type {type(value).__name__} is not JSON serializable")
+
+
+def _require_text_keys(value: object) -> None:
+    """Refuse other keys, which the JSON encoder would silently turn into text."""
+
+    if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
                 raise TypeError(f"JSON object key must be str, got {type(key).__name__}")
-            if key in result:
-                raise DuplicateKeyError(key)
-            result[key] = _jsonable(item)
-        return result
-    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
-        return [_jsonable(item) for item in value]
-    raise TypeError(f"value of type {type(value).__name__} is not JSON serializable")
+            _require_text_keys(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _require_text_keys(item)
 
 
 def canonical_json(value: Any) -> bytes:
     """Return stable UTF-8 JSON bytes with one trailing newline."""
 
-    normalized = _jsonable(value)
+    _require_text_keys(value)
     encoded = json.dumps(
-        normalized,
+        value,
         ensure_ascii=False,
         allow_nan=False,
         separators=(",", ":"),
         sort_keys=True,
+        default=_plain,
     )
     return (encoded + "\n").encode("utf-8")
 
