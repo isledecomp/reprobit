@@ -154,11 +154,10 @@ from reprobit.schema import (
 from reprobit.strict_json import canonical_json
 
 
-def test_preprocessor_census_streams_tokens_and_reuses_prevalidated_payloads(
+def test_preprocessor_census_streams_tokens_and_reuses_results(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     payload = b"/* ignored */ # define Captured 1\n#undef Released\n"
-    digest = Digest.from_bytes(payload)
     calls = 0
 
     def tokens(_payload: bytes) -> Iterator[tuple[str, int, int]]:
@@ -174,25 +173,11 @@ def test_preprocessor_census_streams_tokens_and_reuses_prevalidated_payloads(
         yield "Released", 41, 49
 
     monkeypatch.setattr("reprobit.classic.source_overlay_claims.iter_source_overlay_tokens", tokens)
-    cache: dict[tuple[Digest, int], frozenset[tuple[str, str]]] = {}
-
-    first = _payload_preprocessor_mutations((payload,), prevalidated_digests=(digest,), cache=cache)
-    second = _payload_preprocessor_mutations(
-        (payload,), prevalidated_digests=(digest,), cache=cache
-    )
+    first = _payload_preprocessor_mutations((payload,))
+    second = _payload_preprocessor_mutations((payload, payload))
 
     assert first == second == frozenset({("define", "Captured"), ("undef", "Released")})
     assert calls == 1
-
-
-def test_preprocessor_census_rejects_misaligned_prevalidated_digests() -> None:
-    payload = b"#define Captured 1\n"
-    digest = Digest.from_bytes(payload)
-
-    with pytest.raises(ClassicSemanticError, match="fewer prevalidated digests"):
-        _payload_preprocessor_mutations((payload,), prevalidated_digests=(), cache={})
-    with pytest.raises(ClassicSemanticError, match="more prevalidated digests"):
-        _payload_preprocessor_mutations((), prevalidated_digests=(digest,), cache={})
 
 
 @pytest.mark.parametrize(
