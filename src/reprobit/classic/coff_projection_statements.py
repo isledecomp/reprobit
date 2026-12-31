@@ -5,7 +5,9 @@ from __future__ import annotations
 import struct
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from json.encoder import encode_basestring
 from types import MappingProxyType
+from typing import Any
 
 from reprobit.binary import ByteIdentityError
 from reprobit.classic.coff_evidence import (
@@ -229,6 +231,22 @@ def _symbols_by_section(coff: _CoffObject) -> dict[int, tuple[_CoffSymbol, ...]]
     }
 
 
+def _owner_order(owner: Mapping[str, Any]) -> tuple[str, str, str, str]:
+    """Order owners as their canonical JSON would, without converting each one.
+
+    Proof digests depend on this order. It compares numbers as text, and the
+    brace that ends the JSON makes 12 come before 1.
+    """
+
+    name = owner["name"]
+    if isinstance(name, str):
+        text = encode_basestring(name)
+    else:
+        ((kind, value),) = name.items()
+        text = f'{{"{kind}":{encode_basestring(value)}'
+    return text, str(owner["storage"]), str(owner["type"]), f"{owner['value']}}}"
+
+
 def _section_owner_statement(
     section: _CoffSection,
     symbols: Mapping[int, tuple[_CoffSymbol, ...]],
@@ -245,7 +263,7 @@ def _section_owner_statement(
             "storage": symbol.storage,
         }
         result.append(statement)
-    return sorted(result, key=canonical_json)
+    return sorted(result, key=_owner_order)
 
 
 def _association_statement(
