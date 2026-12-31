@@ -2,12 +2,14 @@
 
 The VC 4.2 linker binds a PE image to its PDB with an ``NB10`` record.  Its PE
 and debug-directory timestamps are a separate clock sample from that PDB
-identity.  This module recognizes the exact old PE/debug layout and permits
-only those bookkeeping fields to be pinned:
+identity.  It also copies the reserved bytes of the ``MISC`` record from
+uninitialized memory.  This module recognizes the exact old PE/debug layout and
+permits only those bookkeeping fields to be pinned:
 
 * the PE COFF timestamp;
-* every ``IMAGE_DEBUG_DIRECTORY`` timestamp; and
-* the ``NB10`` signature.
+* every ``IMAGE_DEBUG_DIRECTORY`` timestamp;
+* the ``NB10`` signature; and
+* the reserved bytes after the ``MISC`` record's zero ``Unicode`` flag.
 
 It does not rewrite addresses, section layout, symbols, FPO data, paths, or
 arbitrary overlay bytes.  Unknown and ambiguous layouts are rejected before a
@@ -35,17 +37,19 @@ _DEBUG_DIRECTORY = struct.Struct("<IIHHIIII")
 _NB10 = struct.Struct("<4sIII")
 _DEBUG_MISC = struct.Struct("<IIB3s")
 _FPO_DATA = struct.Struct("<IIIHH")
+_MISC_FLAGS_OFFSET = 8
 _MSVC42_PDB_VERSION = 19950814
 
-MSVC42_DEBUG_COMPANION_POLICY = "msvc42-pe-debug-companion-v2"
+MSVC42_DEBUG_COMPANION_POLICY = "msvc42-pe-debug-companion-v3"
 
 
 class DebugCompanionCanonicalizationCategory(StrEnum):
-    """The three admitted sources of debug-link bookkeeping time."""
+    """The admitted sources of debug-link bookkeeping values."""
 
     PE_COFF_TIMESTAMP = "pe.coff_timestamp"
     DEBUG_DIRECTORY_TIMESTAMP = "pe.debug_directory_timestamp"
     NB10_SIGNATURE = "codeview.nb10_signature"
+    MISC_RESERVED = "misc.reserved"
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +69,7 @@ class Msvc42DebugCompanionIdentity:
 
 @dataclass(frozen=True, slots=True)
 class DebugCompanionCanonicalizationWrite:
-    """One audited four-byte timestamp write."""
+    """One audited four-byte bookkeeping write."""
 
     category: DebugCompanionCanonicalizationCategory
     file_offset: int
@@ -105,6 +109,7 @@ class CanonicalizedMsvc42DebugCompanion:
 class _ParsedDebugCompanion:
     identity: Msvc42DebugCompanionIdentity
     timestamp_fields: tuple[tuple[DebugCompanionCanonicalizationCategory, int], ...]
+    misc_flags_offset: int | None
 
 
 def _validate_windows_path_bytes(value: bytes, context: str) -> None:
@@ -250,6 +255,7 @@ class _Pe32DebugMap:
         nb10_signature: int | None = None
         nb10_age: int | None = None
         nb10_signature_offset: int | None = None
+        misc_flags_offset: int | None = None
         expected_path_bytes = _expected_pdb_path_bytes(expected_pdb_path)
         for kind, payload_offset, payload_size, timestamp in entries:
             require(
@@ -259,6 +265,7 @@ class _Pe32DebugMap:
             payload = data[payload_offset : payload_offset + payload_size]
             if kind == _IMAGE_DEBUG_TYPE_MISC:
                 self._validate_misc(payload)
+                misc_flags_offset = payload_offset + _MISC_FLAGS_OFFSET
             elif kind == _IMAGE_DEBUG_TYPE_FPO:
                 self._validate_fpo(payload)
             else:
@@ -299,6 +306,7 @@ class _Pe32DebugMap:
                     nb10_signature_offset,
                 ),
             ),
+            misc_flags_offset=misc_flags_offset,
         )
 
     def rva_to_offset(self, rva: int, size: int, context: str) -> int:
@@ -312,10 +320,11 @@ class _Pe32DebugMap:
             len(payload) == 272,
             "VC 4.2 MISC EXENAME payload does not have its fixed size",
         )
-        data_type, length, unicode, reserved = _DEBUG_MISC.unpack_from(payload, 0)
+        data_type, length, unicode, _reserved = _DEBUG_MISC.unpack_from(payload, 0)
         require(data_type == _IMAGE_DEBUG_MISC_EXENAME, "MISC debug payload is not EXENAME")
         require(length == len(payload), "MISC EXENAME length differs from its payload")
-        require(unicode == 0 and reserved == b"\0\0\0", "MISC EXENAME flags are malformed")
+        # The linker never initializes the reserved bytes, so they carry no meaning.
+        require(unicode == 0, "MISC EXENAME is not an ANSI path")
         name, separator, padding = payload[_DEBUG_MISC.size :].partition(b"\0")
         require(separator == b"\0" and bool(name), "MISC EXENAME path is not terminated")
         require(not padding.strip(b"\0"), "MISC EXENAME has nonzero trailing bytes")
@@ -375,12 +384,18 @@ def _canonicalize_once(
     output = bytearray(data)
     writes: list[DebugCompanionCanonicalizationWrite] = []
     offsets: set[int] = set()
-    for category, offset in parsed.timestamp_fields:
-        require(offset not in offsets, "debug-companion timestamp fields overlap")
+    fields = [(category, offset, link_time) for category, offset in parsed.timestamp_fields]
+    if parsed.misc_flags_offset is not None:
+        # The parser proved the Unicode byte zero, so only reserved bytes can change.
+        fields.append(
+            (DebugCompanionCanonicalizationCategory.MISC_RESERVED, parsed.misc_flags_offset, 0)
+        )
+    for category, offset, after in fields:
+        require(offset not in offsets, "debug-companion bookkeeping fields overlap")
         offsets.add(offset)
         before = struct.unpack_from("<I", data, offset)[0]
-        struct.pack_into("<I", output, offset, link_time)
-        writes.append(DebugCompanionCanonicalizationWrite(category, offset, before, link_time))
+        struct.pack_into("<I", output, offset, after)
+        writes.append(DebugCompanionCanonicalizationWrite(category, offset, before, after))
     result = bytes(output)
 
     preserved_raw = bytearray(data)
@@ -429,7 +444,7 @@ def canonicalize_msvc42_debug_companion(
     expected_pdb_path: str,
     expected_input_pdb_identity: Msvc42PdbIdentity,
 ) -> CanonicalizedMsvc42DebugCompanion:
-    """Pin only the timestamp fields of a validated VC 4.2 image.
+    """Pin only the bookkeeping fields of a validated VC 4.2 image.
 
     The mandatory PDB identity must be read from the raw private PDB, not
     synthesized from the PE timestamp.  This prevents accidentally rebinding
