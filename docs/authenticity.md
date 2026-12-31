@@ -19,8 +19,9 @@ treated as one provenance unit because retained PDB state can change emitted typ
 
 The certified executable or library is never normalized. When a project also asks for symbols,
 ReproBit creates a separate private executable/PDB pair for comparison tools. For MSVC 4.2 it
-recouples that private executable's PE timestamp and NB10 identity to the already-certified image,
-then canonicalizes only parsed PDB 2.00 SmallMSF bookkeeping: process-local pointers, ABI padding,
+recouples that private executable's PE timestamp and NB10 identity to the already-certified image
+and zeroes the reserved bytes of its MISC record, which the linker leaves uninitialized. It then
+canonicalizes only parsed PDB 2.00 SmallMSF bookkeeping: process-local pointers, ABI padding,
 free pages, the PDB signature, and bytes beyond a length-delimited 255-byte procedure name. Types,
 symbols, addresses, paths, source lines, FPO data, relocations, and section layout are preserved.
 

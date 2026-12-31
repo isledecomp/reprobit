@@ -30,9 +30,9 @@ DEBUG_DIRECTORY_OFFSET = 0x200
 OVERLAY_OFFSET = 0x400
 
 
-def _misc_payload() -> bytes:
+def _misc_payload(*, reserved: bytes = b"\0\0\0") -> bytes:
     data = bytearray(272)
-    struct.pack_into("<IIB3s", data, 0, 1, len(data), 0, b"\0\0\0")
+    struct.pack_into("<IIB3s", data, 0, 1, len(data), 0, reserved)
     encoded = IMAGE_PATH.encode("ascii") + b"\0"
     data[12 : 12 + len(encoded)] = encoded
     return bytes(data)
@@ -64,9 +64,10 @@ def _synthetic_image(
     nb10_signature: int = RAW_TIME,
     nb10_age: int = 0,
     nb10_tail: bytes = b"",
+    misc_reserved: bytes = b"\0\0\0",
 ) -> bytes:
     payload_for = {
-        4: _misc_payload(),
+        4: _misc_payload(reserved=misc_reserved),
         3: _fpo_payload(),
         2: _nb10_payload(
             signature=nb10_signature,
@@ -167,8 +168,8 @@ def test_pe_and_pdb_clocks_may_be_sampled_separately() -> None:
     assert result.audit.output_identity.signature == LINK_TIME
 
 
-def test_canonicalizer_changes_only_the_coupled_timestamp_fields() -> None:
-    raw = _synthetic_image()
+def test_canonicalizer_changes_only_the_bookkeeping_fields() -> None:
+    raw = _synthetic_image(misc_reserved=b"\x46\x1b\x01")
     result = _canonicalize(raw)
     changed = {
         offset
@@ -181,10 +182,11 @@ def test_canonicalizer_changes_only_the_coupled_timestamp_fields() -> None:
         for byte in range(write.file_offset, write.file_offset + 4)
     }
 
-    assert changed == allowed
+    unicode_flag = OVERLAY_OFFSET + 8
+    assert changed == allowed - {unicode_flag}
     assert result.audit.policy_version == MSVC42_DEBUG_COMPANION_POLICY
-    assert result.audit.normalized_bytes == 20
-    assert result.audit.changed_bytes == 20
+    assert result.audit.normalized_bytes == 24
+    assert result.audit.changed_bytes == 23
     assert result.audit.raw_sha256 != result.audit.output_sha256
     assert len(result.audit.bytes_outside_policy_ranges_sha256) == 64
     assert result.audit.input_identity.signature == RAW_TIME
@@ -212,6 +214,18 @@ def test_canonicalization_is_idempotent() -> None:
     assert second.audit.raw_sha256 == first.audit.output_sha256
     assert second.audit.output_sha256 == first.audit.output_sha256
     assert second.audit.changed_bytes == 0
+
+
+@pytest.mark.parametrize("reserved", [b"\x00\x01\x00", b"\x46\x1b\x00", b"\xff\xff\xff"])
+def test_uninitialized_misc_reserved_bytes_do_not_reach_the_output(reserved: bytes) -> None:
+    clean = _canonicalize(_synthetic_image())
+    result = _canonicalize(_synthetic_image(misc_reserved=reserved))
+
+    assert result.data == clean.data
+    assert (
+        result.audit.bytes_outside_policy_ranges_sha256
+        == clean.audit.bytes_outside_policy_ranges_sha256
+    )
 
 
 def test_misc_and_fpo_entries_are_optional() -> None:
@@ -346,6 +360,11 @@ def test_misc_exename_and_fpo_shapes_fail_closed() -> None:
     struct.pack_into("<I", misc_type, OVERLAY_OFFSET, 2)
     with pytest.raises(ByteIdentityError, match="not EXENAME"):
         read_msvc42_debug_companion_identity(bytes(misc_type), expected_pdb_path=PDB_PATH)
+
+    misc_unicode = bytearray(_synthetic_image())
+    misc_unicode[OVERLAY_OFFSET + 8] = 1
+    with pytest.raises(ByteIdentityError, match="not an ANSI path"):
+        read_msvc42_debug_companion_identity(bytes(misc_unicode), expected_pdb_path=PDB_PATH)
 
     fpo = OVERLAY_OFFSET + len(_misc_payload())
     reserved_fpo = bytearray(_synthetic_image())
